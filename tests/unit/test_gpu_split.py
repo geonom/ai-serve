@@ -1,5 +1,7 @@
 """One model on several GPUs (2026-11-27, owner: "ein großes Modell, das auf beiden Grakas läuft" -- only when asked:
 `gpu_id: "all"`). backend/gpu_split.py: what each card can give, how the need is shared, llama-server's flags."""
+import types
+
 import pytest
 from pydantic import BaseModel
 
@@ -148,6 +150,7 @@ def load(monkeypatch, tmp_path):
 
     monkeypatch.setattr(state, "managed_processes", {})
     monkeypatch.setattr(mm, "check_model_file_exists", lambda *a, **k: None)
+    monkeypatch.setattr(mm, "sys", types.SimpleNamespace(platform="linux"))   # NVIDIA's path, also when run on a Mac
     monkeypatch.setattr(mm, "get_model_size_mb", lambda p: 27000)
     monkeypatch.setattr(mm, "estimate_kv_overhead_mb", lambda ctx: 1000)
     monkeypatch.setattr(mm, "reserve_free_port", port)

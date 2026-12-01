@@ -262,10 +262,14 @@ def setup(chosen: Optional[List[str]], yes: bool, skip_llamacpp: bool, recommend
         print(f"Note: only {m.disk_free_gb:.0f} GB free on the disk -- that is tight or too little.")
     if not yes and not ask("Go?", default=True):
         raise SystemExit("cancelled")
-    S.install(picked, S.Report(), skip_llamacpp)
+    missing = S.install(picked, S.Report(), skip_llamacpp)
     port = os.environ.get("AI_SERVE_PORT") or "8030"
-    print(f"\nDone. Settings: {ENV_FILE.name}. Start: ./ai-serve start  -> http://localhost:{port}"
-          + ("  (Playground: Apps & Services)" if (HERE / "apps" / "playground").is_dir() else ""))
+    if missing:
+        print("\n" + missing)
+    print(f"\n{'Partly done' if missing else 'Done'}. Settings: {ENV_FILE.name}. Start: ./ai-serve start  -> "
+          f"http://localhost:{port}" + ("  (Playground: Apps & Services)" if (HERE / "apps" / "playground").is_dir() else ""))
+    if missing:
+        raise SystemExit(1)
 
 
 def plugin_add(url: str, name: Optional[str], yes: bool) -> None:

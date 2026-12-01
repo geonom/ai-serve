@@ -8,6 +8,7 @@ both attempts got a 507. Now the need counts only the tensors that land in VRAM,
   shared experts (_shexp) and attention stay on the GPU;
 - `n_gpu_layers` N >= 0 keeps the first layers in RAM and offloads the last N (llama.cpp's order);
 - tensors outside the layers (embeddings, output) count as VRAM -- a little too much is a safe estimate."""
+import types
 import struct
 
 import pytest
@@ -115,6 +116,7 @@ def test_api_start_passes_n_cpu_moe_and_reserves_only_the_gpu_part(tmp_path, mon
         asked.append((gpu, need, purpose))
         return None, [], "test stops here"
     monkeypatch.setattr(local.MANAGER, "reserve", reserve)
+    monkeypatch.setattr(dashboard, "sys", types.SimpleNamespace(platform="linux"))   # NVIDIA's path, also on a Mac
     client = TestClient(app, client=("127.0.0.1", 50000))
     r = client.post("/api/start", json={"model_path": str(f), "gpu_id": 0, "ctx_size": 8192, "n_cpu_moe": 4,
                                         "mtp": False, "port": 18099})

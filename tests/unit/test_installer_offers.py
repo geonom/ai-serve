@@ -16,10 +16,22 @@ def test_the_basic_offers():
 
 def test_gemma_pairs_its_vision_module_by_name():
     e4b = {x.id: x for x in o.offers(LINUX_NV)}["llm-gemma-e4b"]
-    assert [f.save_as for f in e4b.files] == ["gemma-4-E4B-it-Q4_K_M.gguf", "gemma-4-E4B-it-mmproj-F16.gguf"]
-    assert e4b.files[1].path == "mmproj-F16.gguf" and e4b.chat_model == "gemma-4-E4B-it-Q4_K_M.gguf"
+    assert [f.save_as for f in e4b.files] == ["gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf",
+                                              "gemma-4-E4B-it-qat-UD-Q4_K_XL-mmproj-F16.gguf"]
+    assert e4b.files[1].path == "mmproj-F16.gguf" and e4b.chat_model == "gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf"
     # ai-serve pairs an mmproj with a model whose name starts with the mmproj's stem
     assert e4b.files[0].save_as.startswith(e4b.files[1].save_as.split("-mmproj-")[0])
+
+
+def test_gemma_is_the_quantization_aware_build():
+    """2026-12-01: unsloth's QAT files (UD-Q4_K_XL), names as on Hugging Face (12B with a capital B) -- smaller than
+    the Q4_K_M ones and tried on a 24 GB Mac."""
+    by = {x.id: x for x in o.offers(LINUX_NV)}
+    for oid, size in (("llm-gemma-12b", "12B"), ("llm-gemma-e4b", "E4B"), ("llm-gemma-e2b", "E2B")):
+        f = by[oid].files[0]
+        assert f.repo == f"unsloth/gemma-4-{size}-it-qat-GGUF" and f.path == f"gemma-4-{size}-it-qat-UD-Q4_K_XL.gguf"
+        assert by[oid].files[1].repo == f.repo
+    assert [by[i].size_gb for i in ("llm-gemma-12b", "llm-gemma-e4b", "llm-gemma-e2b")] == [6.9, 5.2, 3.6]
 
 
 def test_mac_gets_chatterbox_through_mlx():
@@ -41,11 +53,11 @@ def test_env_updates_and_merge():
     chosen = [x for x in o.offers(MAC) if x.id in ("llm-gemma-e4b", "image-iris")]
     up = o.env_updates(chosen, "./runtimes/b9999-metal/llama-server")
     assert up == {"LLAMA_SERVER_BIN": "./runtimes/b9999-metal/llama-server",
-                  "DEFAULT_CHAT_MODEL": "gemma-4-E4B-it-Q4_K_M.gguf"}
+                  "DEFAULT_CHAT_MODEL": "gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf"}
     text = "# mine\nNETWORK_PROVIDER=none\nLLAMA_SERVER_BIN=/old\n"
     merged = o.merge_env(text, up)
     assert merged.startswith("# mine\nNETWORK_PROVIDER=none\nLLAMA_SERVER_BIN=./runtimes/b9999-metal/llama-server\n")
-    assert "DEFAULT_CHAT_MODEL=gemma-4-E4B-it-Q4_K_M.gguf" in merged and merged.count("LLAMA_SERVER_BIN") == 1
+    assert "DEFAULT_CHAT_MODEL=gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf" in merged and merged.count("LLAMA_SERVER_BIN") == 1
 
 
 # ---- suggestions from the hardware found (2026-10-26, owner: "Vorschläge, die sich an der gefundenen Hardware
@@ -107,8 +119,8 @@ def test_smaller_machines():
     assert _yes(CPU) == ["llm-gemma-e2b", "tts-piper", "stt-whisper"]       # Chatterbox and images: too slow on a CPU
     assert "CPU" in _why(CPU, "tts-chatterbox") and "CPU" in _why(CPU, "tts-piper")
     assert "tts-piper" in _yes(TINY_NV) and "tts-chatterbox" not in _yes(TINY_NV)
-    assert "tts-piper" not in _yes(BIG_NV) and "tts-piper" not in _yes(MAC16)       # Chatterbox there; Piper any time later
-    assert {"tts-chatterbox", "image-iris"} <= set(_yes(MAC16)) and "image-comfyui" not in _yes(MAC24)
+    assert "tts-piper" not in _yes(BIG_NV) and "tts-piper" not in _yes(MAC24)       # Chatterbox there; Piper any time later
+    assert {"tts-chatterbox", "image-iris"} <= set(_yes(MAC24)) and "image-comfyui" not in _yes(MAC24)
 
 
 def test_not_more_than_the_disk_holds():
@@ -146,3 +158,29 @@ def test_reasons_match_the_descriptions_on_a_mac():
     assert "GPU" in _why(BIG_NV, "stt-whisper")
     comfy = {x.id: x for x in o.offers(MAC24)}["image-comfyui"]
     assert _why(MAC24, "image-comfyui") not in comfy.what
+
+
+# ---- small Macs (2026-12-01, tried on an M5 Pro with 24 GB: Gemma 4 12B QAT 7.3-8.3 GB, E4B 4.3-4.9 GB in use)
+
+def test_a_16_gb_mac_gets_e4b_and_piper():
+    """16 GB: the 12B (~8 GB) is too tight beside the system and a browser; Chatterbox through MLX would push the
+    language model out of memory -- Piper runs on the CPU."""
+    yes = _yes(MAC16)
+    assert "llm-gemma-e4b" in yes and "tts-piper" in yes and "tts-chatterbox" not in yes
+    assert "Piper" in _why(MAC16, "tts-chatterbox") and "16 GB" in _why(MAC16, "tts-chatterbox")
+    assert "image-iris" in yes and "stt-whisper" in yes
+
+
+def test_a_24_gb_mac_gets_the_12b_and_chatterbox():
+    yes = _yes(MAC24)
+    assert {"llm-gemma-12b", "tts-chatterbox", "stt-whisper", "image-iris"} <= set(yes) and "tts-piper" not in yes
+
+
+def test_comfyui_on_a_mac_is_the_light_set_and_not_suggested():
+    """Qwen-Image-Edit 2511's text encoder is fp8, which Metal (MPS) can't run: a Mac gets Z-Image + FLUX.2 [klein]."""
+    for m in (MAC24, MAC16, MAC):
+        comfy = {x.id: x for x in o.offers(m)}["image-comfyui"]
+        assert comfy.setup == ("setup.sh", "--models", "z-image-turbo,flux2-klein-4b") and comfy.size_gb == 18.5
+        assert "image-comfyui" not in _yes(m)
+    why = _why(MAC24, "image-comfyui")
+    assert "Z-Image" in why and "untried" in why

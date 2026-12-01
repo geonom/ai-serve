@@ -87,23 +87,38 @@ def setup_plugin(offer: O.Offer, report: Report) -> None:
 
 
 def install(picked: List[O.Offer], report: Report, skip_llamacpp: bool = False,
-            before_each: Callable[[str], None] = lambda _id: None) -> None:
-    """llama.cpp + every chosen offer + the settings file. `before_each(id)` lets the page mark the current offer."""
+            before_each: Callable[[str], None] = lambda _id: None) -> str:
+    """llama.cpp + every chosen offer + the settings file. `before_each(id)` lets the page mark the current offer.
+    An offer that fails doesn't stop the others (2026-12-01: one broken download ended the whole setup); the settings
+    file gets what did install. Returns what is missing and how to add it later ("" when everything installed)."""
     llama_server = None
     if not skip_llamacpp:
         report.step("llama.cpp for this machine")
         from installer import llamacpp
         binary = llamacpp.install(HERE / "runtimes", report=report)
         llama_server = "./" + binary.relative_to(HERE).as_posix()
+    done: List[O.Offer] = []
+    failed: List[tuple] = []
     for o in picked:
         before_each(o.id)
         report.step(o.label)
-        if o.files:
-            from installer.download import hf_download
-            for f in o.files:
-                hf_download(f.repo, f.path, HERE / "models" / f.save_as, report)
-        if o.plugin:
-            setup_plugin(o, report)
+        try:
+            if o.files:
+                from installer import download
+                for f in o.files:
+                    download.hf_download(f.repo, f.path, HERE / "models" / f.save_as, report)
+            if o.plugin:
+                setup_plugin(o, report)
+            done.append(o)
+        except (Exception, SystemExit) as e:   # KeyboardInterrupt still stops everything
+            msg = str(e) or type(e).__name__
+            report.log(f"!! {o.label}: {msg}")
+            failed.append((o, msg))
     text = ENV_FILE.read_text(encoding="utf-8") if ENV_FILE.exists() else \
         "# this machine's settings (ai-serve.example.env lists them all)\n"
-    ENV_FILE.write_text(O.merge_env(text, O.env_updates(picked, llama_server)), encoding="utf-8")
+    ENV_FILE.write_text(O.merge_env(text, O.env_updates(done, llama_server)), encoding="utf-8")
+    if not failed:
+        return ""
+    return ("Not installed:\n" + "\n".join(f"- {o.label}: {msg}" for o, msg in failed)
+            + "\nThe rest is installed. To add these later: ./ai-serve setup --offers "
+            + ",".join(o.id for o, _ in failed) + " --yes")

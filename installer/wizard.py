@@ -91,7 +91,7 @@ class Wizard:
         try:
             if not self.skip_core:
                 S.core_environment(r)
-            S.install(picked, r, before_each=lambda oid: setattr(r, "offer", oid))
+            missing = S.install(picked, r, before_each=lambda oid: setattr(r, "offer", oid))
             r.step("Starting ai-serve")
             r.offer = ""
             if not cli.running():
@@ -100,7 +100,11 @@ class Wizard:
                 raise RuntimeError("ai-serve didn't start -- see logs/launcher.log")
             r.step("")
             SETUP_DONE.touch()   # the packages open the dashboard instead of this page from now on
-            self.job.end(ok=True)
+            if missing:          # the rest runs; the page shows what is missing and how to add it
+                r.log(f"!! {missing}")
+                self.job.end(ok=False, error=missing)
+            else:
+                self.job.end(ok=True)
         except BaseException as e:   # SystemExit from the download checks too
             msg = str(e) or type(e).__name__
             r.log(f"!! {msg}")

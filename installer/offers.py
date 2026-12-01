@@ -66,23 +66,28 @@ class Machine:
 DISK_RESERVE_GB = 10   # left free after the downloads
 
 
-def _gemma(size: str, model_gb: float, mmproj_gb: float = 0.9) -> Offer:
-    repo = f"unsloth/gemma-4-{size}-it-GGUF"
-    main = f"gemma-4-{size}-it-Q4_K_M.gguf"
+def _gemma(size: str, model_gb: float, mmproj_gb: float) -> Offer:
+    """unsloth's quantization-aware builds (2026-12-01; smaller than Q4_K_M at the same quality, tried on a 24 GB Mac:
+    12B 7.3-8.3 GB in use, E4B 4.3-4.9 GB, 8k-32k context -- Gemma 4's sliding-window attention keeps the context
+    cheap). Names as on Hugging Face (12B with a capital B)."""
+    repo = f"unsloth/gemma-4-{size}-it-qat-GGUF"
+    main = f"gemma-4-{size}-it-qat-UD-Q4_K_XL.gguf"
+    stem = main[:-len(".gguf")]
     return Offer(
-        id=f"llm-gemma-{size.lower()}", label=f"Language model Gemma 4 {size.upper()} (also reads images)",
-        what=f"Chat, texts, describing images -- {size.upper()}, 4-bit; runs with llama.cpp on a GPU, a Mac or the CPU",
+        id=f"llm-gemma-{size.lower()}", label=f"Language model Gemma 4 {size} (also reads images)",
+        what=f"Chat, texts, describing images -- {size}, 4-bit; runs with llama.cpp on a GPU, a Mac or the CPU",
         size_gb=round(model_gb + mmproj_gb, 1), license="Gemma Terms of Use (commercial use allowed)",
         # the vision module is saved as <model stem>-mmproj-F16.gguf so ai-serve pairs it with the model by name
-        files=(HfFile(repo, main, main), HfFile(repo, "mmproj-F16.gguf", f"gemma-4-{size}-it-mmproj-F16.gguf")),
+        files=(HfFile(repo, main, main), HfFile(repo, "mmproj-F16.gguf", f"{stem}-mmproj-F16.gguf")),
         chat_model=main)
 
 
 def _comfyui(m: Machine) -> Offer:
     """With 8-12 GB on an NVIDIA card: Z-Image + FLUX.2 [klein] 4B only (klein shares Z-Image's text encoder; ~8.5 GB in
-    use) -- Qwen-Image-Edit 2511 wants more; otherwise both editors."""
+    use) -- Qwen-Image-Edit 2511 wants more; otherwise both editors. A Mac always gets the light set: Qwen-Image-Edit's
+    text encoder is fp8, which Metal (MPS) can't run (2026-12-01)."""
     gpu = m.gpu_gb
-    light = m.nvidia and gpu is not None and gpu < 12
+    light = m.apple_silicon or (m.nvidia and gpu is not None and gpu < 12)
     if light:
         what, models, size = ("Z-Image Turbo, editing from up to four images (FLUX.2 [klein] 4B); "
                               "Qwen-Image-Edit 2511 and MOSS-Image as later downloads"), "z-image-turbo,flux2-klein-4b", 18.5
@@ -101,9 +106,9 @@ def offers(m: Machine) -> List[Offer]:
     tts_size = 2.8 if m.apple_silicon else (6.5 if m.nvidia else 4.0)
     stt_size = 8.0 if m.nvidia else 2.0
     return [
-        _gemma("12b", 7.1, 0.2),
-        _gemma("E4B", 4.6),
-        _gemma("E2B", 2.9),
+        _gemma("12B", 6.7, 0.2),
+        _gemma("E4B", 4.2, 1.0),
+        _gemma("E2B", 2.6, 1.0),
         Offer(id="tts-chatterbox", label="Speech output (Chatterbox Multilingual)",
               what="Reads text aloud in many languages, with a cloned voice" + (" -- through MLX" if m.apple_silicon else ""),
               size_gb=tts_size, license="MIT", plugin="tts-serve",
@@ -167,8 +172,13 @@ def recommend(m: Machine) -> List[Tuple[str, bool, str]]:
     else:
         llm, why_llm = "llm-gemma-e4b", "the usual choice (GPU memory not measured)"
     want: Dict[str, Tuple[bool, str]] = {}
+    ram_gb = round(m.ram_mb / 1024) if m.ram_mb else None
+    small_mac = m.apple_silicon and ram_gb is not None and ram_gb <= 16   # one memory for system, model and speech
     if cpu_only:
         want["tts-chatterbox"] = (False, "very slow on the CPU -- better on a GPU or a Mac")
+    elif small_mac:
+        want["tts-chatterbox"] = (False, f"with {ram_gb} GB of memory Chatterbox (~3 GB through MLX) would push the "
+                                         f"language model out -- Piper is suggested instead")
     elif not known or gpu >= 5:
         want["tts-chatterbox"] = (True, "runs on the GPU" + (f" ({on_gpu})" if known else ""))
     else:
@@ -177,6 +187,8 @@ def recommend(m: Machine) -> List[Tuple[str, bool, str]]:
         want["tts-piper"] = (True, "no GPU needed: fast on the CPU")
     elif known and gpu < 5:
         want["tts-piper"] = (True, f"Chatterbox needs ~5 GB on the GPU, {on_gpu} here; Piper runs on the CPU")
+    elif small_mac:
+        want["tts-piper"] = (True, f"fast on the CPU, leaves the {ram_gb} GB to the language model")
     else:
         want["tts-piper"] = (False, "Chatterbox is suggested here (cloned voices); Piper can be added any time")
     want["stt-whisper"] = (True, "runs on the GPU" if m.nvidia else "the small Whisper also runs well on the CPU")
@@ -185,7 +197,8 @@ def recommend(m: Machine) -> List[Tuple[str, bool, str]]:
     elif m.nvidia and known and gpu >= 8:
         want["image-comfyui"] = (True, f"the smaller editor (FLUX.2 [klein]) fits in {on_gpu}; Qwen-Image-Edit wants ~12 GB")
     elif m.apple_silicon:
-        want["image-comfyui"] = (False, "slow on a Mac, editing untried there")
+        want["image-comfyui"] = (False, "Z-Image runs on a Mac (tried on an M5 Pro), editing is untried there; "
+                                        "Iris makes images from text faster")
     else:
         want["image-comfyui"] = (False, "needs an NVIDIA GPU with ~8 GB" + (f", {on_gpu} here" if known and m.nvidia else ""))
     if cpu_only:

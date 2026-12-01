@@ -47,7 +47,26 @@ def traits(metadata: Mapping[str, Any], name: str) -> Dict[str, Any]:
     return {"kind": classify(metadata, name), "arch": metadata.get("general.architecture"),
             "thinking": "enable_thinking" in template or "<think>" in template or "reasoning" in template,
             # speaks: listens and answers with a voice on /v1/realtime (LFM3-Audio/Omni carry a TTS template, 2026-11-03)
-            "speech": "tokenizer.chat_template.tts" in metadata or "<|audio_out|>" in template}
+            "speech": "tokenizer.chat_template.tts" in metadata or "<|audio_out|>" in template,
+            "layers": loop_layers(metadata),
+            # a template that turns thinking down by reasoning_effort, with "none" in its effort map (Inkling 2):
+            # what the gateway sends for thinking off; gpt-oss knows only low/medium/high -- nothing for it
+            "effort_off": "none" if "reasoning_effort" in template
+            and re.search(r"[\"']none[\"']\s*:", template) else None}
+
+
+def loop_layers(metadata: Mapping[str, Any]) -> Optional[Dict[str, int]]:
+    """Looped models (inkling2_loop: `<arch>.loop.count` passes over layers start..end): llama.cpp makes one cache slot
+    per pass, physical + (count - 1) * (end - start); spreading over GPUs needs both (backend/gpu_split.py)."""
+    arch = metadata.get("general.architecture")
+    try:
+        n, count = int(metadata[f"{arch}.block_count"]), int(metadata[f"{arch}.loop.count"])
+        start, end = int(metadata[f"{arch}.loop.start"]), int(metadata[f"{arch}.loop.end"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if count < 2 or not 0 <= start < end <= n:
+        return None
+    return {"physical": n, "slots": n + (count - 1) * (end - start), "loop_start": start}
 
 
 def pretty_label(name: str) -> Tuple[str, Optional[str]]:

@@ -22,6 +22,19 @@ def test_a_card_gives_what_is_free_plus_what_idle_models_hold():
     assert gs.capacities(view) == {1: 8523 + 158 - gs.SAFETY_MB}
 
 
+def test_a_model_used_in_the_last_20_s_stays_like_a_busy_one():
+    """2026-11-27, live: another app's gpt-oss, idle but used 12 s ago, was counted as room on the 3090; the GPU
+    manager (RECENT_USE_S) then refused that card's share. The shares must follow the manager's own rule."""
+    import time
+    now = time.time()
+    view = [_gpu(0, 24576, [{"mb": 13000, "busy": False, "pinned": False, "evictable": True, "last_used": now - 12}],
+                 free=11000),
+            _gpu(1, 16380, [{"mb": 13000, "busy": False, "pinned": False, "evictable": True, "last_used": now - 300}],
+                 free=3000)]
+    caps = gs.capacities(view, now=now)
+    assert caps == {0: 11000 - gs.SAFETY_MB, 1: 3000 + 13000 - gs.SAFETY_MB}
+
+
 def test_a_card_gives_what_isnt_held_by_busy_pinned_or_other_programs():
     view = [_gpu(0, 24576, [{"mb": 9000, "busy": False, "pinned": False, "evictable": True},     # idle: may go
                             {"mb": 3000, "busy": True, "pinned": False, "evictable": True}]),    # working: stays
@@ -208,3 +221,61 @@ def test_status_says_which_cards_a_spread_instance_uses(monkeypatch):
     rows = TestClient(app, client=("127.0.0.1", 50000)).get("/api/status").json()["instances"]
     row = next(r for r in rows if r["port"] == 1)
     assert row["gpu_id"] == 0 and row["gpu_ids"] == [0, 1]
+
+
+# ------------------------------------------------------------------ looped models (Inkling 2, 2026-11-27)
+# inkling2_loop runs layers 6..17 three times: llama.cpp makes 24 + 2*12 = 48 cache slots and shares the weights of
+# slots 24..47 with 6..17. --tensor-split splits the 48 slots (+ the output layer): at 0.6/0.4 slots 0..28 -- every
+# physical layer, all 15.9 GB of weights -- went to the first card, which ran out of memory; the second got KV only.
+
+def test_a_looped_model_reports_its_physical_layers_and_cache_slots():
+    from backend.llm_catalog import traits
+    meta = {"general.architecture": "inkling2_loop", "inkling2_loop.block_count": 24, "inkling2_loop.loop.count": 3,
+            "inkling2_loop.loop.start": 6, "inkling2_loop.loop.end": 18}
+    assert traits(meta, "Inkling.gguf")["layers"] == {"physical": 24, "slots": 48, "loop_start": 6}
+    assert traits({"general.architecture": "gemma4", "gemma4.block_count": 60}, "g.gguf")["layers"] is None
+
+
+INK = {"physical": 24, "slots": 48, "loop_start": 6}
+
+
+def _first_card_slots(ts):
+    act = 48 + 1                                                       # llama.cpp also places the output layer
+    return [il for il in range(act) if il / act < ts[0] / sum(ts)]
+
+
+def test_a_looped_model_splits_before_its_loop():
+    """Second live finding: with the split inside the loop, the loop passes (slots 24..47) ran on the second card
+    with the weights on the first -- copied every token, 1.1 tokens/s. Only a cut before the loop keeps every
+    looped layer, its passes and what follows on one card: the front card takes at most the layers before it."""
+    s = {0: 1500 + gs.OVERHEAD_MB, 1: 12000 + gs.OVERHEAD_MB}         # the front card's part fits before the loop
+    ts = [float(x) for x in gs.tensor_split(s, [0, 1], INK).split(",")]
+    assert _first_card_slots(ts) == list(range(round(1500 / 13500 * 24)))
+    big = {0: 9000 + gs.OVERHEAD_MB, 1: 6000 + gs.OVERHEAD_MB}         # more than the layers before the loop
+    assert max(_first_card_slots([float(x) for x in gs.tensor_split(big, [0, 1], INK).split(",")])) == 5
+    assert gs.tensor_split(s, [0, 1], None) == "0.111,0.889"           # an ordinary model as before
+
+
+def test_shares_of_a_looped_model_give_the_loop_to_the_roomier_card():
+    s = gs.shares(16000, {0: 9000, 1: 20000}, INK)
+    assert gs.order(s, INK) == [0, 1]                                  # the roomier card last: it holds the loop
+    front = s[0] - gs.OVERHEAD_MB
+    assert front <= 16000 * 6 / 24 + 1 and s[1] - gs.OVERHEAD_MB == 16000 - front
+    assert gs.shares(16000, {0: 9000, 1: 11000}, INK) is None          # the loop part (75 %) fits no card
+
+
+def test_flags_carry_the_layout():
+    s = {0: 1500 + gs.OVERHEAD_MB, 1: 12000 + gs.OVERHEAD_MB}
+    f = gs.flags(s, [0, 1], INK)
+    assert f[f.index("--tensor-split") + 1] == gs.tensor_split(s, [0, 1], INK)
+
+
+def test_a_looped_model_that_cant_be_spread_says_the_loop_must_fit_one_card(load, monkeypatch):
+    """2026-11-27, live: 'together the GPUs can give 10608MB, 14599MB' read as enough room for 18.9 GB."""
+    from fastapi import HTTPException
+    from backend import model_manager as mm
+    monkeypatch.setattr(mm, "get_model_traits", lambda p: {"layers": INK})
+    m = FakeManager([_gpu(0, 24576, free=10608 + 512), _gpu(1, 16380, free=14599 + 512)])
+    with pytest.raises(HTTPException) as e:
+        load(m)
+    assert e.value.status_code == 507 and "loop" in e.value.detail and "one card" in e.value.detail

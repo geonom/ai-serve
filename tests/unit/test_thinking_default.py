@@ -31,3 +31,39 @@ def test_the_default_applies_only_when_the_call_says_nothing():
     assert _build_chat_template_kwargs(None, {"enable_thinking": True}, default=False) == {"enable_thinking": True}
     assert _build_chat_template_kwargs(None, {"mode": "x"}, default=False) == {"mode": "x", "enable_thinking": False}
     assert _build_chat_template_kwargs(None, None) is None              # a plugin server: nothing sent
+
+
+# Inkling 2 (2026-11-27): its template has no enable_thinking; it reads reasoning_effort ("none" .. "max", default
+# 0.9). enable_thinking=false changed nothing -- a 200-word answer took 1164 tokens, 488 words of them reasoning;
+# with reasoning_effort "none" 528 tokens (96 words of reasoning; it is trained to think a little anyway).
+
+INKLING_TEMPLATE = ('{%- set effort_map = {"none": 0.0, "minimal": 0.1, "low": 0.2, "medium": 0.7, "high": 0.9} -%}'
+                    '{%- set eff = reasoning_effort if reasoning_effort is defined else 0.9 -%}')
+GPT_OSS_TEMPLATE = '{%- if reasoning_effort is defined %}Reasoning: {{ reasoning_effort }}{% endif %}'
+
+
+def test_a_template_that_turns_thinking_down_by_effort_says_how():
+    from backend.llm_catalog import traits
+    assert traits({"tokenizer.chat_template": INKLING_TEMPLATE}, "Inkling.gguf")["effort_off"] == "none"
+    assert traits({"tokenizer.chat_template": GPT_OSS_TEMPLATE}, "gpt-oss.gguf")["effort_off"] is None   # no "none"
+    assert traits({"tokenizer.chat_template": "{% if enable_thinking %}"}, "q.gguf")["effort_off"] is None
+
+
+def test_thinking_off_also_turns_the_effort_down_where_the_template_takes_it():
+    assert _build_chat_template_kwargs(None, None, default=False, effort_off="none") == {
+        "enable_thinking": False, "reasoning_effort": "none"}
+    assert _build_chat_template_kwargs(True, None, default=False, effort_off="none") == {"enable_thinking": True}
+    assert _build_chat_template_kwargs(None, {"reasoning_effort": "high"}, default=False, effort_off="none") == {
+        "reasoning_effort": "high", "enable_thinking": False}                     # the caller's own choice wins
+    assert _build_chat_template_kwargs(None, None, default=False) == {"enable_thinking": False}   # others unchanged
+
+
+def test_the_effort_switch_is_looked_up_for_the_local_model_behind_the_upstream(monkeypatch):
+    from backend.routers import gateway
+    from backend.state import state
+    monkeypatch.setattr(state, "managed_processes", {7001: {"model": "/m/Inkling.gguf"}, 7002: {"model": "/m/g.gguf"}})
+    monkeypatch.setattr(gateway, "get_model_traits",
+                        lambda p: {"effort_off": "none"} if "Inkling" in p else {"effort_off": None})
+    assert gateway._effort_off(Upstream(kind="local", base="", port=7001)) == "none"
+    assert gateway._effort_off(Upstream(kind="local", base="", port=7002)) is None
+    assert gateway._effort_off(Upstream(kind="plugin", base="", port=7001)) is None

@@ -11,9 +11,21 @@ Do NOT bump for UI-only, ComfyUI, documentation, or other changes that
 don't touch the llama.cpp/model-serving path.
 """
 
-BACKEND_VERSION = 22
+BACKEND_VERSION = 23
 
 VERSION_LOG = [
+    {
+        "version": 23,
+        "date": "2026-11-27",
+        "change": (
+            "llama.cpp b12010 -> b12818 (same CUDA 12.9 build, archs 86;89): Inkling 2 (inkling2_loop) loads; measured "
+            "on the 3090 Gemma 4 12B 117 -> 125 t/s, prompt 496 -> 577 t/s; Gemma 4 31B 48 t/s; Qwen3.8-27B Q8 over "
+            "both cards 19 -> 31 t/s. Spreading a looped model over GPUs cuts before its loop (llama.cpp splits the "
+            "cache slots; only the first hold weights, and the loop's passes use the looped layers'): Inkling 2 Mini "
+            "68 t/s over both cards, 72 on the 3090 alone. Thinking off also sends reasoning_effort \"none\" to "
+            "templates that read it instead of enable_thinking (Inkling 2)."
+        ),
+    },
     {
         "version": 22,
         "date": "2026-11-27",

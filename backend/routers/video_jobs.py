@@ -162,7 +162,7 @@ async def write_video_prompt(body: Dict[str, Any] = Body(..., examples=[{
     them inside it). With a start picture the caption begins from it (when the chat model can see).
     Answers `{prompt, model, task, guide, llm, used_image, runtime_seconds}`; send `prompt` to POST /v1/video/jobs."""
     from backend.routers.gateway import (_begin_request, _build_chat_template_kwargs, _end_request, _for_upstream,
-                                         _resolve_upstream, _thinking_default, _upstream_client)
+                                         _effort_off, _resolve_upstream, _thinking_default, _upstream_client)
     try:
         r = video_prompt.parse(body)
     except video_prompt.PromptError as e:
@@ -202,7 +202,7 @@ async def write_video_prompt(body: Dict[str, Any] = Body(..., examples=[{
                                            "max_tokens": video_prompt.MAX_TOKENS, "temperature": 0.7, "stream": False}
                 if r.seed is not None:
                     payload["seed"] = r.seed
-                ctk = _build_chat_template_kwargs(None, None, default=_thinking_default(up))
+                ctk = _build_chat_template_kwargs(None, None, default=_thinking_default(up), effort_off=_effort_off(up))
                 if ctk:
                     payload["chat_template_kwargs"] = ctk
                 try:

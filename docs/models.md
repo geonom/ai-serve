@@ -57,6 +57,10 @@ as `model` loads it.
 - What an "Auto" chat uses: `DEFAULT_CHAT_MODEL` in `ai-serve.local.env`.
 - Context size, parallel slots, GPU: per request (`ctx_size`, `parallel`, `gpu_id`) or in the dashboard's
   *Start a model by hand*.
+- **A model bigger than any one card** (several NVIDIA GPUs): `"gpu_id": "all"` (or *All GPUs together* in *Start a
+  model by hand*) spreads it over all of them -- whole layers per card, shared by what each card can give, so idle
+  models there are unloaded first and busy ones stay. Only when asked: it takes room on every card. Slower than one
+  card that holds it, much faster than leaving layers in RAM (a 27B Q8 over a 24 GB and a 16 GB card: ~31 tokens/s).
 
 **Other model servers** – Ollama, LM Studio, vLLM, a llama-server you run yourself: *Compute & models → More model
 servers*, give the port. Their models then appear next to the local ones. ai-serve doesn't start or stop them.

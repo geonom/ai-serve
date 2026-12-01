@@ -26,6 +26,7 @@ from backend.model_manager import (
     find_active_model_port,
     find_draft_model_path,
     get_bundled_flags,
+    get_model_traits,
     HEADER_CACHE,
 )
 from backend.response_processing import is_loadable_gguf, is_draft_head, process_completion_response
@@ -241,8 +242,18 @@ def _thinking_default(up: "Upstream") -> Optional[bool]:
     return False if "strata" in f"{up.label} {up.model or ''}".lower() else None
 
 
+def _effort_off(up: "Upstream") -> Optional[str]:
+    """The reasoning_effort that turns thinking down for the local model behind `up`, if its template works that way
+    instead of enable_thinking (Inkling 2: "none"; traits.effort_off, backend/llm_catalog.py); else None."""
+    if up.kind != "local" or up.port is None:
+        return None
+    path = (state.managed_processes.get(up.port) or {}).get("model")
+    return (get_model_traits(path) or {}).get("effort_off") if path else None
+
+
 def _build_chat_template_kwargs(
-    thinking: Optional[bool], explicit: Optional[Dict[str, Any]] = None, default: Optional[bool] = None
+    thinking: Optional[bool], explicit: Optional[Dict[str, Any]] = None, default: Optional[bool] = None,
+    effort_off: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """Translate this gateway's own `thinking` flag into llama-server's native
     chat_template_kwargs.enable_thinking -- confirmed live (backend/routers/gateway.py's
@@ -265,6 +276,10 @@ def _build_chat_template_kwargs(
         thinking = default   # _thinking_default(): only when the call says nothing at all
     if thinking is not None and "enable_thinking" not in kwargs:
         kwargs["enable_thinking"] = thinking
+    # a template that ignores enable_thinking and reads reasoning_effort (Inkling 2, 2026-11-27: off cut a 200-word
+    # answer from 1164 to 528 tokens); the caller's own reasoning_effort wins
+    if effort_off and kwargs.get("enable_thinking") is False and "reasoning_effort" not in kwargs:
+        kwargs["reasoning_effort"] = effort_off
     return kwargs or None
 
 
@@ -487,7 +502,7 @@ async def unified_chat_completion(req: UnifiedChatRequest, request: Request):
                     "max_tokens": req.max_tokens,
                     "stream": False,
                 }
-                ctk = _build_chat_template_kwargs(req.thinking, default=_thinking_default(up))
+                ctk = _build_chat_template_kwargs(req.thinking, default=_thinking_default(up), effort_off=_effort_off(up))
                 if ctk:
                     payload["chat_template_kwargs"] = ctk
                 if req.response_format:
@@ -587,7 +602,7 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
             "stream": True,
         }
         ctk = _build_chat_template_kwargs(req.thinking, req.chat_template_kwargs,
-                                                 default=_thinking_default(up))
+                                                 default=_thinking_default(up), effort_off=_effort_off(up))
         if ctk:
             payload["chat_template_kwargs"] = ctk
         # Forward any llama-server-native/OpenAI-standard field this schema doesn't
@@ -666,7 +681,7 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
                     "stream": False,
                 }
                 ctk = _build_chat_template_kwargs(req.thinking, req.chat_template_kwargs,
-                                                 default=_thinking_default(up))
+                                                 default=_thinking_default(up), effort_off=_effort_off(up))
                 if ctk:
                     payload["chat_template_kwargs"] = ctk
                 # See the streaming fast-path above / ChatCompletionRequest's extra="allow"

@@ -508,7 +508,9 @@ async def start_server(req: StartRequest):
         from backend.model_manager import _reserve_split
         need, purpose = start_need(req.model_path, req.ctx_size, req.n_gpu_layers, req.n_cpu_moe)
         try:
-            reservations, split_share, why = await _reserve_split(need, purpose)
+            from backend.model_manager import get_model_traits
+            reservations, split_share, why = await _reserve_split(
+                need, purpose, (get_model_traits(req.model_path) or {}).get("layers"))
         except HTTPException:
             if state.managed_processes.get(port, {}).get("reserving"):
                 state.managed_processes.pop(port, None)
@@ -523,7 +525,8 @@ async def start_server(req: StartRequest):
         if not split_share:   # ignore_strata: no manager, shared by measured free memory
             gpus = (await fetch_gpu_status()).get("gpus", [])
             split_share = {g["index"]: int(g["free"]) for g in gpus}
-        split_devices = gpu_split.order(split_share)
+        from backend.model_manager import get_model_traits
+        split_devices = gpu_split.order(split_share, (get_model_traits(req.model_path) or {}).get("layers"))
         target_gpu_id = split_devices[0]
     elif not req.ignore_strata and sys.platform != "darwin" and target_gpu_id is not None:
         from backend.cluster.local import MANAGER
@@ -589,7 +592,8 @@ async def start_server(req: StartRequest):
         logger.info(f"Enabling MTP speculative decoding using bundled nextn tensors in: {req.model_path}")
     if split_devices:
         from backend import gpu_split
-        cmd.extend(gpu_split.flags(split_share, split_devices))
+        from backend.model_manager import get_model_traits
+        cmd.extend(gpu_split.flags(split_share, split_devices, (get_model_traits(req.model_path) or {}).get("layers")))
 
     try:
         log_file_path = os.path.join(LOGS_DIR, f"llama-server-{port}.log")

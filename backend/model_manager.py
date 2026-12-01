@@ -421,7 +421,7 @@ def get_model_traits(path: str) -> Optional[Dict[str, Any]]:
                           os.path.basename(path))
         except (OSError, ValueError, struct.error):
             return None
-    result = HEADER_CACHE.get(path, "traits", read)
+    result = HEADER_CACHE.get(path, "traits4", read)   # 4: + layers (gpu_split.py), effort_off
     return result
 
 
@@ -830,17 +830,22 @@ async def _reserve_for_load(gpu_id: Optional[int], preferred: int, need_mb: int,
         return None, ""
 
 
-async def _reserve_split(need_mb: int, purpose: str):
+async def _reserve_split(need_mb: int, purpose: str, layers=None):
     """`gpu_id: "all"`: reserve each card's share (gpu_split.shares over what the cards can give) with the GPU
     manager, the leading card first; all or nothing. Returns (reservations, share, reason)."""
     from backend.cluster.local import MANAGER
     caps = gpu_split.capacities(await MANAGER.view())
-    share = gpu_split.shares(need_mb, caps)
+    share = gpu_split.shares(need_mb, caps, layers)   # a looped model: the loop on the roomiest card
     if share is None:
         can = ", ".join(f"GPU {g} {mb}MB" for g, mb in sorted(caps.items())) or "no GPUs"
+        if layers and layers.get("loop_start"):
+            loop_mb = need_mb - round(need_mb * layers["loop_start"] / layers["physical"]) + gpu_split.OVERHEAD_MB
+            return [], {}, (f"its loop and the layers after it ({loop_mb}MB) must fit one card -- split inside the "
+                            f"loop, llama.cpp copies the weights every token; the cards can give {can} (busy, "
+                            f"pinned and other programs' memory stays)")
         return [], {}, f"together the GPUs can give {can} (busy, pinned and other programs' memory stays)"
     got = []
-    for g in gpu_split.order(share):
+    for g in gpu_split.order(share, layers):
         res, _, reason = await MANAGER.reserve(g, share[g], f"{purpose}+split")
         if res is None:
             for r in got:
@@ -1308,11 +1313,13 @@ async def _load_locked(
     split_share: Dict[int, int] = {}
     if split:
         need = (model_size_mb or 0) + estimate_kv_overhead_mb(ctx_size)
-        reservations, split_share, why = await _reserve_split(int(need), f"llm:{os.path.basename(model_path)}@{ctx_size}")
+        layers = (get_model_traits(model_path) or {}).get("layers")
+        reservations, split_share, why = await _reserve_split(int(need), f"llm:{os.path.basename(model_path)}@{ctx_size}",
+                                                              layers)
         if not reservations:
             raise HTTPException(status_code=507, detail=f"No room to spread {os.path.basename(model_path)} over the "
                                                         f"GPUs (need {need:.0f}MB): {why}")
-        split_devices = gpu_split.order(split_share)
+        split_devices = gpu_split.order(split_share, layers)
         target_gpu_id = split_devices[0]
     elif sys.platform != "darwin" and model_size_mb > 0:
         required_free = model_size_mb + estimate_kv_overhead_mb(ctx_size)
@@ -1426,7 +1433,7 @@ async def _load_locked(
         cmd.extend(["-b", str(DECISION_BATCH), "-ub", str(DECISION_BATCH)])
     cmd.extend(speech_flags(get_model_traits(model_path)))
     if split_devices:
-        cmd.extend(gpu_split.flags(split_share, split_devices))
+        cmd.extend(gpu_split.flags(split_share, split_devices, (get_model_traits(model_path) or {}).get("layers")))
 
     try:
         log_file_path = os.path.join(LOGS_DIR, f"llama-server-{port}.log")

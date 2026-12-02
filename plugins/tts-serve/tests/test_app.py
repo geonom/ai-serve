@@ -162,7 +162,7 @@ def test_generate_spawns_worker_and_uses_adapter(env):
     assert not os.path.exists(payload["ref"])  # temp reference removed afterwards
     alpha = next(e for e in engines["engines"] if e["id"] == "alpha")
     assert alpha["status"] == "idle" and alpha["loaded"] and alpha["device"] == "cuda:0"
-    assert alpha["default_reference"] is True and alpha["variants"] == ["a", "b"]
+    assert alpha["default_reference"] is True and alpha["variants"] == ["a", "b"] and alpha["stands_in_for"] == []
     assert coord.calls == [("tts:alpha", None, 1000 + 512)]
     # the reservation from the preflight is bound to the started worker's PID
     assert len(coord.confirmed) == 1 and coord.confirmed[0][0].startswith("r-tts:alpha") and coord.confirmed[0][1] > 1

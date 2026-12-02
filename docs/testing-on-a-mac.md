@@ -8,48 +8,43 @@ Use a fresh copy so nothing from an earlier install helps it along:
 Keep the terminal output of each step. If something fails, the plugin's log is in `plugins/<name>/logs/` and the
 gateway's in `logs/`.
 
-## 1. Install with a language model, chat with an image
+Done on an M5 Pro with 24 GB (2026-12-01, README Status): install with `--recommended`, Gemma 4 12B and E4B with a
+picture, Whisper, Piper, Iris, and Chatterbox through MLX (after a fix: it now gets ai-serve's default voice when no
+clip is given, and `"model": "chatterbox"` means the MLX one on a Mac). Still open:
 
-    ./install.sh --offers llm-gemma-e2b --yes
+## 1. A 16 GB Mac
+
+    ./install.sh --recommended --yes
     AI_SERVE_PORT=8031 ./ai-serve start
 
-Open `http://localhost:8031`, then the Playground (Apps & Services → Playground → Open), Chat, attach any photo and
-ask what is in it. **Send back:** how long the install took, the answer, and:
+The setup should suggest Gemma 4 E4B and Piper (not Chatterbox). Chat with a photo in the Playground, then speak a
+sentence while the language model is loaded. **Send back:** what was suggested, whether the language model stayed
+loaded, and:
 
     curl -s localhost:8031/api/version | python3 -m json.tool
 
-From that, `gpus[0].memory_source` matters most: `ioreg_gpu` means the GPU's own memory figure was read (what we
-want), `psutil_system_ram` means it fell back to the whole system's RAM. Also note `gpu_limit_mb` and `free`.
+## 2. Chatterbox again, from a fresh copy
 
-## 2. Speech and transcription offers
+    ./ai-serve setup --offers tts-chatterbox --yes
+    curl -s localhost:8031/v1/audio/speech -H 'Content-Type: application/json' \
+      -d '{"model": "chatterbox", "input": "Hallo, das ist ein Test.", "voice": "alloy", "language": "de"}' -o t.wav
 
-    ./ai-serve setup --offers tts-chatterbox,stt-whisper --yes
+**Send back:** whether `t.wav` plays, and how long the first and second call took.
 
-Then in the Playground: Speech → speak a sentence with Chatterbox (it uses MLX on a Mac), and transcribe a short
-recording with Whisper. **Send back:** setup time, whether both worked, and roughly how long each took.
-
-## 3. Images with Iris
-
-    ./ai-serve setup --offers image-iris --yes
-
-Playground → Create images → Iris-3B Turbo, any prompt. **Send back:** the time per image, and whether Compute & models →
-"Who uses the GPUs" showed Iris while it was loaded.
-
-## 4. ComfyUI (image-serve) without NVIDIA
+## 3. ComfyUI (image-serve) without NVIDIA
 
     ./ai-serve setup --offers image-comfyui --yes
 
-This is the least certain part: the Qwen-Image-Edit text encoder is an fp8 file made for CUDA. Try, in the
-Playground (Create images): a Z-Image picture and an edit of it with Qwen-Image-Edit 2511. Then download `birefnet`
-and `moss-gguf` in the dashboard (Compute & models → Downloads), cut out the Z-Image picture
+On a Mac this sets up Z-Image Turbo and FLUX.2 [klein] 4B (Qwen-Image-Edit's fp8 text encoder doesn't run on Metal).
+In the Playground (Create images): a Z-Image picture, then an edit of it with FLUX.2 [klein]. Then download `birefnet`
+in the dashboard (Compute & models → Downloads) and cut out the picture:
 
     curl -s localhost:8031/v1/images/edits -F image=@picture.png -F task=remove_background \
       | python3 -c "import json,sys,base64; open('cutout.png','wb').write(base64.b64decode(json.load(sys.stdin)['data'][0]['b64_json']))"
 
-and make one MOSS-Image picture. **Send back:** what worked, the time per image, and the
-first error message of anything that failed.
+**Send back:** what worked, the time per image, and the first error message of anything that failed.
 
-## 5. Tidy up
+## 4. Tidy up
 
     ./ai-serve stop 2>/dev/null; rm -rf ~/ai-serve-test
 

@@ -16,7 +16,8 @@
   "aliases": [
     "chatterbox-mac"
   ],
-  "default_reference": false,
+  "default_reference": true,
+  "stands_in_for": ["chatterbox"],
   "license": "MIT",
   "requires": ["darwin-arm64"],
   "install_mb": 2800,
@@ -50,7 +51,7 @@
     {
       "variant": null,
       "label": "Speak",
-      "description": "With a recording the voice is cloned, without one the built-in voice speaks. Expression through the sliders.",
+      "description": "With a recording the voice is cloned, without one ai-serve's default voice speaks (MLX has no built-in one). Expression through the sliders.",
       "inputs": {
         "reference": "optional"
       },

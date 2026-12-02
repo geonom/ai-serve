@@ -229,3 +229,37 @@ def test_openai_speech_passes_a_design_seed(tts):
     assert "params" not in tts.generated[-1]
     assert client.post("/v1/audio/speech", json={"model": "qwen3", "input": "x", "voice": "warm",
                                                   "seed": -1}).status_code == 422
+
+
+# --------------------------------------------------------------------------- a Mac: chatterbox means the MLX one
+
+MAC_ENGINES = [dict(e, installed=e["id"] != "chatterbox") for e in ENGINES] + [
+    {"id": "chatterbox-mlx", "aliases": ["chatterbox-mac"], "default_reference": True, "stands_in_for": ["chatterbox"],
+     "installed": True, "loaded": False, "status": "unloaded", "pid": None, "device": None, "variant": None, "gpu": 0,
+     "name": "Chatterbox (MLX)"}]
+
+
+@pytest.fixture
+def mac(tts, monkeypatch):
+    async def engines():
+        return {"engines": MAC_ENGINES, "default_engine": "cosyvoice", "errors": []}
+    from backend import tts_client
+    monkeypatch.setattr(tts_client, "engines", engines)
+    return tts
+
+
+def test_chatterbox_on_a_mac_is_the_mlx_one_with_the_default_voice(mac):
+    """2026-12-01, tried on a Mac: "chatterbox" reached the PyTorch engine, not set up there, and mlx-audio's
+    Chatterbox has no built-in voice (502 without a clip) -- tts-serve's stand-in (stands_in_for) gets the name and,
+    with default_reference, DEFAULT_TTS_VOICE."""
+    assert _gen(engine="chatterbox").status_code == 200
+    p = mac.generated[-1]
+    assert p["engine"] == "chatterbox-mlx" and base64.b64decode(p["ref_audio_base64"])[:4] == b"RIFF"
+    client.post("/v1/audio/speech", json={"model": "chatterbox", "input": "x", "voice": "alloy"})
+    assert mac.generated[-1]["engine"] == "chatterbox-mlx" and "ref_audio_base64" in mac.generated[-1]
+
+
+def test_an_installed_engine_keeps_its_name(tts):
+    """Rows without `installed` (older tts-serve) count as installed: nothing changes on Linux."""
+    _gen(engine="chatterbox")
+    assert tts.generated[-1]["engine"] == "chatterbox"

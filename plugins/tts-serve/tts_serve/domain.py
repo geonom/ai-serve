@@ -43,7 +43,8 @@ _FORBIDDEN_ENV = frozenset({
 })
 _FIELDS = ("id", "name", "description", "capability", "command", "env", "gpu", "vram_mb", "vram_fraction",
            "startup_timeout_s", "keep_alive_s", "concurrent", "aliases", "variants", "variant_swaps",
-           "default_reference", "license", "setup", "modes", "languages", "requires", "install_mb")
+           "default_reference", "license", "setup", "modes", "languages", "requires", "install_mb",
+           "stands_in_for")
 # what a provider needs to run at all; one it can't use here isn't offered for download
 REQUIREMENTS = ("cuda", "darwin-arm64")
 _SEVERITY = ["error", "starting", "loading", "generating", "idle", "unloaded"]
@@ -208,6 +209,8 @@ class ProviderManifest:
     languages: Tuple[str, ...] = ()
     requires: Tuple[str, ...] = ()
     install_mb: Optional[int] = None               # rough download + install size, shown before downloading
+    # engines this one answers for while they aren't installed (chatterbox-mlx for chatterbox on a Mac, 2026-12-01)
+    stands_in_for: Tuple[str, ...] = ()
 
     @property
     def installed(self) -> bool:
@@ -305,13 +308,17 @@ class ProviderManifest:
                 raise ProviderError(f"{key} must be a list of simple names")
         if any(not _ID.match(a) for a in aliases):
             raise ProviderError("aliases must be lowercase ids")
+        stands_in_for = d.get("stands_in_for") or []
+        if not isinstance(stands_in_for, list) or not all(isinstance(a, str) and _ID.match(a) for a in stands_in_for):
+            raise ProviderError("stands_in_for must be a list of provider ids")
         return cls(
             id=pid, name=name.strip(), dir=provider_dir, command=tuple(command), env=dict(env), gpu=gpu,
             vram_mb=vram_mb, vram_fraction=float(vram_fraction) if vram_fraction is not None else None,
             startup_timeout_s=startup, keep_alive_s=keep_alive, aliases=tuple(aliases), variants=tuple(variants),
             description=str(d.get("description") or ""), license=str(d.get("license") or ""),
             setup=str(d.get("setup") or ""), modes=_parse_modes(d.get("modes"), variants),
-            languages=_parse_languages(d.get("languages")), requires=tuple(requires), install_mb=install_mb, **flags,
+            languages=_parse_languages(d.get("languages")), requires=tuple(requires), install_mb=install_mb,
+            stands_in_for=tuple(stands_in_for), **flags,
         )
 
     def _fill(self, value: str, port: int) -> str:
@@ -380,6 +387,8 @@ class ProviderRegistry:
         key = (engine or "").strip().lower()
         for p in self.providers:
             if key == p.id or key in p.aliases:
+                if not p.installed:   # an installed stand-in answers for it (chatterbox-mlx for chatterbox on a Mac)
+                    return next((q for q in self.providers if q.installed and p.id in q.stands_in_for), p)
                 return p
         raise UnknownEngine(f"Unknown TTS engine {engine!r}. Available: {', '.join(p.id for p in self.providers)}")
 

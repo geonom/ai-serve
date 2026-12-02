@@ -606,11 +606,22 @@ async def live_stt_sessions_list():
 _TTS_STATUS_SEVERITY = ["error", "starting", "loading", "generating", "idle", "unloaded"]
 
 
+def _named_engine(key: str, engines: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The engine with this id or alias; when it isn't installed, an installed one standing in for it (tts-serve's
+    `stands_in_for`: chatterbox-mlx for chatterbox on a Mac, 2026-12-01) -- as tts-serve resolves it, so its
+    `default_reference` is the one that counts. Rows without `installed` count as installed."""
+    for e in engines:
+        if key == e["id"] or key in (e.get("aliases") or []):
+            if e.get("installed", True):
+                return e
+            return next((s for s in engines if s.get("installed", True) and e["id"] in (s.get("stands_in_for") or [])), e)
+    return None
+
+
 def _tts_serve_engine(name: str, view: Dict[str, Any]) -> Dict[str, Any]:
-    key = name.strip().lower()
-    for e in view.get("engines", []):
-        if key == e["id"] or key in e.get("aliases", []):
-            return e
+    e = _named_engine(name.strip().lower(), view.get("engines", []))
+    if e is not None:
+        return e
     known = ", ".join(e["id"] for e in view.get("engines", []))
     raise HTTPException(status_code=400, detail=f"Unknown TTS engine '{name}'. Use one of: {known}.")
 
@@ -911,9 +922,8 @@ async def _engine_speaker(engine: Optional[str], voice: Optional[str]):
     view = await tts_client.engines() if await tts_client.ensure_running() else None
     name = (engine or DEFAULT_TTS_ENGINE or (view or {}).get("default_engine") or "").strip().lower()
     want = voice.strip().lower()
-    for e in (view or {}).get("engines", []):
-        if e.get("id") != name and name not in (e.get("aliases") or []):
-            continue
+    e = _named_engine(name, (view or {}).get("engines", []))
+    if e is not None:
         for m in e.get("modes") or []:
             for sp in m.get("speakers") or []:
                 if isinstance(sp, str) and sp.lower() == want:
@@ -945,9 +955,9 @@ async def _speech_engine(model: Optional[str]) -> Optional[str]:
         return DEFAULT_TTS_ENGINE or None
     view = await tts_client.engines() if await tts_client.ensure_running() else None
     engines = (view or {}).get("engines", [])
-    for e in engines:
-        if ml == e["id"] or ml in (e.get("aliases") or []):
-            return e["id"]
+    exact = _named_engine(ml, engines)
+    if exact is not None:
+        return exact["id"]
     for e in engines:
         if any(n and n in ml for n in [e["id"], *(e.get("aliases") or [])]):
             return e["id"]

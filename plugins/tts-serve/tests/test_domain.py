@@ -135,6 +135,28 @@ class TestRegistry:
             ProviderRegistry.load(tmp_path).resolve("bogus")
         assert "cosyvoice" in e.value.message
 
+    def test_an_installed_stand_in_answers_for_an_engine_not_set_up(self, tmp_path):
+        """2026-12-01, Mac: "chatterbox" reached the PyTorch provider, which isn't set up there; chatterbox-mlx is.
+        A provider naming another in `stands_in_for` answers to its name only while that one isn't installed."""
+        _provider(tmp_path, "chatterbox")
+        _provider(tmp_path, "chatterbox-mlx", stands_in_for=["chatterbox"])
+        (tmp_path / "chatterbox" / "venv" / "bin" / "python").unlink()
+        reg = ProviderRegistry.load(tmp_path)
+        assert reg.resolve("chatterbox").id == "chatterbox-mlx" and reg.resolve("chatterbox-mlx").id == "chatterbox-mlx"
+        assert reg.providers[1].stands_in_for == ("chatterbox",)
+
+    def test_the_named_engine_wins_when_it_is_installed_or_nothing_is(self, tmp_path):
+        _provider(tmp_path, "chatterbox")
+        _provider(tmp_path, "chatterbox-mlx", stands_in_for=["chatterbox"])
+        assert ProviderRegistry.load(tmp_path).resolve("chatterbox").id == "chatterbox"
+        for pid in ("chatterbox", "chatterbox-mlx"):
+            (tmp_path / pid / "venv" / "bin" / "python").unlink()
+        assert ProviderRegistry.load(tmp_path).resolve("chatterbox").id == "chatterbox"   # its setup message
+
+    def test_stands_in_for_must_be_ids(self, tmp_path):
+        _provider(tmp_path, "x", stands_in_for=["Not An Id"])
+        assert len(ProviderRegistry.load(tmp_path).errors) == 1
+
     def test_alias_clash_rejected(self, tmp_path):
         _provider(tmp_path, "a", aliases=["x"])
         _provider(tmp_path, "b", aliases=["x"])
@@ -218,6 +240,15 @@ def test_bundled_providers_are_valid():
     assert {"cosyvoice", "chatterbox", "chatterbox-mlx", "voxcpm", "qwen3", "omnivoice"} <= shipped
     assert ids == shipped
     assert all(p.install_mb for p in reg.providers)   # a size to show before downloading
+
+
+def test_chatterbox_on_a_mac_speaks_without_a_clip_and_answers_to_chatterbox():
+    """2026-12-01, tried on a Mac: mlx-audio's Chatterbox has no built-in voice (502 "No conditionals available"
+    without a clip) -- the gateway must attach its default voice; and "chatterbox" there means the MLX one."""
+    from tts_serve.providers import PROVIDERS_DIR
+    mlx = ProviderManifest.from_dict(json.loads((PROVIDERS_DIR / "chatterbox-mlx" / "llama-serve.provider.json")
+                                                .read_text()), PROVIDERS_DIR / "chatterbox-mlx")
+    assert mlx.default_reference is True and mlx.stands_in_for == ("chatterbox",)
 
 
 class TestStatusFacts:

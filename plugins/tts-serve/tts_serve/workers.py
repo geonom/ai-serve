@@ -410,6 +410,7 @@ class WorkerPool:
             out.append({
                 "id": m.id, "name": m.name, "description": m.description, "license": m.license,
                 "aliases": list(m.aliases), "variants": list(m.variants), "default_reference": m.default_reference,
+                "stands_in_for": list(m.stands_in_for),
                 "gpu": s.gpu if s.running and s.gpu is not None else m.gpu, "vram_mb": m.vram_mb, "vram_fraction": m.vram_fraction,
                 "keep_alive_s": m.keep_alive_s, "concurrent": m.concurrent,
                 "modes": [dict(x) for x in m.modes], "languages": list(m.languages),

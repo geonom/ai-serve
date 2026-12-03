@@ -35,6 +35,9 @@ say "== 1. a fresh copy in $DIR"
 if [ -d "$DIR/.git" ]; then run git -C "$DIR" pull -q; else run git clone -q https://github.com/geonom/ai-serve "$DIR"; fi
 cd "$DIR" || exit 1
 say "   $(git log --oneline -1)"
+for p in plugins/ai-serve-vision plugins/ai-serve-image; do   # from an earlier run: brought up to date too
+    [ -d "$p/.git" ] && { run git -C "$p" pull -q || say "   $p: git pull FAILED"; say "   $p: $(git -C "$p" log --oneline -1)"; }
+done
 
 say "== 2. install: the vision offer (ai-serve-vision), then ai-serve-image with BiRefNet$([ $KLEIN = 1 ] && echo ' and FLUX.2 [klein] 4B')"
 t0=$(date +%s)

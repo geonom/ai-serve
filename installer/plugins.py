@@ -75,12 +75,18 @@ def add(url: str, plugins_dir: Path, name: Optional[str] = None,
 def _adopt_into(url: str, dest: Path) -> Dict:
     """git init + fetch + checkout in an existing folder: tracked files come from the repository (an old copy of one
     is replaced), untracked ones are kept. Then its manifest is checked."""
-    def run(*a: str) -> None:
-        subprocess.run(["git", *a], cwd=dest, check=True, capture_output=True)
+    def run(*a: str) -> str:
+        return subprocess.run(["git", *a], cwd=dest, check=True, capture_output=True, text=True).stdout
     run("init", "-q")
     run("remote", "add", "origin", "--", url)
-    run("fetch", "-q", "--depth", "1", "origin", "HEAD")
-    run("checkout", "-q", "-f", "-B", "main", "FETCH_HEAD")
+    # the repository's default branch, tracked like `git clone` does -- else `git pull` has nothing to pull from
+    # (2026-12-03, Mac: adopted folders couldn't be updated)
+    ref = next((line.split()[1] for line in run("ls-remote", "--symref", "origin", "HEAD").splitlines()
+                if line.startswith("ref:")), "refs/heads/main")
+    branch = ref.removeprefix("refs/heads/")
+    run("fetch", "-q", "--depth", "1", "origin", f"+{ref}:refs/remotes/origin/{branch}")
+    run("checkout", "-q", "-f", "-B", branch, f"origin/{branch}")
+    run("branch", "-q", f"--set-upstream-to=origin/{branch}", branch)
     return describe(dest)
 
 

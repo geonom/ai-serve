@@ -59,6 +59,22 @@ def test_adopt_brings_the_code_back_and_keeps_the_rest(tmp_path, upstream):
     assert (d / ".venv" / "bin" / "python").read_text() == "venv" and (d / "models" / "big.gguf").read_text() == "weights"
 
 
+@pytest.mark.parametrize("branch", ["main", "master"])
+def test_an_adopted_folder_updates_with_a_plain_git_pull(tmp_path, upstream, branch):
+    """2026-12-03, Mac: adopted folders had no upstream branch, so `git pull` failed -- the update path adopt promises.
+    The local branch is named and tracks the repository's default branch, whatever it is called."""
+    if branch != "main":
+        git("branch", "-m", "main", branch, cwd=upstream)
+    d = leftover(tmp_path)
+    P._adopt_into(f"file://{upstream}", d)
+    (upstream / "app.py").write_text("NEWER = True\n")
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-am", "y", cwd=upstream)
+    git("pull", "-q", cwd=d)
+    assert (d / "app.py").read_text() == "NEWER = True\n"
+    head = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=d, capture_output=True, text=True)
+    assert head.stdout.strip() == branch
+
+
 def test_adopt_checks_url_and_folder(tmp_path):
     d = leftover(tmp_path)
     with pytest.raises(P.PluginError):

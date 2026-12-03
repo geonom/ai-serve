@@ -182,3 +182,40 @@ def test_a_streamed_upstream_refusal_is_a_status_not_a_200_stream(gw):
 def test_cancel_unknown_request_is_answered(gw):
     r = gw.post("/v1/chat/cancel", json={"request_id": "abcdefghijklmnop"})
     assert r.status_code in (200, 409)
+
+
+# --- OpenAI's error object next to `detail` (owner 2026-12-03) -------------------------------------------------------
+# OpenAI client libraries read body["error"]["message"]; ai-serve's own clients read `detail`. Both are there on /v1;
+# /api and /public/v1 keep their own forms.
+
+def test_own_refusal_carries_openai_error(gw):
+    d = gw.post("/v1/chat/completions", json={**CHAT, "model": f"{MODEL}+Bad!"}).json()
+    assert isinstance(d["detail"], str)
+    assert d["error"] == {"message": d["detail"], "type": "invalid_request_error", "param": None, "code": None}
+
+
+def test_malformed_request_carries_openai_error(gw):
+    d = gw.post("/v1/chat/completions", json={"messages": "x"}).json()
+    assert isinstance(d["detail"], list)
+    assert d["error"]["type"] == "invalid_request_error" and "model" in d["error"]["message"]
+    assert "messages" in d["error"]["message"]
+
+
+def test_server_side_errors_are_server_error(gw):
+    Upstream.status = 500
+    d = gw.post("/v1/chat/completions", json={**CHAT, "retries": 0}).json()
+    assert d["error"]["type"] == "server_error" and d["error"]["message"] == d["detail"]
+
+
+def test_the_error_types(gw):
+    from backend.api_errors import error_object
+    types = {s: error_object(s, "x")["type"] for s in (400, 401, 403, 404, 409, 422, 429, 499, 500, 502, 503, 504, 507)}
+    assert types == {400: "invalid_request_error", 401: "authentication_error", 403: "permission_error",
+                     404: "not_found_error", 409: "invalid_request_error", 422: "invalid_request_error",
+                     429: "rate_limit_error", 499: "invalid_request_error", 500: "server_error", 502: "server_error",
+                     503: "server_error", 504: "server_error", 507: "server_error"}
+
+
+def test_other_surfaces_keep_their_form(gw):
+    r = gw.get("/api/cluster/nodes/no-such-device")      # an /api refusal: only detail
+    assert r.status_code == 404 and "detail" in r.json() and "error" not in r.json()

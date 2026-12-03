@@ -167,7 +167,8 @@ class ClusterService:
             sizes = [sz for s in snaps if s.online for m, sz in s.models.items() if os.path.basename(m) == base]
             size_mb = max(sizes) if sizes else None
         if size_mb is None:
-            raise HTTPException(status_code=507, detail=f"{base}: not on this machine and on no device")
+            # a model on no machine can't work -- 400, not 507 "try later" (owner 2026-12-03, docs/contracts/v1.md)
+            raise HTTPException(status_code=400, detail=f"{base}: on no machine -- not here and on no device")
         plan = plan_route(base, size_mb, ctx_size, snaps, mode=mode, pooling=pooling, only_node=only_node)
         reg = registry()
         if plan.action == "reuse":
@@ -186,6 +187,9 @@ class ClusterService:
             raise HTTPException(status_code=503, headers={"Retry-After": str(RETRY_AFTER_S)},
                                 detail=f"{base} doesn't fit on this machine; it is being copied to device "
                                        f"{node} -- retry in a few minutes")
+        if plan.action == "copy" and only_node:
+            raise HTTPException(status_code=400, detail=f"{base} is not on {only_node} and not on this machine to "
+                                                        f"copy it from")
         raise HTTPException(status_code=507, detail=f"{base}: {plan.reason or 'no device can take it'}")
 
     async def _start(self, rec, plan, base: str, ctx_size: int, mode: str = "chat",

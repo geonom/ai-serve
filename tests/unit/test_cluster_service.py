@@ -114,7 +114,17 @@ def test_no_node_no_local_file(svc, monkeypatch):
     monkeypatch.setattr(service, "agent_call", fake)
     with pytest.raises(HTTPException) as e:
         run(svc.upstream_for("m.gguf", local_path=None, ctx_size=8192, keep_alive=300))
-    assert e.value.status_code == 507
+    # owner 2026-12-03: a model on no machine is a request that can't work (400), not "no room, try later" (507)
+    assert e.value.status_code == 400 and "no machine" in e.value.detail
+
+
+def test_a_named_device_without_the_file_and_nothing_to_copy_is_400(svc, monkeypatch):
+    fake = FakeAgent({"mac": {"models": [], "instances": [], "accelerators": GPU, "runtime_kinds": ["metal"]},
+                      "pi": {"models": ["m.gguf"], "instances": [], "accelerators": GPU, "runtime_kinds": ["metal"]}})
+    monkeypatch.setattr(service, "agent_call", fake)
+    with pytest.raises(HTTPException) as e:
+        run(svc.upstream_for("m.gguf", local_path=None, ctx_size=8192, keep_alive=300, only_node="mac"))
+    assert e.value.status_code == 400 and "mac" in e.value.detail
 
 
 def test_idle_reaper_only_own_instances(svc, monkeypatch):
@@ -324,4 +334,4 @@ def test_upstream_for_one_device_only(svc, monkeypatch):
     monkeypatch.setattr(service, "agent_call", fake)
     with pytest.raises(HTTPException) as e:          # pi has the file, but the caller asked for the mac
         run(svc.upstream_for("m.gguf", local_path=None, ctx_size=8192, keep_alive=300, only_node="mac"))
-    assert e.value.status_code in (503, 507) and ("pi", "POST", "/v1/instances") not in fake.calls
+    assert e.value.status_code == 400 and ("pi", "POST", "/v1/instances") not in fake.calls

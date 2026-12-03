@@ -565,7 +565,7 @@ async def _resolve(model_name: Optional[str], adapter: Optional[str] = None, dev
     except HTTPException as e:
         if local_error is not None and e.status_code == 507:
             raise HTTPException(status_code=507, detail=f"{local_error.detail}\nOther devices: {e.detail}")
-        if not local and os.path.islink(path) and e.status_code == 507:
+        if not local and os.path.islink(path) and e.status_code in (400, 507):
             # the file is here, but on a drive that isn't mounted: say that, not just "on no device" (2026-10-24)
             try:
                 check_model_file_exists(path, "Model")

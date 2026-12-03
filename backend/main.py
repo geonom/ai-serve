@@ -172,6 +172,30 @@ app.add_middleware(AccessMiddleware, policy=AccessPolicy(ApiKey(API_KEY), is_pri
 # backend/public_api/domain.py's ExposureGuard.
 app.add_middleware(PublicExposureMiddleware)
 
+# /v1 refusals also carry OpenAI's error object next to `detail` (backend/api_errors.py, docs/contracts/v1.md)
+from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler  # noqa: E402
+from fastapi.exceptions import RequestValidationError  # noqa: E402
+from fastapi.encoders import jsonable_encoder  # noqa: E402
+from fastapi.responses import JSONResponse  # noqa: E402
+from starlette.exceptions import HTTPException as StarletteHTTPException  # noqa: E402
+from backend.api_errors import error_object, wants_error_object  # noqa: E402
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _http_error(request, exc):
+    if not wants_error_object(request.url.path):
+        return await http_exception_handler(request, exc)
+    return JSONResponse({"detail": exc.detail, "error": error_object(exc.status_code, exc.detail)},
+                        status_code=exc.status_code, headers=getattr(exc, "headers", None))
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_error(request, exc):
+    if not wants_error_object(request.url.path):
+        return await request_validation_exception_handler(request, exc)
+    detail = jsonable_encoder(exc.errors())
+    return JSONResponse({"detail": detail, "error": error_object(422, detail)}, status_code=422)
+
 # Routers — order matters only for duplicate paths (first registered wins)
 from backend.routers import advice, audio_jobs, cluster, comfyui_compat, dashboard, door, gpu, gateway, hf_download, llm_formats, media, coordination, ocr, overview, plugins, public_gateway, services, smoketest, training, video_jobs, vision  # noqa: E402
 from backend.routers import versions as versions_router  # noqa: E402

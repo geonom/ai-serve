@@ -136,7 +136,7 @@ def test_a_file_on_an_unmounted_drive_says_so_when_no_device_has_it(tmp_path, mo
     link = tmp_path / "m.gguf"
     link.symlink_to(tmp_path / "unplugged" / "m.gguf")
     monkeypatch.setattr(gateway, "resolve_model_path", lambda name: str(link))
-    devices(monkeypatch, error=HTTPException(status_code=507, detail="m.gguf: not on this machine and on no device"))
+    devices(monkeypatch, error=HTTPException(status_code=400, detail="m.gguf: on no machine -- not here and on no device"))
     with pytest.raises(HTTPException) as e:
         resolve()
     assert e.value.status_code == 400

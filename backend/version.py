@@ -11,9 +11,19 @@ Do NOT bump for UI-only, ComfyUI, documentation, or other changes that
 don't touch the llama.cpp/model-serving path.
 """
 
-BACKEND_VERSION = 27
+BACKEND_VERSION = 28
 
 VERSION_LOG = [
+    {
+        "version": 28,
+        "date": "2026-12-03",
+        "change": (
+            "/v1 contract (docs/contracts/v1.md): a model on no machine is 400, no longer 507 while devices are "
+            "enrolled; /v1 refusals carry OpenAI's error object {message, type, param, code} next to `detail`. "
+            "Frozen /v1 request schema with a breaking-change test; coordinator <-> agent contract tested against "
+            "every released agent."
+        ),
+    },
     {
         "version": 27,
         "date": "2026-12-03",

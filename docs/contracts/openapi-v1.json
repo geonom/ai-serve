@@ -1,0 +1,3172 @@
+{
+ "components": {
+  "schemas": {
+   "AskRequest": {
+    "properties": {
+     "limit": {
+      "default": 5,
+      "maximum": 20.0,
+      "minimum": 1.0,
+      "title": "Limit",
+      "type": "integer"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "chat model that reads the question and words the answer (default: DEFAULT_CHAT_MODEL)",
+      "title": "Model"
+     },
+     "question": {
+      "maxLength": 2000,
+      "minLength": 3,
+      "title": "Question",
+      "type": "string"
+     }
+    },
+    "required": [
+     "question"
+    ],
+    "title": "AskRequest",
+    "type": "object"
+   },
+   "Body_add_audio_voice_v1_audio_voices_post": {
+    "properties": {
+     "consent": {
+      "title": "Consent",
+      "type": "string"
+     },
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     },
+     "label": {
+      "default": "",
+      "title": "Label",
+      "type": "string"
+     },
+     "language": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language"
+     },
+     "transcript": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Transcript"
+     }
+    },
+    "required": [
+     "file",
+     "consent"
+    ],
+    "title": "Body_add_audio_voice_v1_audio_voices_post",
+    "type": "object"
+   },
+   "Body_openai_audio_transcriptions_v1_audio_transcriptions_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     },
+     "keep_alive": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Keep Alive"
+     },
+     "language": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language"
+     },
+     "model": {
+      "default": "whisper-1",
+      "title": "Model",
+      "type": "string"
+     },
+     "response_format": {
+      "default": "json",
+      "title": "Response Format",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_openai_audio_transcriptions_v1_audio_transcriptions_post",
+    "type": "object"
+   },
+   "Body_openai_image_edit_v1_images_edits_post": {
+    "properties": {
+     "aspect_ratio": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Aspect Ratio"
+     },
+     "image": {
+      "anyOf": [
+       {
+        "items": {
+         "contentMediaType": "application/octet-stream",
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image"
+     },
+     "image[]": {
+      "anyOf": [
+       {
+        "items": {
+         "contentMediaType": "application/octet-stream",
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image[]"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "prompt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt"
+     },
+     "reference": {
+      "anyOf": [
+       {
+        "contentMediaType": "application/octet-stream",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reference"
+     },
+     "scale": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scale"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
+     },
+     "task": {
+      "default": "edit",
+      "title": "Task",
+      "type": "string"
+     }
+    },
+    "title": "Body_openai_image_edit_v1_images_edits_post",
+    "type": "object"
+   },
+   "Body_public_transcriptions_public_v1_audio_transcriptions_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+     },
+     "language": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "prompt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt"
+     },
+     "response_format": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Response Format"
+     },
+     "temperature": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Temperature"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_public_transcriptions_public_v1_audio_transcriptions_post",
+    "type": "object"
+   },
+   "Body_vision_analyze_v1_vision_analyze_post": {
+    "properties": {
+     "embed": {
+      "default": true,
+      "title": "Embed",
+      "type": "boolean"
+     },
+     "face_model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Face Model"
+     },
+     "image": {
+      "anyOf": [
+       {
+        "items": {
+         "contentMediaType": "application/octet-stream",
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image"
+     },
+     "image[]": {
+      "anyOf": [
+       {
+        "items": {
+         "contentMediaType": "application/octet-stream",
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image[]"
+     },
+     "labels": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Labels"
+     },
+     "object_model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Object Model"
+     },
+     "tasks": {
+      "default": "faces",
+      "title": "Tasks",
+      "type": "string"
+     }
+    },
+    "title": "Body_vision_analyze_v1_vision_analyze_post",
+    "type": "object"
+   },
+   "ChatCancelRequest": {
+    "properties": {
+     "request_id": {
+      "title": "Request Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "request_id"
+    ],
+    "title": "ChatCancelRequest",
+    "type": "object"
+   },
+   "ChatCompletionChoice": {
+    "properties": {
+     "finish_reason": {
+      "default": "stop",
+      "title": "Finish Reason",
+      "type": "string"
+     },
+     "index": {
+      "default": 0,
+      "title": "Index",
+      "type": "integer"
+     },
+     "message": {
+      "$ref": "#/components/schemas/ChatCompletionChoiceMessage"
+     }
+    },
+    "required": [
+     "message"
+    ],
+    "title": "ChatCompletionChoice",
+    "type": "object"
+   },
+   "ChatCompletionChoiceMessage": {
+    "properties": {
+     "audio": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Audio"
+     },
+     "content": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Content"
+     },
+     "reasoning_content": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reasoning Content"
+     },
+     "role": {
+      "default": "assistant",
+      "title": "Role",
+      "type": "string"
+     },
+     "tool_calls": {
+      "anyOf": [
+       {
+        "items": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tool Calls"
+     }
+    },
+    "title": "ChatCompletionChoiceMessage",
+    "type": "object"
+   },
+   "ChatCompletionRequest": {
+    "additionalProperties": true,
+    "properties": {
+     "adapter": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "a LoRA adapter for this model (GET /v1/llm/models lists them); same as the model name <model>+<adapter>",
+      "title": "Adapter"
+     },
+     "chat_template_kwargs": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Chat Template Kwargs"
+     },
+     "ctx_size": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ctx Size"
+     },
+     "device": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "run on this enrolled device (GET /api/cluster/nodes) and nowhere else; same as the model name <model>@<device>",
+      "title": "Device"
+     },
+     "gpu_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Which GPU to route this request to. Left unset, an already-running instance of this model is matched by model path alone -- if the same model is loaded on multiple GPUs, the FIRST one registered is always picked (no load balancing), regardless of its current load; the other GPU's instance stays idle. Set this explicitly to target a specific GPU's instance. If no instance is running yet, leaving this unset auto-picks the GPU with the most free VRAM. A GPU is its number or, optionally, its UUID (GET /api/gpu/status lists both). \"all\": spread the model over every GPU (for a model no single card holds; each card's share reserved with the GPU manager; never done unasked).",
+      "title": "Gpu Id"
+     },
+     "keep_alive": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": 300,
+      "title": "Keep Alive"
+     },
+     "max_tokens": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": 2048,
+      "title": "Max Tokens"
+     },
+     "messages": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Messages",
+      "type": "array"
+     },
+     "modalities": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Modalities"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "mtp": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mtp"
+     },
+     "parallel": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parallel"
+     },
+     "parallel_tool_calls": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parallel Tool Calls"
+     },
+     "response_format": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Response Format"
+     },
+     "retries": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": 3,
+      "title": "Retries"
+     },
+     "stream": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": false,
+      "title": "Stream"
+     },
+     "temperature": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": 0.7,
+      "title": "Temperature"
+     },
+     "thinking": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Thinking"
+     },
+     "tool_choice": {
+      "anyOf": [
+       {},
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tool Choice"
+     },
+     "tools": {
+      "anyOf": [
+       {
+        "items": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tools"
+     },
+     "voice": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Voice"
+     }
+    },
+    "required": [
+     "model",
+     "messages"
+    ],
+    "title": "ChatCompletionRequest",
+    "type": "object"
+   },
+   "ChatCompletionResponse": {
+    "properties": {
+     "attempts": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Attempts"
+     },
+     "choices": {
+      "items": {
+       "$ref": "#/components/schemas/ChatCompletionChoice"
+      },
+      "title": "Choices",
+      "type": "array"
+     },
+     "created": {
+      "title": "Created",
+      "type": "integer"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "object": {
+      "default": "chat.completion",
+      "title": "Object",
+      "type": "string"
+     },
+     "runtime_seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Runtime Seconds"
+     },
+     "total_seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total Seconds"
+     },
+     "tps": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tps"
+     },
+     "usage": {
+      "$ref": "#/components/schemas/ChatCompletionUsage"
+     }
+    },
+    "required": [
+     "id",
+     "created",
+     "model",
+     "choices",
+     "usage"
+    ],
+    "title": "ChatCompletionResponse",
+    "type": "object"
+   },
+   "ChatCompletionUsage": {
+    "properties": {
+     "completion_tokens": {
+      "default": 0,
+      "title": "Completion Tokens",
+      "type": "integer"
+     },
+     "prompt_tokens": {
+      "default": 0,
+      "title": "Prompt Tokens",
+      "type": "integer"
+     },
+     "total_tokens": {
+      "default": 0,
+      "title": "Total Tokens",
+      "type": "integer"
+     }
+    },
+    "title": "ChatCompletionUsage",
+    "type": "object"
+   },
+   "EmbeddingRequest": {
+    "properties": {
+     "ctx_size": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ctx Size"
+     },
+     "dimensions": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dimensions"
+     },
+     "encoding_format": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": "float",
+      "title": "Encoding Format"
+     },
+     "gpu_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Which GPU to route this request to. Left unset, an already-running instance of this model is matched by model path alone -- if the same model is loaded on multiple GPUs, the FIRST one registered is always picked (no load balancing), regardless of its current load; the other GPU's instance stays idle. Set this explicitly to target a specific GPU's instance. If no instance is running yet, leaving this unset auto-picks the GPU with the most free VRAM. A GPU is its number or, optionally, its UUID (GET /api/gpu/status lists both). \"all\": spread the model over every GPU (for a model no single card holds; each card's share reserved with the GPU manager; never done unasked).",
+      "title": "Gpu Id"
+     },
+     "input": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "items": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "items": {
+            "type": "integer"
+           },
+           "type": "array"
+          }
+         ]
+        },
+        "type": "array"
+       }
+      ],
+      "title": "Input"
+     },
+     "keep_alive": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": 300,
+      "title": "Keep Alive"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "parallel": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parallel"
+     },
+     "user": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User"
+     }
+    },
+    "required": [
+     "model",
+     "input"
+    ],
+    "title": "EmbeddingRequest",
+    "type": "object"
+   },
+   "EmbeddingResponse": {
+    "properties": {
+     "data": {
+      "items": {
+       "$ref": "#/components/schemas/EmbeddingResponseDataItem"
+      },
+      "title": "Data",
+      "type": "array"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "object": {
+      "default": "list",
+      "title": "Object",
+      "type": "string"
+     },
+     "usage": {
+      "$ref": "#/components/schemas/EmbeddingResponseUsage"
+     }
+    },
+    "required": [
+     "data",
+     "model",
+     "usage"
+    ],
+    "title": "EmbeddingResponse",
+    "type": "object"
+   },
+   "EmbeddingResponseDataItem": {
+    "properties": {
+     "embedding": {
+      "items": {
+       "type": "number"
+      },
+      "title": "Embedding",
+      "type": "array"
+     },
+     "index": {
+      "title": "Index",
+      "type": "integer"
+     },
+     "object": {
+      "default": "embedding",
+      "title": "Object",
+      "type": "string"
+     }
+    },
+    "required": [
+     "index",
+     "embedding"
+    ],
+    "title": "EmbeddingResponseDataItem",
+    "type": "object"
+   },
+   "EmbeddingResponseUsage": {
+    "properties": {
+     "prompt_tokens": {
+      "default": 0,
+      "title": "Prompt Tokens",
+      "type": "integer"
+     },
+     "total_tokens": {
+      "default": 0,
+      "title": "Total Tokens",
+      "type": "integer"
+     }
+    },
+    "title": "EmbeddingResponseUsage",
+    "type": "object"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "ImageCancelRequest": {
+    "properties": {
+     "request_id": {
+      "title": "Request Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "request_id"
+    ],
+    "title": "ImageCancelRequest",
+    "type": "object"
+   },
+   "ImageGenerationRequest": {
+    "properties": {
+     "aspect_ratio": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Aspect Ratio"
+     },
+     "brief": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Brief"
+     },
+     "layout": {
+      "anyOf": [
+       {
+        "items": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Layout"
+     },
+     "medium": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Medium"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "n": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": 1,
+      "title": "N"
+     },
+     "prompt": {
+      "title": "Prompt",
+      "type": "string"
+     },
+     "response_format": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": "url",
+      "title": "Response Format"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
+     },
+     "size": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": "1024x1024",
+      "title": "Size"
+     },
+     "steps": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Steps"
+     }
+    },
+    "required": [
+     "prompt"
+    ],
+    "title": "ImageGenerationRequest",
+    "type": "object"
+   },
+   "ImageGenerationResponse": {
+    "properties": {
+     "created": {
+      "title": "Created",
+      "type": "integer"
+     },
+     "data": {
+      "items": {
+       "$ref": "#/components/schemas/ImageGenerationResponseDataItem"
+      },
+      "title": "Data",
+      "type": "array"
+     }
+    },
+    "required": [
+     "created",
+     "data"
+    ],
+    "title": "ImageGenerationResponse",
+    "type": "object"
+   },
+   "ImageGenerationResponseDataItem": {
+    "properties": {
+     "b64_json": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "B64 Json"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     }
+    },
+    "title": "ImageGenerationResponseDataItem",
+    "type": "object"
+   },
+   "ImageUpscaleRequest": {
+    "properties": {
+     "image": {
+      "title": "Image",
+      "type": "string"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "scale": {
+      "default": 2,
+      "enum": [
+       2,
+       4
+      ],
+      "title": "Scale",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "image"
+    ],
+    "title": "ImageUpscaleRequest",
+    "type": "object"
+   },
+   "OpenAISpeechRequest": {
+    "properties": {
+     "input": {
+      "title": "Input",
+      "type": "string"
+     },
+     "language": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "response_format": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": "mp3",
+      "title": "Response Format"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "maximum": 2147483647.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
+     },
+     "speed": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": 1.0,
+      "title": "Speed"
+     },
+     "stream": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stream"
+     },
+     "voice": {
+      "title": "Voice",
+      "type": "string"
+     }
+    },
+    "required": [
+     "model",
+     "input",
+     "voice"
+    ],
+    "title": "OpenAISpeechRequest",
+    "type": "object"
+   },
+   "RerankRequest": {
+    "properties": {
+     "ctx_size": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ctx Size"
+     },
+     "documents": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Documents",
+      "type": "array"
+     },
+     "gpu_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Which GPU to route this request to. Left unset, an already-running instance of this model is matched by model path alone -- if the same model is loaded on multiple GPUs, the FIRST one registered is always picked (no load balancing), regardless of its current load; the other GPU's instance stays idle. Set this explicitly to target a specific GPU's instance. If no instance is running yet, leaving this unset auto-picks the GPU with the most free VRAM. A GPU is its number or, optionally, its UUID (GET /api/gpu/status lists both). \"all\": spread the model over every GPU (for a model no single card holds; each card's share reserved with the GPU manager; never done unasked).",
+      "title": "Gpu Id"
+     },
+     "keep_alive": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": 300,
+      "title": "Keep Alive"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "parallel": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parallel"
+     },
+     "pooling": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pooling"
+     },
+     "query": {
+      "title": "Query",
+      "type": "string"
+     },
+     "top_n": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Top N"
+     }
+    },
+    "required": [
+     "model",
+     "query",
+     "documents"
+    ],
+    "title": "RerankRequest",
+    "type": "object"
+   },
+   "RerankResponse": {
+    "properties": {
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "object": {
+      "default": "list",
+      "title": "Object",
+      "type": "string"
+     },
+     "results": {
+      "items": {
+       "$ref": "#/components/schemas/RerankResultItem"
+      },
+      "title": "Results",
+      "type": "array"
+     },
+     "usage": {
+      "$ref": "#/components/schemas/EmbeddingResponseUsage"
+     }
+    },
+    "required": [
+     "model",
+     "results",
+     "usage"
+    ],
+    "title": "RerankResponse",
+    "type": "object"
+   },
+   "RerankResultItem": {
+    "properties": {
+     "document": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document"
+     },
+     "index": {
+      "title": "Index",
+      "type": "integer"
+     },
+     "relevance_score": {
+      "title": "Relevance Score",
+      "type": "number"
+     }
+    },
+    "required": [
+     "index",
+     "relevance_score"
+    ],
+    "title": "RerankResultItem",
+    "type": "object"
+   },
+   "SystemOneRequest": {
+    "additionalProperties": true,
+    "description": "llama.cpp's /v1/systemone (TypeSafe-compatible System One API): typed questions about a `state`, answered by\na decision model with probabilities in one forward pass, no generated text. Other TypeSafe fields pass through.",
+    "properties": {
+     "ctx_size": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ctx Size"
+     },
+     "files": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "data URLs (pictures; video and audio where the model takes them)",
+      "title": "Files"
+     },
+     "gpu_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Which GPU to route this request to. Left unset, an already-running instance of this model is matched by model path alone -- if the same model is loaded on multiple GPUs, the FIRST one registered is always picked (no load balancing), regardless of its current load; the other GPU's instance stays idle. Set this explicitly to target a specific GPU's instance. If no instance is running yet, leaving this unset auto-picks the GPU with the most free VRAM. A GPU is its number or, optionally, its UUID (GET /api/gpu/status lists both). \"all\": spread the model over every GPU (for a model no single card holds; each card's share reserved with the GPU manager; never done unasked).",
+      "title": "Gpu Id"
+     },
+     "images": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "alias of files",
+      "title": "Images"
+     },
+     "keep_alive": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": 300,
+      "title": "Keep Alive"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "a decision model (kind 'decision' in /v1/llm/models); omitted or 'default': the first one found",
+      "title": "Model"
+     },
+     "questions": {
+      "additionalProperties": true,
+      "description": "id -> {type: choice|score|noul, instructions, criteria}",
+      "title": "Questions",
+      "type": "object"
+     },
+     "state": {
+      "description": "what the questions are about: text, an object or an array (JSON), or chat messages with image_url parts",
+      "title": "State"
+     }
+    },
+    "required": [
+     "questions"
+    ],
+    "title": "SystemOneRequest",
+    "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   }
+  }
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/public/v1/audio/speech": {
+   "post": {
+    "operationId": "public_speech_public_v1_audio_speech_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "title": "Body",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Public speech generation",
+    "tags": [
+     "public"
+    ]
+   }
+  },
+  "/public/v1/audio/transcriptions": {
+   "post": {
+    "operationId": "public_transcriptions_public_v1_audio_transcriptions_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_public_transcriptions_public_v1_audio_transcriptions_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Public transcription",
+    "tags": [
+     "public"
+    ]
+   }
+  },
+  "/public/v1/chat/completions": {
+   "post": {
+    "operationId": "public_chat_completions_public_v1_chat_completions_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "title": "Body",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Public chat completions",
+    "tags": [
+     "public"
+    ]
+   }
+  },
+  "/public/v1/images/generations": {
+   "post": {
+    "operationId": "public_image_generation_public_v1_images_generations_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "title": "Body",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImageGenerationResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Public image generation",
+    "tags": [
+     "public"
+    ]
+   }
+  },
+  "/public/v1/models": {
+   "get": {
+    "operationId": "public_models_public_v1_models_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Public model list (aliases only)",
+    "tags": [
+     "public"
+    ]
+   }
+  },
+  "/v1/audio/jobs": {
+   "post": {
+    "description": "`model` (from GET /v1/audio/models?task=all) or `task` (music | sound; default music), `prompt`, and as the model\nallows `lyrics`, `seconds`, `seed` and its own extras. Answers 202 `{id, status}`; poll GET /v1/audio/jobs/{id}.",
+    "operationId": "create_audio_job_v1_audio_jobs_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "examples": [
+         {
+          "prompt": "Regen auf einem Blechdach, fernes Gewitter",
+          "seconds": 15,
+          "task": "sound"
+         }
+        ],
+        "title": "Body",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Make music or a sound effect (a job: poll it, then fetch the file)"
+   }
+  },
+  "/v1/audio/jobs/{ref}": {
+   "get": {
+    "operationId": "audio_job_v1_audio_jobs__ref__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ref",
+      "required": true,
+      "schema": {
+       "title": "Ref",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Status of a music / sound job (result files when done)"
+   }
+  },
+  "/v1/audio/jobs/{ref}/cancel": {
+   "post": {
+    "operationId": "cancel_audio_job_v1_audio_jobs__ref__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ref",
+      "required": true,
+      "schema": {
+       "title": "Ref",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel a music / sound job"
+   }
+  },
+  "/v1/audio/jobs/{ref}/files/{name}": {
+   "get": {
+    "operationId": "audio_job_file_v1_audio_jobs__ref__files__name__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ref",
+      "required": true,
+      "schema": {
+       "title": "Ref",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "A finished job's audio file"
+   }
+  },
+  "/v1/audio/models": {
+   "get": {
+    "description": "What tts-serve and stt-serve offer, as they describe it themselves (backend/audio_catalog.py).\nStarts either service if needed; one that stays down is reported with a reason. With `task`: the models of the\n`audio` plugins (music, sound effects -- backend/routers/audio_jobs.py).",
+    "operationId": "openai_audio_models_v1_audio_models_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "task",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Task"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Speech engines (text-to-speech and transcription) with their modes and options; with ?task=music|sound|all the music / sound effect models"
+   }
+  },
+  "/v1/audio/speech": {
+   "post": {
+    "operationId": "openai_audio_speech_v1_audio_speech_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OpenAISpeechRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "OpenAI-compatible speech generation"
+   }
+  },
+  "/v1/audio/transcriptions": {
+   "post": {
+    "description": "Same transcription as POST /api/stt/transcribe, wrapped in the OpenAI\nmultipart-upload shape. `model` picks a transcription engine by id or alias (e.g. `moss-transcribe` ->\nmoss); anything else (OpenAI's `whisper-1`) uses the default. `file` accepts video too, not just audio -- delegates to\ntranscribe_stt(), whose ffmpeg-backed decoding content-sniffs regardless of container.\n`language` is forwarded (auto-detect is known-unreliable, see CLAUDE.md's STT notes).",
+    "operationId": "openai_audio_transcriptions_v1_audio_transcriptions_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_openai_audio_transcriptions_v1_audio_transcriptions_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "OpenAI-compatible transcription"
+   }
+  },
+  "/v1/audio/voices": {
+   "get": {
+    "operationId": "list_audio_voices_v1_audio_voices_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "The voices the caller may speak with: the synthetic ones and their own"
+   },
+   "post": {
+    "operationId": "add_audio_voice_v1_audio_voices_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_add_audio_voice_v1_audio_voices_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add a voice of your own (a 3-30 s clip of your voice)"
+   }
+  },
+  "/v1/audio/voices/{voice_id}": {
+   "delete": {
+    "operationId": "delete_audio_voice_v1_audio_voices__voice_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "voice_id",
+      "required": true,
+      "schema": {
+       "title": "Voice Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete one of your own voices"
+   }
+  },
+  "/v1/chat/cancel": {
+   "post": {
+    "description": "{\"cancelled\": true} = it is being stopped (its caller gets 409); false = none runs with this id -- a request\narriving with it within 10 min is refused once. Streamed chats stop when their client closes the stream.",
+    "operationId": "cancel_chat_v1_chat_cancel_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChatCancelRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Stop one running non-streamed chat (the one sent with this X-Request-Id)"
+   }
+  },
+  "/v1/chat/completions": {
+   "post": {
+    "operationId": "openai_chat_completion_v1_chat_completions_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChatCompletionRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChatCompletionResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "OpenAI-compatible chat completions"
+   }
+  },
+  "/v1/embeddings": {
+   "post": {
+    "operationId": "openai_embeddings_v1_embeddings_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EmbeddingRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmbeddingResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "OpenAI-compatible embeddings"
+   }
+  },
+  "/v1/images/cancel": {
+   "post": {
+    "operationId": "cancel_image_generation_v1_images_cancel_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ImageCancelRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Stop one running image generation (the one sent with this X-Request-Id)"
+   }
+  },
+  "/v1/images/edits": {
+   "post": {
+    "operationId": "openai_image_edit_v1_images_edits_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-request-id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Request-Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_openai_image_edit_v1_images_edits_post"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "OpenAI-compatible image editing (routed to the image plugin of the model)"
+   }
+  },
+  "/v1/images/generations": {
+   "post": {
+    "operationId": "openai_image_generation_v1_images_generations_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-request-id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Request-Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ImageGenerationRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "OpenAI-compatible image generation (routed to the image plugin of the model)"
+   }
+  },
+  "/v1/images/models": {
+   "get": {
+    "description": "task: generate (default) | edit | style | remove_background | upscale | all. Every image model comes from an\nimage plugin (backend/plugins/images.py); `default` is the plugin's suggestion for that task.",
+    "operationId": "image_models_v1_images_models_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "task",
+      "required": false,
+      "schema": {
+       "default": "generate",
+       "title": "Task",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Image models from the image plugins (ComfyUI, MOSS, Iris ...) for apps to pick from"
+   }
+  },
+  "/v1/images/upscale": {
+   "post": {
+    "description": "JSON in, OpenAI's image answer out ({data: [{b64_json}], model}). The same as /v1/images/edits with\ntask=upscale -- this shape is for callers that hold the picture as base64 already.",
+    "operationId": "image_upscale_v1_images_upscale_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-request-id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Request-Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ImageUpscaleRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Enlarge a picture 2x or 4x (extension; the image plugin's upscale models)"
+   }
+  },
+  "/v1/llm/advice/ask": {
+   "post": {
+    "description": "A chat model turns the question into a recommend request (JSON schema over the domain list), the advice\nplugin ranks, and the model words the answer from those rows only. `request` and `recommendation` come back\nwith it, so an app (or person) can check every number against the ranking.",
+    "operationId": "advice_ask_v1_llm_advice_ask_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AskRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "A question in words; the answer from the ranking, with the ranking"
+   }
+  },
+  "/v1/llm/advice/domains": {
+   "get": {
+    "operationId": "advice_domains_v1_llm_advice_domains_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "What model advice can rank for: use cases and benchmark dimensions"
+   }
+  },
+  "/v1/llm/advice/mcp": {
+   "post": {
+    "operationId": "advice_mcp_v1_llm_advice_mcp_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "MCP server (streamable HTTP) for agents: list_model_domains, recommend_models"
+   }
+  },
+  "/v1/llm/advice/recommend": {
+   "post": {
+    "operationId": "advice_recommend_v1_llm_advice_recommend_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "title": "Body"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Rank the language models for a domain under speed / memory limits"
+   }
+  },
+  "/v1/llm/models": {
+   "get": {
+    "description": "Everything chat/embeddings/rerank can reach, with what each model is (backend/llm_catalog.py).",
+    "operationId": "list_llm_models_v1_llm_models_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Language models on this machine, on devices and from llm plugins -- kind and abilities"
+   }
+  },
+  "/v1/messages": {
+   "post": {
+    "description": "Anthropic's Messages format, streamed or not. Extensions as on /v1/chat/completions: gpu_id, keep_alive,\nctx_size, parallel, mtp; thinking off unless `thinking: {\"type\": \"enabled\"}` (or `thinking: true`). The key may\ncome as `x-api-key`.",
+    "operationId": "messages_v1_messages_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Anthropic Messages API (relayed to llama-server)"
+   }
+  },
+  "/v1/messages/count_tokens": {
+   "post": {
+    "operationId": "messages_count_tokens_v1_messages_count_tokens_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Anthropic token counting (relayed to llama-server)"
+   }
+  },
+  "/v1/models": {
+   "get": {
+    "operationId": "list_openai_models_v1_models_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "OpenAI-compatible model list"
+   }
+  },
+  "/v1/rerank": {
+   "post": {
+    "description": "Score/rank `documents` against `query` using a dedicated cross-encoder reranker\nmodel (e.g. bge-reranker-v2-m3) -- distinct from an embedding model like bge-m3,\nwhich only produces vectors, not relevance scores. Auto-loads with --reranking\n(which implies --embedding and pooling type \"rank\" on llama-server's own side).\n\nbge-m3's own dense embeddings (via /v1/embeddings) only cover half of what bge-m3\ncan do -- it also supports sparse (lexical) embeddings, which llama-server's\n/v1/embeddings does not expose at all. This endpoint doesn't fill that gap either;\na hybrid dense+lexical retrieval setup still needs a separate lexical stage (e.g.\nSQLite FTS5) on the caller's side, with this rerank endpoint applied as a final\ncross-encoder pass over the combined candidate set.",
+    "operationId": "rerank_v1_rerank_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RerankRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RerankResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "OpenAI/Jina-style reranking"
+   }
+  },
+  "/v1/responses": {
+   "post": {
+    "description": "OpenAI's Responses format, streamed or not; stateless (no previous_response_id, nothing stored). Extensions\nas on /v1/chat/completions; thinking off unless `reasoning: {\"effort\": ...}` (or `thinking: true`).",
+    "operationId": "responses_v1_responses_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "OpenAI Responses API (relayed to llama-server)"
+   }
+  },
+  "/v1/responses/input_tokens": {
+   "post": {
+    "operationId": "responses_input_tokens_v1_responses_input_tokens_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "OpenAI Responses token counting (relayed to llama-server)"
+   }
+  },
+  "/v1/systemone": {
+   "post": {
+    "description": "Routing, triage, moderation, classification, judging: each question gets a typed answer (choice, score or\nnoul = probability of yes) with probabilities, in milliseconds (2026-10-30, owner: LFM3's d1-2B). The model loads\non demand with batch = ubatch = 8192 (a question is read in one batch, pictures included); a model that isn't a\ndecision model answers 501 from llama-server.",
+    "operationId": "systemone_v1_systemone_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SystemOneRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Decisions with probabilities (decision models such as LiquidAI d1)"
+   }
+  },
+  "/v1/video/jobs": {
+   "post": {
+    "description": "`model` (GET /v1/video/models) or `task` (text_to_video | image_to_video), `prompt`, and as the model allows\n`image_base64` (start picture), `seconds`, `resolution`, `seed`, `negative_prompt`, `lora`, `lora_strength`,\n`sage_attention` (where the catalog row offers it; its value there is the default), `steps` (where the row has\n`steps`: min..max; more steps cost time linearly).\nAnswers 202 `{id, status, model}`; poll GET /v1/video/jobs/{id}.",
+    "operationId": "create_video_job_v1_video_jobs_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "examples": [
+         {
+          "model": "ltx-2.5",
+          "prompt": "A fox runs through fresh snow at dawn, its breath steaming",
+          "seconds": 4
+         }
+        ],
+        "title": "Body",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Make a video (a job: poll it, then fetch the file)"
+   }
+  },
+  "/v1/video/jobs/{ref}": {
+   "get": {
+    "operationId": "video_job_v1_video_jobs__ref__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ref",
+      "required": true,
+      "schema": {
+       "title": "Ref",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Status of a video job (result file when done)"
+   }
+  },
+  "/v1/video/jobs/{ref}/cancel": {
+   "post": {
+    "operationId": "cancel_video_job_v1_video_jobs__ref__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ref",
+      "required": true,
+      "schema": {
+       "title": "Ref",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel a video job"
+   }
+  },
+  "/v1/video/jobs/{ref}/files/{name}": {
+   "get": {
+    "operationId": "video_job_file_v1_video_jobs__ref__files__name__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ref",
+      "required": true,
+      "schema": {
+       "title": "Ref",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "A finished job's video file"
+   }
+  },
+  "/v1/video/models": {
+   "get": {
+    "operationId": "video_models_v1_video_models_get",
+    "parameters": [
+     {
+      "description": "text_to_video | image_to_video | all",
+      "in": "query",
+      "name": "task",
+      "required": false,
+      "schema": {
+       "default": "all",
+       "description": "text_to_video | image_to_video | all",
+       "title": "Task",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Video models of every video plugin (tasks, lengths, resolutions, LoRAs)"
+   }
+  },
+  "/v1/video/prompt": {
+   "post": {
+    "description": "`prompt` (the idea, any language), `model` (video model; default: text -> video's, or picture -> video's with\n`image_base64`), `settings` (GET /v1/video/prompt/options; omitted = the chat model picks), `llm` (chat model,\ndefault as for chat), `seed`, `seconds` (the video's length; default the model's -- guides that time their cuts keep\nthem inside it). With a start picture the caption begins from it (when the chat model can see).\nAnswers `{prompt, model, task, guide, llm, used_image, runtime_seconds}`; send `prompt` to POST /v1/video/jobs.",
+    "operationId": "write_video_prompt_v1_video_prompt_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "examples": [
+         {
+          "model": "ltx-2.5",
+          "prompt": "Ein Fuchs l\u00e4uft durch Neuschnee",
+          "settings": {
+           "camera_motion": "tracking shot following the subject",
+           "lighting": "golden hour",
+           "shot": "wide shot",
+           "sound": "wind, crunching snow"
+          }
+         }
+        ],
+        "title": "Body",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Write a detailed video prompt from a short idea (a proposal to edit, no video)"
+   }
+  },
+  "/v1/video/prompt/options": {
+   "get": {
+    "operationId": "video_prompt_options_v1_video_prompt_options_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Camera and look settings the prompt writer knows"
+   }
+  },
+  "/v1/vision/analyze": {
+   "post": {
+    "operationId": "vision_analyze_v1_vision_analyze_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_vision_analyze_v1_vision_analyze_post"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Faces and/or objects in one or more images"
+   }
+  },
+  "/v1/vision/models": {
+   "get": {
+    "operationId": "vision_models_v1_vision_models_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "task",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Task"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Image analysis models (faces, objects) of the vision plugins"
+   }
+  }
+ }
+}

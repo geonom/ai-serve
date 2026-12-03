@@ -145,6 +145,12 @@ class RuntimeRequest(BaseModel):
     tag: Optional[str] = None
 
 
+def install_body(spec) -> dict:
+    """POST /v1/runtimes as every agent understands it (docs/contracts/agent.md; tests test_agent_contract.py)."""
+    return {"tag": spec.tag, "variant": spec.variant,
+            "files": [{"name": a.name, "url": a.url, "sha256": a.sha256, "size": a.size} for a in spec.files]}
+
+
 @router.post("/api/cluster/nodes/{node_id}/runtime", status_code=202,
              summary="Have a node install the matching llama.cpp runtime")
 async def install_runtime(node_id: str, req: RuntimeRequest):
@@ -163,8 +169,7 @@ async def install_runtime(node_id: str, req: RuntimeRequest):
         spec = choose_runtime(parse_release(await fetch_release(req.tag)), facts, req.variant)
     except RuntimeError_ as e:
         raise HTTPException(status_code=400, detail=str(e))
-    body = {"tag": spec.tag, "variant": spec.variant,
-            "files": [{"name": a.name, "url": a.url, "sha256": a.sha256, "size": a.size} for a in spec.files]}
+    body = install_body(spec)
     try:
         state = await agent_call(rec, "POST", "/v1/runtimes", body)
     except NodeUnreachable as e:

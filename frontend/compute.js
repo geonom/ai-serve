@@ -185,6 +185,37 @@ async function fetchCompute() {
     }));
     renderComputeModels();
     updateComputeCount();
+    fetchVersions();
+}
+
+// Which parts are out of date compared with this machine (GET /api/versions, rules backend/versions.py; owner
+// 2026-12-03: an old agent, an old llama.cpp and a pinned build had kept running unnoticed). One calm line when all
+// is current; otherwise the parts that aren't, each with what it has and what this machine has. Asked every 60 s
+// (it asks each device).
+let versionsAt = 0;
+async function fetchVersions(force = false) {
+    const box = document.getElementById('compute-versions');
+    if (!box || (!force && Date.now() - versionsAt < 60000)) return;
+    versionsAt = Date.now();
+    let d;
+    try { d = await api('/api/versions'); } catch { return; }
+    const c = d.coordinator || {};
+    const label = { server: tx('llama-server'), agent: tx('device agent'), runtime: 'llama.cpp' };
+    const state = { outdated: tx('out of date'), differs: tx('differs'), missing: tx('missing'), unknown: tx('unknown'),
+                    offline: tx('offline') };
+    const off = (d.items || []).filter(r => r.status !== 'ok');
+    const head = tx('This machine: llama.cpp b{build}, backend {v}, device agent {a}',
+                    { build: c.build ?? '?', v: c.backend_version, a: c.agent_version || '?' });
+    if (!off.length) {
+        box.replaceChildren(el('p', { class: 'muted small', text: `${head} · ${tx('everything else is the same')}` }));
+        return;
+    }
+    const rows = off.map(r => el('div', { class: `service-hint${r.status === 'outdated' || r.status === 'missing' ? ' service-error' : ''}`,
+        text: `${r.where} · ${label[r.kind] || r.kind}${r.kind === 'server' ? ` (${r.name})` : ''}: ${r.have} – ${state[r.status] || r.status}` +
+              (r.want && r.status !== 'offline' ? ` (${tx('here')}: ${r.want})` : '') + (r.note ? ` · ${tx(r.note)}` : '') }));
+    const summary = d.outdated ? tx('{n} part(s) out of date', { n: d.outdated }) : tx('{n} part(s) differ from this machine', { n: off.length });
+    box.replaceChildren(el('details', { class: 'r-details', open: d.outdated > 0 },
+        el('summary', { text: `${summary} · ${head}` }), ...rows));
 }
 
 function updateComputeCount() {

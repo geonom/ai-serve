@@ -1051,3 +1051,11 @@ class TestInstallAsks:
         a.install_state = {"state": "awaiting_confirmation"}
         with pytest.raises(agent.RequestError):
             a.install_runtime(_install_req())
+
+
+def test_node_info_reports_the_hash_of_its_running_code(setup):
+    """The coordinator's version overview compares it with its own agent.py (backend/versions.py)."""
+    import hashlib
+    cfg, _ = setup
+    with open(agent.__file__, "rb") as f:
+        assert agent.Agent(conf(cfg)).node_info()["agent_sha256"] == hashlib.sha256(f.read()).hexdigest()

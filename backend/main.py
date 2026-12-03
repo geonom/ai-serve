@@ -174,6 +174,7 @@ app.add_middleware(PublicExposureMiddleware)
 
 # Routers — order matters only for duplicate paths (first registered wins)
 from backend.routers import advice, audio_jobs, cluster, comfyui_compat, dashboard, door, gpu, gateway, hf_download, llm_formats, media, coordination, ocr, overview, plugins, public_gateway, services, smoketest, training, video_jobs, vision  # noqa: E402
+from backend.routers import versions as versions_router  # noqa: E402
 
 app.include_router(dashboard.router)
 app.include_router(cluster.router)
@@ -196,6 +197,7 @@ app.include_router(comfyui_compat.router)
 app.include_router(training.router)
 app.include_router(vision.router)
 app.include_router(advice.router)
+app.include_router(versions_router.router)
 
 # Static UI — must be last so /api and /v1 routes take priority
 app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="static")

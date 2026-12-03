@@ -51,7 +51,21 @@ class QuickHTTPServer(ThreadingHTTPServer):
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = str(self.server_address[0]), self.server_address[1]
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
+
+
+def _own_sha256() -> Optional[str]:
+    """sha256 of this file as it was when the agent started -- the coordinator compares it with its own agent.py
+    (a replaced but not restarted agent still reports the old code's hash, which is the point)."""
+    import hashlib
+    try:
+        with open(os.path.abspath(__file__), "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return None
+
+
+AGENT_SHA256 = _own_sha256()
 MIN_TOKEN = 32
 _TAILNET_V4 = ipaddress.ip_network("100.64.0.0/10")
 _TAILNET_V6 = ipaddress.ip_network("fd7a:115c:a1e0::/48")
@@ -872,7 +886,8 @@ class Agent:
         os.replace(tmp, self.config_path)
 
     def node_info(self) -> Dict[str, Any]:
-        return {"name": self.cfg.node_name, "agent_version": VERSION, "platform": sys.platform,
+        return {"name": self.cfg.node_name, "agent_version": VERSION, "agent_sha256": AGENT_SHA256,
+                "platform": sys.platform,
                 "machine": platform.machine(), "facts": detect_facts(), "accelerators": self.accelerators(),
                 "runtime": {"llama_server": self.runtime_version()}, "runtime_kinds": self.runtime_kinds(),
                 "runtime_updates": self.cfg.runtime_updates,

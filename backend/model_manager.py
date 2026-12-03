@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 import struct
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 import psutil
@@ -225,7 +225,7 @@ def get_llamacpp_version() -> Dict[str, Any]:
     return result
 
 
-def resolve_model_path(model_name_or_path: Optional[str]) -> str:
+def _model_files() -> List[Dict[str, str]]:
     models = []
     seen_paths: set = set()
     for directory in MODEL_DIRS:
@@ -243,38 +243,70 @@ def resolve_model_path(model_name_or_path: Optional[str]) -> str:
             ):
                 models.append({"name": name, "path": abs_path})
                 seen_paths.add(abs_path)
-
     if not models:
         from fastapi import HTTPException
         raise HTTPException(status_code=400, detail="No GGUF models found in configured directories.")
+    return models
 
-    if not model_name_or_path or model_name_or_path.lower() in ["local-model", "default"]:
-        # "Auto": a running instance -- but only one that can chat (2026-10-20: with bge-m3 and a reranker
-        # running, Auto chats went to the reranker: "the current context does not logits computation")
-        def can_chat(path: str) -> bool:
-            # reading models (NuExtract, *OCR*) are chat models by kind but answer documents, not chats
-            if re.search(r"nuextract|ocr", os.path.basename(path), re.IGNORECASE):
-                return False
-            t = get_model_traits(path)
-            return t is None or t.get("kind") == "chat"
-        for port, info in list(state.managed_processes.items()):
-            proc = info.get("process")
-            if (proc and proc.poll() is None and not info.get("embedding") and not info.get("reranking")
-                    and can_chat(info["model"])):
-                return info["model"]
-        # a symlink onto a drive that isn't mounted (2026-10-24: the external SSD after a reboot) can't be the
-        # default -- a model asked for by name still resolves to it, for the "is the drive mounted?" message
-        models = [m for m in models if not (os.path.islink(m["path"]) and not os.path.exists(m["path"]))] or models
-        for m in models:
-            if m["name"].lower() == DEFAULT_CHAT_MODEL.lower():
-                return m["path"]
-        tiny = re.compile(r"(^|[-_.])(i?q1|i?q2|i?q3)(_|\.|$)", re.IGNORECASE)   # too small to answer reliably
-        for m in models:
-            name_lower = m["name"].lower()
-            if ("gemma" in name_lower and ("12b" in name_lower or "4" in name_lower) and not tiny.search(m["name"])
-                    and can_chat(m["path"])):
-                return m["path"]
-        return next((m["path"] for m in models if can_chat(m["path"])), models[0]["path"])
+
+def is_auto(model_name: Optional[str]) -> bool:
+    return not model_name or model_name.lower() in ("local-model", "default")
+
+
+def _can_chat(path: str) -> bool:
+    # reading models (NuExtract, *OCR*) are chat models by kind but answer documents, not chats
+    if re.search(r"nuextract|ocr", os.path.basename(path), re.IGNORECASE):
+        return False
+    t = get_model_traits(path)
+    # speech models (LFM3-Omni) talk, they aren't Auto's chat model (2026-12-03: one stays loaded after a conversation)
+    return t is None or (t.get("kind") == "chat" and not t.get("speech"))
+
+
+def _default_chat_path(models: List[Dict[str, str]]) -> str:
+    # a symlink onto a drive that isn't mounted (2026-10-24: the external SSD after a reboot) can't be the
+    # default -- a model asked for by name still resolves to it, for the "is the drive mounted?" message
+    models = [m for m in models if not (os.path.islink(m["path"]) and not os.path.exists(m["path"]))] or models
+    for m in models:
+        if m["name"].lower() == DEFAULT_CHAT_MODEL.lower():
+            return m["path"]
+    tiny = re.compile(r"(^|[-_.])(i?q1|i?q2|i?q3)(_|\.|$)", re.IGNORECASE)   # too small to answer reliably
+    for m in models:
+        name_lower = m["name"].lower()
+        if ("gemma" in name_lower and ("12b" in name_lower or "4" in name_lower) and not tiny.search(m["name"])
+                and _can_chat(m["path"])):
+            return m["path"]
+    return next((m["path"] for m in models if _can_chat(m["path"])), models[0]["path"])
+
+
+def _auto(models: List[Dict[str, str]]) -> Tuple[str, Optional[str]]:
+    """'Auto' / 'default': (model to use, model to fall back to when it finds no room).
+    A running instance that can chat (2026-10-20: with bge-m3 and a reranker running, Auto chats went to the
+    reranker), an idle one first. When every running one is busy -- a request in flight or still loading --
+    the default model is tried first and the busy one is the fallback (2026-12-03: the Playground's Auto chats
+    waited minutes behind a benchmark on AREX-2's one slot)."""
+    busy = None
+    for port, info in list(state.managed_processes.items()):
+        proc = info.get("process")
+        if (proc and proc.poll() is None and not info.get("embedding") and not info.get("reranking")
+                and _can_chat(info["model"])):
+            if info.get("active_requests", 0) <= 0 and not info.get("loading"):
+                return info["model"], None
+            busy = busy or info["model"]
+    default = _default_chat_path(models)
+    return default, (busy if busy and busy != default else None)
+
+
+def auto_chat_paths() -> Tuple[str, Optional[str]]:
+    """For the gateway: (try this, else queue behind this one) -- see _auto."""
+    return _auto(_model_files())
+
+
+def resolve_model_path(model_name_or_path: Optional[str]) -> str:
+    models = _model_files()
+
+    if is_auto(model_name_or_path):
+        first, busy = _auto(models)
+        return busy or first     # alone (no fallback here): queueing behind a busy model beats a 507
 
     if os.path.isabs(model_name_or_path) and os.path.exists(model_name_or_path):
         return model_name_or_path
@@ -421,7 +453,7 @@ def get_model_traits(path: str) -> Optional[Dict[str, Any]]:
                           os.path.basename(path))
         except (OSError, ValueError, struct.error):
             return None
-    result = HEADER_CACHE.get(path, "traits4", read)   # 4: + layers (gpu_split.py), effort_off
+    result = HEADER_CACHE.get(path, "traits5", read)   # 4: + layers (gpu_split.py), effort_off; 5: thinking_control
     return result
 
 
@@ -1039,6 +1071,11 @@ def _foreign_ports() -> set:
     return ports
 
 
+def llm_adapters_name(path: str) -> str:
+    from backend.llm_adapters import name_from_file
+    return name_from_file(path)
+
+
 def scan_existing_llama_servers():
     logger.info("Scanning for existing llama-server processes...")
     foreign = _foreign_ports()
@@ -1058,6 +1095,7 @@ def scan_existing_llama_servers():
             spec_type_value = ""
             pooling = None
             mmproj_path = None
+            lora_paths: List[str] = []
 
             # GPU pinning is never a CLI flag here -- get_or_load_model()/dashboard.py's
             # /api/start both pin a GPU purely via a CUDA_VISIBLE_DEVICES env var on the
@@ -1126,6 +1164,12 @@ def scan_existing_llama_servers():
                         mmproj_path = next(it)
                     except Exception:
                         mmproj_path = None
+                elif part in ("--lora", "--lora-scaled"):
+                    try:
+                        lora_paths += [x.rsplit(":", 1)[0] if part == "--lora-scaled" else x
+                                       for x in next(it).split(",") if x]
+                    except Exception:
+                        pass
 
             embedding = "--embedding" in cmd or "--embeddings" in cmd
             reranking = "--reranking" in cmd or "--rerank" in cmd
@@ -1158,6 +1202,8 @@ def scan_existing_llama_servers():
                     "draft_model": os.path.abspath(draft_model) if draft_model else None,
                     "mtp_active": bool(draft_model) or bundled_mtp,
                     "mmproj_path": mmproj_path,
+                    # the adapters it was started with, by id (only a gateway load switches them per request)
+                    "adapters": [llm_adapters_name(x) for x in lora_paths] if "--lora-init-without-apply" in cmd else [],
                 }
                 # Confirmed live (2026-08-27): without this, an adopted instance never
                 # gets a keep_alive_task at all -- the "keep_alive": 300 line above is
@@ -1192,6 +1238,7 @@ async def get_or_load_model(
     pooling: Optional[str] = None,
     reranking: bool = False,
     parallel: Optional[int] = None,
+    adapter: Optional[str] = None,   # a LoRA adapter this request wants (backend/llm_adapters.py)
 ) -> int:
     abs_model = os.path.abspath(model_path)
     if abs_model not in _model_load_locks:
@@ -1207,9 +1254,19 @@ async def get_or_load_model(
             draft_model_path = find_draft_model_path(model_path)
             if draft_model_path is None:
                 bundled_mtp = gguf_has_bundled_mtp(model_path)
+        adapters: List[Any] = []
+        if not (embedding or reranking):
+            from backend import llm_adapters
+            from backend.config import LORA_DIRS
+            adapters, _ = await asyncio.to_thread(llm_adapters.for_model, model_path, LORA_DIRS)
+        if adapter and adapter not in [a.name for a in adapters]:
+            from fastapi import HTTPException
+            have = ", ".join(a.name for a in adapters) or "none"
+            raise HTTPException(status_code=400, detail=f"No adapter {adapter!r} for {os.path.basename(model_path)} "
+                                                        f"(adapters for it: {have}; see GET /v1/llm/models)")
         return await _load_locked(
             model_path, gpu_id, ctx_size, threads, n_gpu_layers, keep_alive, mmproj_path, embedding,
-            draft_model_path, bundled_mtp, pooling, reranking, parallel,
+            draft_model_path, bundled_mtp, pooling, reranking, parallel, adapters, adapter,
         )
 
 
@@ -1227,8 +1284,11 @@ async def _load_locked(
     pooling: Optional[str] = None,
     reranking: bool = False,
     parallel: Optional[int] = None,
+    adapters: Optional[List[Any]] = None,   # llm_adapters.Adapter: loaded with the model, switched off
+    adapter: Optional[str] = None,          # the one this request wants: the instance must have it
 ) -> int:
     from fastapi import HTTPException
+    adapters = adapters or []
 
     # None -> DEFAULT_PARALLEL (1); 0 (either way) -> llama.cpp's own auto choice
     # (4 slots), recorded as 4 for the reuse comparison below.
@@ -1252,6 +1312,19 @@ async def _load_locked(
                     existing_parallel = info.get("parallel") or 4
                     wants_more = ((ctx_size is not None and ctx_size > existing_ctx)
                                   or (parallel or 4) > existing_parallel)
+                    if adapter and adapter not in (info.get("adapters") or []):
+                        # started before the adapter was there: reload an idle gateway instance with it; anything
+                        # else is never restarted for an adapter
+                        if (info.get("origin") != "gateway" or info.get("loading")
+                                or await is_port_busy(port, info)):
+                            raise HTTPException(status_code=409, detail=(
+                                f"{os.path.basename(model_path)} runs on port {port} without the adapter {adapter!r} "
+                                f"and can't be restarted now (busy, loading or not started by the gateway) -- try "
+                                f"again when it is idle, or unload it"))
+                        logger.info(f"Port {port} ({os.path.basename(model_path)}) has no adapter {adapter!r} -- "
+                                    f"restarting it with its adapters")
+                        await stop_server_by_port(port)
+                        break
                     # Restart for a bigger context / more slots only an idle instance the gateway started itself.
                     # 2026-11-01: V-Noveller's chats (no ctx_size -> the old default 32000) restarted llm-benchy's
                     # /api/start-ed Qwen3.8 (ctx 8192, driven on its own port, so no gateway requests in flight)
@@ -1305,6 +1378,8 @@ async def _load_locked(
             target_gpu_id = 0
 
     model_size_mb = get_model_size_mb(model_path)
+    if model_size_mb and adapters:
+        model_size_mb += sum(a.size_mb for a in adapters)
     free_vram = 0 if split else await get_free_vram_for_gpu(target_gpu_id)
 
     reservation = None
@@ -1434,6 +1509,12 @@ async def _load_locked(
     cmd.extend(speech_flags(get_model_traits(model_path)))
     if split_devices:
         cmd.extend(gpu_split.flags(split_share, split_devices, (get_model_traits(model_path) or {}).get("layers")))
+    if adapters:
+        # all of them, switched off; a request switches one on with `lora` (ids in this order)
+        for a in adapters:
+            cmd.extend(["--lora", a.path])
+        cmd.append("--lora-init-without-apply")
+        logger.info(f"LoRA adapters for {os.path.basename(model_path)}: {', '.join(a.name for a in adapters)}")
 
     try:
         log_file_path = os.path.join(LOGS_DIR, f"llama-server-{port}.log")
@@ -1468,6 +1549,7 @@ async def _load_locked(
             "mtp_active": bool(draft_model_path) or bundled_mtp,
             "mmproj_path": mmproj_path,
             "parallel": parallel,
+            "adapters": [a.name for a in adapters],   # llama-server's adapter ids, in order
             "loading": True,  # the GPU manager treats a loading instance as busy
         }
 
@@ -1508,6 +1590,15 @@ async def _load_locked(
             raise HTTPException(status_code=status, detail=detail)
 
         logger.info(f"Server ready on port {port} after {elapsed}s.")
+        if adapters:
+            # llama.cpp b12818 applies them at 1.0 to requests without `lora` despite --lora-init-without-apply: off
+            # by default, also for clients on its port (the gateway sends `lora` with every request anyway)
+            try:
+                async with httpclient.AsyncClient(timeout=10) as client:
+                    await client.post(f"http://127.0.0.1:{port}/lora-adapters",
+                                      json=[{"id": i, "scale": 0.0} for i in range(len(adapters))])
+            except Exception as e:
+                logger.warning(f"Port {port}: could not switch its adapters off by default: {e}")
         from backend import events
         if split_devices:
             events.record("model", "{model} loaded on GPUs {gpu} ({s} s)", model=os.path.basename(model_path),

@@ -268,6 +268,10 @@ if (typeof document !== 'undefined') (function () {
     }
     function send(ev) { if (state.ws && state.ws.readyState === WebSocket.OPEN) state.ws.send(JSON.stringify(ev)); }
     function playing() { return !!state.ctx && state.playAt > state.ctx.currentTime; }
+    // For the turn detector: Omni's voice is still in the room a moment after the last sample (speaker latency,
+    // echo) -- without this tail its own "Gern, ich schreibe es jetzt." could count as the next request (2026-12-03).
+    const ECHO_TAIL_S = 0.7;
+    function audible() { return !!state.ctx && state.playAt + ECHO_TAIL_S > state.ctx.currentTime; }
     function idleLater() {
         clearTimeout(idleTimer);
         idleTimer = setTimeout(() => { if (state.ws && !state.talking && !state.answering) end(tx('Conversation ended after a quiet while.')); }, IDLE_END_MS);
@@ -376,6 +380,11 @@ if (typeof document !== 'undefined') (function () {
             let args = {};
             try { args = JSON.parse(c.arguments || '{}'); } catch (e) { /* the model wrote broken JSON */ }
             const kind = { write_text: 'write', continue_text: 'continue', change_text: 'change' }[c.name];
+            // what Omni understood, in the log -- so a wrong tool call can be seen (2026-12-03: "it only ever said it
+            // would write something, whatever I said")
+            const what = { write: tx('writes'), continue: tx('continues'), change: tx('changes') }[kind] ||
+                         (c.name === 'look_up' ? tx('looks up') : c.name);
+            turn(tx('Omni →'), `${what}: ${args.instruction || args.query || '–'}`);
             const output = kind ? await write(kind, args.instruction, args.title)
                 : c.name === 'look_up' ? await lookUp(args.query) : 'unknown tool';
             if (kind && say === null) say = output === R.TOOL_DONE ? R.confirmation(kind, lang) : false;   // busy: Omni explains
@@ -454,7 +463,7 @@ if (typeof document !== 'undefined') (function () {
         const level = R.rms(pcm);
         state.frames++;
         state.loudest = Math.max(state.loudest, level);
-        const change = state.turns.feed(level, seconds, playing());
+        const change = state.turns.feed(level, seconds, audible());
         if (change === 'start') {
             clearTimeout(idleTimer);
             if (state.answering || playing()) {         // the user speaks up: Omni stops

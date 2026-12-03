@@ -82,3 +82,50 @@ def test_default_skips_files_on_a_drive_that_is_not_mounted(running, monkeypatch
     # asked for by name, the symlink is still what it resolves to -- so the caller gets the "is the drive mounted?"
     # message instead of some other model
     assert model_manager.resolve_model_path("gemma-4-12b-it-qat-q4_0.gguf") == str(tmp_path / "gemma-4-12b-it-qat-q4_0.gguf")
+
+
+# --- a busy instance (2026-12-03): the Playground's Auto chats went to AREX-2 while a benchmark kept its one slot busy
+# with 8000-token answers, and waited minutes behind it. Now Auto takes an idle running chat model first; when every
+# running one is busy, the gateway tries the default model (its own instance, another GPU) and only falls back to
+# queueing behind the busy one when there's no room (507) -- resolve_model_path alone still never answers worse than
+# before: idle first, else the busy one.
+
+def test_auto_prefers_an_idle_instance_over_a_busy_one(running):
+    running[1] = {"process": Proc(), "model": "/m/AREX-2.gguf", "active_requests": 1}
+    running[2] = {"process": Proc(), "model": "/m/gemma-4-12b-it-Q4_K_M.gguf", "active_requests": 0}
+    assert model_manager.resolve_model_path("default") == "/m/gemma-4-12b-it-Q4_K_M.gguf"
+    assert model_manager.auto_chat_paths() == ("/m/gemma-4-12b-it-Q4_K_M.gguf", None)
+
+
+def test_all_busy_the_gateway_tries_the_default_and_keeps_the_busy_one_as_fallback(running, monkeypatch):
+    monkeypatch.setattr(model_manager, "DEFAULT_CHAT_MODEL", "gemma-4-12b-it-qat-q4_0.gguf")
+    running[1] = {"process": Proc(), "model": "/m/AREX-2.gguf", "active_requests": 2}
+    assert model_manager.auto_chat_paths() == ("/m/gemma-4-12b-it-qat-q4_0.gguf", "/m/AREX-2.gguf")
+    assert model_manager.resolve_model_path("default") == "/m/AREX-2.gguf"      # alone: queue, as before
+
+
+def test_a_loading_instance_counts_as_busy(running, monkeypatch):
+    monkeypatch.setattr(model_manager, "DEFAULT_CHAT_MODEL", "gemma-4-12b-it-qat-q4_0.gguf")
+    running[1] = {"process": Proc(), "model": "/m/AREX-2.gguf", "loading": True}
+    assert model_manager.auto_chat_paths()[1] == "/m/AREX-2.gguf"
+
+
+def test_the_busy_one_is_the_default_itself_no_fallback(running, monkeypatch):
+    monkeypatch.setattr(model_manager, "DEFAULT_CHAT_MODEL", "gemma-4-12b-it-qat-q4_0.gguf")
+    running[1] = {"process": Proc(), "model": "/m/gemma-4-12b-it-qat-q4_0.gguf", "active_requests": 1}
+    assert model_manager.auto_chat_paths() == ("/m/gemma-4-12b-it-qat-q4_0.gguf", None)
+
+
+def test_nothing_running_no_fallback(running, monkeypatch):
+    monkeypatch.setattr(model_manager, "DEFAULT_CHAT_MODEL", "gemma-4-12b-it-qat-q4_0.gguf")
+    assert model_manager.auto_chat_paths() == ("/m/gemma-4-12b-it-qat-q4_0.gguf", None)
+
+
+def test_auto_skips_speech_models(running, monkeypatch):
+    # 2026-12-03: after a voice conversation LFM3-Omni-2B stays loaded for 30 min -- Auto chats went to it
+    monkeypatch.setattr(model_manager, "get_model_traits",
+                        lambda p: {"kind": "chat", "speech": "Omni" in p})
+    monkeypatch.setattr(model_manager, "DEFAULT_CHAT_MODEL", "gemma-4-12b-it-qat-q4_0.gguf")
+    running[1] = {"process": Proc(), "model": "/m/LFM3-Omni-2B-Q8_0.gguf", "active_requests": 0}
+    assert model_manager.auto_chat_paths() == ("/m/gemma-4-12b-it-qat-q4_0.gguf", None)
+    assert model_manager.resolve_model_path("default") == "/m/gemma-4-12b-it-qat-q4_0.gguf"

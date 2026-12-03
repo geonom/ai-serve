@@ -53,6 +53,10 @@ GATEWAY_HOST = os.getenv("AI_SERVE_HOST", "0.0.0.0")   # who may use it is decid
 # Where models live: the project's own models/ (the installer puts the starter model there) and ~/gguf_models.
 MODEL_DIRS_RAW = os.getenv("LLAMA_MODEL_DIRS", os.path.join(_PROJECT_DIR, "models") + "," + os.path.expanduser("~/gguf_models"))
 MODEL_DIRS = [project_path(d) for d in MODEL_DIRS_RAW.split(",") if d.strip()]
+# LoRA adapters for language models (backend/llm_adapters.py): GGUF adapters anywhere below these folders, loaded with
+# the models they belong to and picked per request (`<model>+<adapter>`). Kept apart from the model folders, whose
+# scan would list an adapter as a model.
+LORA_DIRS = [project_path(d) for d in os.getenv("LLAMA_LORA_DIRS", "~/llm-loras").split(",") if d.strip()]
 
 # llama-server: LLAMA_SERVER_BIN, else one the installer fetched into runtimes/, else whatever is on PATH.
 RUNTIMES_DIR = os.path.join(_PROJECT_DIR, "runtimes")

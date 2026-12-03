@@ -267,7 +267,8 @@ async function pollVideo() {
             return;
         }
         if (st.status === 'failed' || st.status === 'cancelled') {
-            status.textContent = st.status === 'failed' ? tx('Failed: {err}', { err: st.error || '' }) : tx('Cancelled.');
+            if (st.status === 'failed') videoProblem(tx('Failed: {err}', { err: st.error || '' }), 'error');
+            else status.textContent = tx('Cancelled.');
             VIDEO.job = null;
             videoBusy(false);
             return;
@@ -279,14 +280,22 @@ async function pollVideo() {
     VIDEO.timer = setTimeout(pollVideo, 2000);
 }
 
+// Why a video didn't start or failed: in the status line under the button *and* as a toast -- the status line alone
+// was easy to miss (2026-12-03: a prompt was written, "create" seemed to do nothing, and no job ever reached the
+// gateway).
+function videoProblem(text, type = 'warn') {
+    document.getElementById('video-status').textContent = text;
+    showToast(text, type);
+}
+
 document.getElementById('video-run-btn').addEventListener('click', async () => {
     const m = videoModel();
     const status = document.getElementById('video-status');
     const written = document.getElementById('video-final-group').hidden ? '' : document.getElementById('video-final-prompt').value.trim();
     const prompt = written || document.getElementById('video-prompt').value.trim();
-    if (!m) { status.textContent = tx('No video model installed.'); return; }
-    if (!prompt) { status.textContent = tx('Describe what happens in the video.'); return; }
-    if (needsPicture(m) && !VIDEO.image) { status.textContent = tx('This model needs a start picture – upload or create one.'); return; }
+    if (!m) { videoProblem(tx('No video model installed.')); return; }
+    if (!prompt) { videoProblem(tx('Describe what happens in the video.')); return; }
+    if (needsPicture(m) && !VIDEO.image) { videoProblem(tx('This model needs a start picture – upload or create one.')); return; }
     const body = { model: m.id, prompt, seconds: Number(document.getElementById('video-seconds').value),
                    resolution: document.getElementById('video-resolution').value };
     const seed = document.getElementById('video-seed').value;
@@ -312,7 +321,7 @@ document.getElementById('video-run-btn').addEventListener('click', async () => {
         pollVideo();
     } catch (err) {
         const f = errorText.friendly(err.status || 0, err.message);
-        status.textContent = f.text;
+        videoProblem(f.text, 'error');
         if (f.details && f.details !== f.text) addLog(tx('Video: {err}', { err: f.details }), 'error');
         videoBusy(false);
     }

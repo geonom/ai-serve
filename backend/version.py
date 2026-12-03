@@ -11,9 +11,33 @@ Do NOT bump for UI-only, ComfyUI, documentation, or other changes that
 don't touch the llama.cpp/model-serving path.
 """
 
-BACKEND_VERSION = 24
+BACKEND_VERSION = 26
 
 VERSION_LOG = [
+    {
+        "version": 26,
+        "date": "2026-12-03",
+        "change": (
+            "Auto / default chats no longer queue behind a busy model: an idle running chat model first; when "
+            "every running one is busy (a request in flight or loading), the default model is loaded on its own "
+            "(another GPU) and only without room (507) does the request wait for the busy one. backend.log now "
+            "says when a request waited for its model (> 2 s: loading / making room) or for a free slot."
+        ),
+    },
+    {
+        "version": 25,
+        "date": "2026-12-03",
+        "change": (
+            "LoRA adapters for language models, picked per request: <model>+<adapter> as the model name or the field "
+            "adapter (chat completions, /v1/messages, /v1/responses). A model is loaded with all its adapters switched "
+            "off (--lora ... --lora-init-without-apply) and each request sends llama-server's lora scales -- no reload "
+            "between adapters. Adapters (LLAMA_LORA_DIRS) belong to a model by their base (fine-tunes of the same base "
+            "get a warning, not the adapter) and must fit its shapes. /v1/models lists <model>+<adapter> for models "
+            "with adapters. Measured: harness-hub's super-adapter on Qwen3.8-27B -13 % decode speed. An explicit "
+            "thinking no longer adds a system-prompt line for templates switched by enable_thinking/reasoning_effort; "
+            "a list-of-parts system prompt no longer breaks with it."
+        ),
+    },
     {
         "version": 24,
         "date": "2026-12-03",

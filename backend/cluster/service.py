@@ -84,6 +84,7 @@ class Upstream:
     port: Optional[int] = None
     session: Optional[Tuple[str, str]] = None
     model: Optional[str] = None    # the model name the upstream knows (a plugin's catalog id)
+    lora: Optional[List[Dict[str, Any]]] = None   # llama-server's per-request adapter scales (backend/llm_adapters.py)
 
     def url(self, path: str) -> str:
         return self.base + path

@@ -46,6 +46,8 @@ def traits(metadata: Mapping[str, Any], name: str) -> Dict[str, Any]:
     template = template if isinstance(template, str) else ""
     return {"kind": classify(metadata, name), "arch": metadata.get("general.architecture"),
             "thinking": "enable_thinking" in template or "<think>" in template or "reasoning" in template,
+            # switched by chat_template_kwargs (enable_thinking / reasoning_effort): no extra prompt line needed
+            "thinking_control": "enable_thinking" in template or "reasoning_effort" in template,
             # speaks: listens and answers with a voice on /v1/realtime (LFM3-Audio/Omni carry a TTS template, 2026-11-03)
             "speech": "tokenizer.chat_template.tts" in metadata or "<|audio_out|>" in template,
             "layers": loop_layers(metadata),
@@ -94,6 +96,10 @@ def build_catalog(local: Iterable[Mapping[str, Any]], loaded_local: Mapping[str,
         r.update(kind=t.get("kind") or classify(None, m["name"]), kind_source="header" if t else "name",
                  arch=t.get("arch"), thinking=bool(t.get("thinking")), speech=bool(t.get("speech")), size_mb=m.get("size_mb"),
                  context_length=m.get("context_length"), vision=bool(m.get("vision")), mtp=bool(m.get("mtp")))
+        if m.get("adapters"):     # LoRA adapters, picked per request as <id>+<name> (backend/llm_adapters.py)
+            r["adapters"] = [{"name": a, "id": f"{m['name']}+{a}"} for a in m["adapters"]]
+        if m.get("adapter_warnings"):
+            r["adapter_warnings"] = list(m["adapter_warnings"])
         inst = loaded_local.get(m["name"])
         place = {"place": "local", "loaded": inst is not None}
         if inst is not None:

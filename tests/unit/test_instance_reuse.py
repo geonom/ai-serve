@@ -102,3 +102,38 @@ def test_a_loading_instance_counts_as_busy_for_manual_stops_too():
     """2026-11-01: benchy's unload_all?gpu_id=0 stopped the gateway's Qwen3.8 load halfway (its /slots don't answer
     while loading, so it looked idle) -- "crashed during startup" for V-Noveller's request."""
     assert asyncio.run(mm.is_port_busy(1, {"loading": True, "active_requests": 0})) is True
+
+
+# --- adapters (2026-12-03, backend/llm_adapters.py): a request for an adapter the running instance wasn't started with
+
+def load_adapter(adapter):
+    return asyncio.run(mm._load_locked(MODEL, None, None, 8, -1, 300, None, False, adapters=[], adapter=adapter))
+
+
+def test_an_instance_with_the_adapter_serves_it(instance):
+    instance["adapters"] = ["pi", "super"]
+    assert load_adapter("super") == 8092 and instance["stopped"] == []
+
+
+def test_an_idle_gateway_instance_without_it_is_reloaded(instance):
+    instance["adapters"] = []
+    with pytest.raises(LoadedNew):
+        load_adapter("super")
+    assert instance["stopped"] == [8092]
+
+
+@pytest.mark.parametrize("change", [{"origin": "api_start"}, {"origin": "adopted"}, {"loading": True}])
+def test_others_are_never_restarted_for_an_adapter(instance, change):
+    instance.update(change)
+    with pytest.raises(mm.HTTPException if hasattr(mm, "HTTPException") else Exception) as e:
+        load_adapter("super")
+    assert getattr(e.value, "status_code", None) == 409 and instance["stopped"] == []
+
+
+def test_a_busy_one_neither(instance, monkeypatch):
+    async def busy(port, info):
+        return True
+    monkeypatch.setattr(mm, "is_port_busy", busy)
+    with pytest.raises(Exception) as e:
+        load_adapter("super")
+    assert getattr(e.value, "status_code", None) == 409 and instance["stopped"] == []

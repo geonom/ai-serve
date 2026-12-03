@@ -22,7 +22,6 @@ from backend.routers import gateway as G
 logger = logging.getLogger("ai-serve-ui.llm_formats")
 router = APIRouter()
 
-NON_STREAM_TIMEOUT_S = 900.0
 STREAM_TIMEOUT_S = 300.0      # between two pieces of a stream
 
 
@@ -53,6 +52,9 @@ def _upstream_error(status: int, body: bytes, media_type: Optional[str]) -> Resp
 async def _relay(request: Request, path: str, fmt: str, counting: bool = False):
     body = await _body(request)
     fwd, load_raw = F.split(body)
+    adapter = fwd.pop("adapter", None)
+    if adapter is not None and not isinstance(adapter, str):
+        raise HTTPException(status_code=400, detail="adapter must be a name")
     try:
         load = _Load(**load_raw)
         fwd, thinking = (F.messages_thinking if fmt == "messages" else F.responses_thinking)(fwd)
@@ -62,11 +64,12 @@ async def _relay(request: Request, path: str, fmt: str, counting: bool = False):
         raise HTTPException(status_code=400, detail=str(e))
 
     # before resolving: that would start the plugin (Strata: every GPU) only for this refusal
-    found = await G.llm_plugins.find(body["model"])
+    model, adapter = G._split_adapter(body["model"], adapter)
+    found = None if adapter else await G.llm_plugins.find(model)
     if found is not None:
         raise HTTPException(status_code=400, detail=f"{found[1]['id']} is served by {found[0].name}, which only takes "
                                                     f"/v1/chat/completions -- use that endpoint for this model")
-    up = await G._resolve_upstream(body["model"], gpu_id=load.gpu_id, keep_alive=load.keep_alive or 300,
+    up = await G._resolve_upstream(model, adapter=adapter, gpu_id=load.gpu_id, keep_alive=load.keep_alive or 300,
                                    ctx_size=load.ctx_size, parallel=load.parallel,
                                    use_mtp=True if load.mtp is None else load.mtp)
     if up.kind == "plugin":
@@ -108,11 +111,12 @@ async def _relay(request: Request, path: str, fmt: str, counting: bool = False):
                                  headers={"X-Accel-Buffering": "no", "Cache-Control": "no-cache"})
 
     async def call():
-        async with G._upstream_client(up, NON_STREAM_TIMEOUT_S) as client:
+        async with G._upstream_client(up, G.CHAT_UPSTREAM_TIMEOUT_S) as client:
             try:
                 r = await client.post(up.url(path), json=G._for_upstream(fwd, up), headers=up.headers)
             except httpx.HTTPError as e:
-                raise HTTPException(status_code=502, detail=f"Upstream unreachable: {type(e).__name__}")
+                raise G._timeout_error(e) or HTTPException(status_code=502,
+                                                           detail=f"Upstream unreachable: {type(e).__name__}")
         return Response(content=r.content, status_code=r.status_code,
                         media_type=r.headers.get("content-type") or "application/json")
 

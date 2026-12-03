@@ -201,6 +201,19 @@ curl http://localhost:8030/v1/messages -H 'content-type: application/json' -d '{
   "max_tokens": 200, "messages": [{"role": "user", "content": "Capital of Bulgaria?"}]}'
 ```
 
+**LoRA adapters** (language models): adapters in `LLAMA_LORA_DIRS` (GGUF LoRA, e.g. harness-hub's adapters for
+Qwen3.8-27B trained inside pi / OpenCode / Hermes Agent) are picked per request -- the model name
+`<model>+<adapter>` (works with every client that only lets you set a model) or the field `adapter`, on
+`/v1/chat/completions`, `/v1/messages` and `/v1/responses`. `GET /v1/models` lists `<model>+<adapter>` for each model
+that has adapters; `GET /v1/llm/models` gives a model's `adapters` and `adapter_warnings`. An adapter belongs to the
+model it was trained on: its base model (from its GGUF header, `general.base_model.*`, else basename + size) must be
+the model itself, and its shapes must fit; a fine-tune of the same base (e.g. ThinkingCap-Qwen3.8-27B) gets a warning,
+not the adapter. A model is loaded with all its adapters switched off; each request switches one on -- no reload, but
+the slot's prompt cache is rebuilt when the adapter changes (a full prefill per switch: give agents with a long
+context more slots or one adapter per run). Adapters only for this machine's own models (not devices or plugins);
+unknown adapter → **400**; a running instance started without it is reloaded when it is an idle gateway instance,
+else **409**. Measured on Qwen3.8-27B: about 13 % slower decoding with an adapter on.
+
 ---
 
 ### 8.1. Model servers from plugins (e.g. Strata)

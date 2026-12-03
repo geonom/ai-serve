@@ -16,13 +16,15 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.gpu_ids import GpuRef
 
-from backend.config import MODEL_DIRS
+from backend.config import LORA_DIRS, MODEL_DIRS
 from backend.model_manager import (
     check_model_file_exists,
     get_or_load_model,
     get_upstream_error_detail,
     reset_keep_alive,
     resolve_model_path,
+    auto_chat_paths,
+    is_auto,
     find_active_model_port,
     find_draft_model_path,
     get_bundled_flags,
@@ -35,6 +37,7 @@ from backend.cluster.service import SERVICE as CLUSTER, Upstream
 from backend.state import state
 from backend import chat_jobs
 from backend import realtime_speech
+from backend import llm_adapters
 from backend import httpclient
 
 logger = logging.getLogger("ai-serve-ui.gateway")
@@ -168,6 +171,8 @@ class ChatCompletionRequest(BaseModel):
     parallel_tool_calls: Optional[bool] = None
     mtp: Optional[bool] = None
     chat_template_kwargs: Optional[Dict[str, Any]] = None
+    adapter: Optional[str] = Field(None, description="a LoRA adapter for this model (GET /v1/llm/models lists them); "
+                                                     "same as the model name <model>+<adapter>")
 
 
 class EmbeddingRequest(BaseModel):
@@ -344,6 +349,23 @@ def _build_retry_nudge(last_error: str) -> str:
     return f"Your previous response failed validation: {last_error}. Please output valid JSON."
 
 
+def _prompt_line_needed(up: "Upstream") -> bool:
+    """Whether an explicit `thinking` also adds a line to the system prompt (_inject_thinking_instruction). Not for a
+    local model whose template is switched by chat_template_kwargs (enable_thinking / reasoning_effort; traits
+    thinking_control): the line would only change a carefully built prompt, and "write your thinking in <think> tags"
+    can put a native reasoner's thinking into content (a harness author, 2026-12-03). Plugin servers and models known
+    only on a device keep it -- nothing says how they switch."""
+    path = None
+    if up.kind == "local" and up.port is not None:
+        path = (state.managed_processes.get(up.port) or {}).get("model")
+    elif up.kind == "node" and up.label:
+        candidate = resolve_model_path(up.label)
+        path = candidate if os.path.isfile(candidate) else None
+    if not path:
+        return True
+    return not (get_model_traits(path) or {}).get("thinking_control")
+
+
 def _inject_thinking_instruction(messages: List[Dict[str, Any]], thinking: Optional[bool]) -> List[Dict[str, Any]]:
     msgs = list(messages)
     if thinking is False:
@@ -354,7 +376,15 @@ def _inject_thinking_instruction(messages: List[Dict[str, Any]], thinking: Optio
         return msgs
     if msgs and msgs[0]["role"] == "system":
         msgs[0] = dict(msgs[0])
-        msgs[0]["content"] += instruction
+        content = msgs[0].get("content")
+        if isinstance(content, list):
+            # a list of parts gets one more text part (2026-12-03: `+=` added every character as its own element and
+            # llama-server refused the request: unsupported content[].type)
+            msgs[0]["content"] = list(content) + [{"type": "text", "text": instruction.lstrip("\n")}]
+        elif content:
+            msgs[0]["content"] = content + instruction
+        else:
+            msgs[0]["content"] = instruction.lstrip("\n")
     else:
         msgs.insert(0, {"role": "system", "content": instruction.lstrip("\n")})
     return msgs
@@ -367,12 +397,70 @@ def _inject_thinking_instruction(messages: List[Dict[str, Any]], thinking: Optio
 # A model an llm plugin lists (backend/plugins/llm.py; e.g. Strata through its adapter) goes to that plugin's
 # OpenAI server; everything else is a local llama-server or a device. These keep the handlers backend-agnostic.
 PLUGIN_UPSTREAM_TIMEOUT_S = 1800.0   # a plugin may load for minutes on the first request and serve slowly
+# A non-streamed chat waits for the whole answer: long thinking (AREX-2, no MTP head: ~8000 tokens at ~38 t/s) took
+# over the former 180 s and came back as an empty 502 (2026-12-03). It stays stoppable by its client going away or
+# /v1/chat/cancel (backend/chat_jobs.py); reaching the limit is a 504, never retried.
+CHAT_UPSTREAM_TIMEOUT_S = 1800.0
 
 
-async def _resolve_upstream(model_name: Optional[str], **load_kwargs) -> Upstream:
+def _timeout_error(e: Exception) -> Optional[HTTPException]:
+    if isinstance(e, httpx.TimeoutException):
+        return HTTPException(status_code=504, detail=f"The model gave no answer within {CHAT_UPSTREAM_TIMEOUT_S:.0f} s "
+                                                     f"({type(e).__name__}) -- lower max_tokens, or stream the answer")
+    return None
+
+
+def _is_model_file(name: str) -> bool:
+    """A model file named exactly so (not a fuzzy match) -- `x+y.gguf` stays a model when such a file exists."""
+    p = resolve_model_path(name)
+    return os.path.isfile(p) and os.path.basename(p) == os.path.basename(name)
+
+
+def _split_adapter(model_name: Optional[str], adapter: Optional[str]):
+    """(model, adapter) from `<model>+<adapter>` and/or the `adapter` field (backend/llm_adapters.py); 400 on a bad
+    name or two different adapters."""
+    try:
+        model, from_name = (llm_adapters.split_model_name(model_name, _is_model_file) if model_name
+                            else (model_name, None))
+        field = llm_adapters.check_name(adapter) if adapter else None
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    if from_name and field and from_name != field:
+        raise HTTPException(status_code=400, detail=f"two adapters asked: {from_name!r} (model name) and {field!r}")
+    return model, from_name or field
+
+
+SLOW_RESOLVE_S = 2.0      # a request that waited longer than this for its model gets a line in backend.log
+
+
+async def _resolve_upstream(model_name: Optional[str], adapter: Optional[str] = None, **load_kwargs) -> Upstream:
     """Where a request goes: an llm plugin that lists the model, a local llama-server, or -- when this machine
     can't serve the model (507: no VRAM / an exclusive plugin owns the GPUs, or the file isn't here) -- an enrolled
-    device (backend/cluster). An explicit gpu_id that doesn't fit stays a plain 400, as before."""
+    device (backend/cluster). An explicit gpu_id that doesn't fit stays a plain 400, as before. With an adapter
+    (`<model>+<adapter>` or `adapter`): only a local model, never a plugin or a device.
+    A wait for the model (loading, making room on a GPU) longer than SLOW_RESOLVE_S is logged, so a slow answer
+    can be explained afterwards (2026-12-03: "sometimes it takes forever" could only be pieced together)."""
+    t0 = time.monotonic()
+    up = await _resolve(model_name, adapter, **load_kwargs)
+    waited = time.monotonic() - t0
+    if waited > SLOW_RESOLVE_S:
+        logger.info("Request for %s: waited %.1f s for %s (%s)", model_name or "Auto", waited, up.label,
+                    "loading / making room" if up.kind == "local" else up.kind)
+    return up
+
+
+async def _local_upstream(path: str, **load_kwargs) -> Upstream:
+    port = await get_or_load_model(model_path=path, **load_kwargs)
+    info = state.managed_processes[port]
+    return Upstream(kind="local", base=f"http://127.0.0.1:{port}", port=port,
+                    label=os.path.basename(info["model"]),
+                    lora=llm_adapters.lora_field(info.get("adapters") or [], None))   # its adapters off
+
+
+async def _resolve(model_name: Optional[str], adapter: Optional[str] = None, **load_kwargs) -> Upstream:
+    model_name, adapter = _split_adapter(model_name, adapter)
+    if adapter:
+        return await _resolve_with_adapter(model_name, adapter, **load_kwargs)
     found = await llm_plugins.find(model_name)
     if found is not None:
         p, entry = found
@@ -381,15 +469,31 @@ async def _resolve_upstream(model_name: Optional[str], **load_kwargs) -> Upstrea
                                                         f"see Apps & Services, logs/service-{p.id}.log")
         return Upstream(kind="plugin", base=llm_plugins.base_url(p), label=f"{entry['id']} @ {p.id}", port=p.port,
                         model=entry["id"])
-    path = resolve_model_path(model_name)
+    path = None
+    if is_auto(model_name) and not (load_kwargs.get("embedding") or load_kwargs.get("reranking")):
+        first, busy = await asyncio.to_thread(auto_chat_paths)
+        if busy:
+            # every running chat model is busy: the default model, on its own (2026-12-03) -- or, without room
+            # for it, the queue behind the busy one, as before
+            try:
+                up = await _local_upstream(first, **load_kwargs)
+                logger.info("Auto: %s is busy -- this request goes to %s", os.path.basename(busy), up.label)
+                return up
+            except HTTPException as e:
+                if e.status_code != 507:
+                    raise
+                logger.info("Auto: %s is busy and %s finds no room -- the request waits for %s",
+                            os.path.basename(busy), os.path.basename(first), os.path.basename(busy))
+                path = busy
+        else:
+            path = first
+    path = path or resolve_model_path(model_name)
     local = os.path.isfile(path)
     devices = CLUSTER.has_nodes()
     local_error = None
     if local or not devices:
         try:
-            port = await get_or_load_model(model_path=path, **load_kwargs)
-            return Upstream(kind="local", base=f"http://127.0.0.1:{port}", port=port,
-                            label=os.path.basename(state.managed_processes[port]["model"]))
+            return await _local_upstream(path, **load_kwargs)
         except HTTPException as e:
             if e.status_code != 507 or not devices:
                 raise
@@ -413,14 +517,35 @@ async def _resolve_upstream(model_name: Optional[str], **load_kwargs) -> Upstrea
         raise
 
 
+async def _resolve_with_adapter(model_name: Optional[str], adapter: str, **load_kwargs) -> Upstream:
+    if await llm_plugins.find(model_name) is not None:
+        raise HTTPException(status_code=400, detail="adapters work only with this machine's own models, not with "
+                                                    "models of a plugin")
+    path = resolve_model_path(model_name)
+    if not os.path.isfile(path):
+        check_model_file_exists(path, "Model")
+        raise HTTPException(status_code=400, detail=f"adapters work only with models on this machine; "
+                                                    f"{model_name} isn't here")
+    port = await get_or_load_model(model_path=path, adapter=adapter, **load_kwargs)
+    info = state.managed_processes[port]
+    return Upstream(kind="local", base=f"http://127.0.0.1:{port}", port=port,
+                    label=f"{os.path.basename(info['model'])}+{adapter}",
+                    lora=llm_adapters.lora_field(info.get("adapters") or [], adapter))
+
+
 def _begin_request(up: Upstream) -> None:
     if up.kind == "plugin":
         return            # the plugin keeps its own books (busy, keep-alive)
     if up.kind == "node":
         CLUSTER.begin(up)
     else:
-        state.managed_processes[up.port]["active_requests"] += 1
-        state.managed_processes[up.port]["last_used"] = time.time()
+        info = state.managed_processes[up.port]
+        slots = info.get("parallel") or 4          # 0 = llama.cpp's auto, 4 slots
+        if info.get("active_requests", 0) >= slots:
+            logger.info("%s: all %d slot(s) busy (%d requests) -- this one waits for a free slot",
+                        up.label, slots, info.get("active_requests", 0))
+        info["active_requests"] = info.get("active_requests", 0) + 1
+        info["last_used"] = time.time()
 
 
 def _end_request(up: Upstream, keep_alive: Optional[int]) -> None:
@@ -448,9 +573,12 @@ def _upstream_client(up: Upstream, default_timeout: float) -> httpx.AsyncClient:
 
 
 def _for_upstream(payload: Dict[str, Any], up: Upstream) -> Dict[str, Any]:
-    """A plugin may serve several models: tell it which one (llama-server ignores the field)."""
+    """A plugin may serve several models: tell it which one (llama-server ignores the field). An adapter: its
+    per-request scales (backend/llm_adapters.py)."""
     if up.model:
         payload["model"] = up.model
+    if up.lora is not None:
+        payload["lora"] = up.lora
     return payload
 
 @router.get("/api/props", summary="Proxy llama-server /props for tool-template introspection")
@@ -483,7 +611,8 @@ async def unified_chat_completion(req: UnifiedChatRequest, request: Request):
         if not has_system and req.system_prompt:
             processed_messages.insert(0, {"role": "system", "content": req.system_prompt})
 
-        final_messages = _inject_thinking_instruction(processed_messages, req.thinking)
+        final_messages = _inject_thinking_instruction(processed_messages,
+                                                      req.thinking if _prompt_line_needed(up) else None)
         retries_left = req.retries
         last_error = None
         started = time.time()
@@ -511,7 +640,7 @@ async def unified_chat_completion(req: UnifiedChatRequest, request: Request):
                         "json_schema": {"name": "structured_schema", "strict": True, "schema": req.response_format},
                     }
 
-                async with _upstream_client(up, 180.0) as client:
+                async with _upstream_client(up, CHAT_UPSTREAM_TIMEOUT_S) as client:
                     t0 = time.time()
                     resp = await client.post(up.url("/v1/chat/completions"), json=_for_upstream(payload, up),
                                              headers=up.headers)
@@ -550,6 +679,9 @@ async def unified_chat_completion(req: UnifiedChatRequest, request: Request):
                     "tps": tps,
                 }
             except httpx.HTTPError as http_err:
+                timed_out = _timeout_error(http_err)
+                if timed_out is not None:
+                    raise timed_out
                 err_detail = get_upstream_error_detail(http_err)
                 logger.error(f"HTTP error: {err_detail}")
                 if attempt < retries_left:
@@ -586,7 +718,7 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
             processed_messages.append(msg)
 
     up = await _resolve_upstream(
-        req.model, gpu_id=req.gpu_id, keep_alive=req.keep_alive or 300,
+        req.model, adapter=req.adapter, gpu_id=req.gpu_id, keep_alive=req.keep_alive or 300,
         ctx_size=req.ctx_size, parallel=req.parallel,
         use_mtp=True if req.mtp is None else req.mtp,
     )
@@ -594,7 +726,8 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
 
     # Streaming fast-path
     if req.stream and not req.response_format and not req.modalities:
-        stream_messages = _inject_thinking_instruction(processed_messages, req.thinking)
+        stream_messages = _inject_thinking_instruction(processed_messages,
+                                                       req.thinking if _prompt_line_needed(up) else None)
         payload = {
             "messages": stream_messages,
             "temperature": req.temperature,
@@ -660,7 +793,8 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
     # stoppable: client gone, or POST /v1/chat/cancel with its X-Request-Id (backend/chat_jobs.py) -- a looping
     # json_schema chat used to hold its GPU until max_tokens after its client was stopped (V-Noveller 2026-10-26)
     async def _complete():
-        final_messages = _inject_thinking_instruction(processed_messages, req.thinking)
+        final_messages = _inject_thinking_instruction(processed_messages,
+                                                      req.thinking if _prompt_line_needed(up) else None)
         retries_left = req.retries or 3
         last_error = None
         started = time.time()
@@ -721,7 +855,7 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
                         "json_schema": {"name": "structured_schema", "strict": True, "schema": schema_data},
                     }
 
-                async with _upstream_client(up, 180.0) as client:
+                async with _upstream_client(up, CHAT_UPSTREAM_TIMEOUT_S) as client:
                     t0 = time.time()
                     resp = await client.post(up.url("/v1/chat/completions"), json=_for_upstream(payload, up),
                                              headers=up.headers)
@@ -797,6 +931,9 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
                     total_seconds=round(time.time() - started, 2),
                 )
             except httpx.HTTPError as http_err:
+                timed_out = _timeout_error(http_err)
+                if timed_out is not None:
+                    raise timed_out
                 err_detail = get_upstream_error_detail(http_err)
                 logger.error(f"HTTP error: {err_detail}")
                 # llama.cpp throws this while re-parsing a *previous* tool call's arguments
@@ -859,7 +996,12 @@ async def list_llm_models():
             out.append({"name": m["name"], "size_mb": size_mb, "context_length": m.get("context_length"),
                         "vision": bool(m.get("mmproj_path") or m.get("vision_bundled")),
                         "mtp": bool(m.get("mtp_draft_path") or m.get("mtp_bundled")),
-                        "traits": get_model_traits(m["path"])})
+                        "traits": get_model_traits(m["path"]), "path": m["path"]})
+        offers = llm_adapters.offers_for([(r["path"], (r["traits"] or {}).get("arch")) for r in out], LORA_DIRS)
+        for r in out:
+            offered, warnings = offers.get(r.pop("path"), ([], []))
+            r["adapters"] = [a.name for a in offered]
+            r["adapter_warnings"] = warnings
         HEADER_CACHE.save()
         return out
 
@@ -934,6 +1076,16 @@ def _openai_model_list() -> Dict[str, Any]:
                     "mtp_available": draft_path is not None or get_bundled_flags(abs_path)[0],
                 })
                 seen_paths.add(abs_path)
+    # a model with LoRA adapters also appears as <model>+<adapter> (backend/llm_adapters.py), only those
+    by_path = {os.path.abspath(p): p for p in seen_paths}
+    offers = llm_adapters.offers_for([(p, (get_model_traits(p) or {}).get("arch")) for p in by_path], LORA_DIRS)
+    for m in list(models):
+        for path, (offered, _) in offers.items():
+            if os.path.basename(path) == m["id"]:
+                for a in offered:
+                    models.append({"id": f"{m['id']}+{a.name}", "object": "model", "created": m["created"],
+                                   "owned_by": "local", "mtp_available": m["mtp_available"], "adapter": a.name,
+                                   "base_model": m["id"]})
     HEADER_CACHE.save()
     return {"object": "list", "data": models, "ai_serve": CATALOG_HINT}
 

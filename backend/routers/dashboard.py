@@ -717,7 +717,7 @@ async def get_version():
 
     return {
         "version": BACKEND_VERSION,
-        "changed": VERSION_LOG[-1]["change"],
+        "changed": max(VERSION_LOG, key=lambda e: e["version"])["change"],
         "date": VERSION_LOG[-1]["date"],
         "log": list(reversed(VERSION_LOG)),
         "os": platform.system(),

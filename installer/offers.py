@@ -119,7 +119,7 @@ def offers(m: Machine) -> List[Offer]:
               size_gb=0.3, license="MIT (plugin, voices) / GPL-3.0 (Piper, run as its own program)",
               plugin="ai-serve-piper", git="https://github.com/geonom/ai-serve-piper",
               setup=("setup.sh", "--voices", "de_DE-thorsten-medium,en_US-ljspeech-medium")),
-        Offer(id="stt-whisper", label="Speech recognition (Whisper, with speaker diarization)",
+        Offer(id="stt-whisper", label="Speech recognition (Whisper)",
               what="Transcribes recordings (WhisperX small)" + ("" if m.nvidia else " -- on the CPU")
                    + "; telling speakers apart with pyannote needs a Hugging Face token (HF_TOKEN, see the README)"
                    + ("; without a token: MOSS-Transcribe or Nemotron from Downloads" if m.nvidia else ""),

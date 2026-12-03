@@ -31,7 +31,7 @@ const DE = {
   'Language model Gemma 4 E2B (also reads images)': 'Sprachmodell Gemma 4 E2B (liest auch Bilder)',
   'Speech output (Chatterbox Multilingual)': 'Sprachausgabe (Chatterbox Multilingual)',
   'Fast speech output on the CPU (Piper)': 'Schnelle Sprachausgabe auf dem Prozessor (Piper)',
-  'Speech recognition (Whisper, with speaker diarization)': 'Spracherkennung (Whisper, mit Sprechertrennung)',
+  'Speech recognition (Whisper)': 'Spracherkennung (Whisper)',
   'Images from text (Iris-3B Turbo)': 'Bilder aus Text (Iris-3B Turbo)',
   'Image editing + more image models (ComfyUI)': 'Bildbearbeitung und weitere Bildmodelle (ComfyUI)',
   'Reads text aloud in many languages, with a cloned voice': 'Liest Text in vielen Sprachen vor, mit einer geklonten Stimme',

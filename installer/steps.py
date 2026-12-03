@@ -97,6 +97,8 @@ def setup_plugin(offer: O.Offer, report: Report) -> None:
     script, *args = offer.setup
     report.log(f"plugins/{d.name}/{script} {' '.join(args)}")
     env = dict(os.environ)
+    # a shell-wide HF_HUB_ENABLE_HF_TRANSFER=1 breaks every download in a plugin venv without hf_transfer (2026-12-03)
+    env.pop("HF_HUB_ENABLE_HF_TRANSFER", None)
     uv = find_uv()
     if uv:   # the plugins' setup scripts call `uv`; a bundled one is put first on their PATH
         env["PATH"] = os.path.dirname(uv) + os.pathsep + env.get("PATH", "")

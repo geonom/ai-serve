@@ -696,7 +696,10 @@ def open_target(m: ServiceManifest, port: int) -> Dict[str, Any]:
 # secrets are none of their business, and PYTHONPATH/VIRTUAL_ENV pointing at this repo
 # would shadow their own packages (StoryApp has a `backend` package too).
 _OWN_SECRETS = frozenset({"LLAMA_SERVE_PUBLIC_API_KEY", "LLAMA_SERVE_API_KEY", "TRAINING_SERVICE_TOKEN"})
-_OWN_PYTHON = frozenset({"PYTHONPATH", "VIRTUAL_ENV", "VIRTUAL_ENV_PROMPT", "PYTHONHOME"})
+_OWN_PYTHON = frozenset({"PYTHONPATH", "VIRTUAL_ENV", "VIRTUAL_ENV_PROMPT", "PYTHONHOME",
+                         # names a package of the caller's environment: in an app's venv without hf_transfer,
+                         # huggingface_hub refuses every download (2026-12-03); a manifest may set it again
+                         "HF_HUB_ENABLE_HF_TRANSFER"})
 
 
 def child_environment(base: Mapping[str, str], manifest_env: Mapping[str, str]) -> Dict[str, str]:

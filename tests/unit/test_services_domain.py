@@ -457,6 +457,14 @@ class TestChildEnvironment:
         assert env["HOME"] == "/home/me" and env["LANG"] == "C" and env["STORYAPP_PORT"] == "8008"
         assert env["HF_TOKEN"] == "hf_x"  # not ours -- services may need it
 
+    def test_a_shell_wide_hf_transfer_switch_is_not_inherited(self):
+        """2026-12-03, a fresh setup: HF_HUB_ENABLE_HF_TRANSFER=1 from the owner's ~/.bashrc reached stt's setup.sh,
+        whose venv has no hf_transfer -- huggingface_hub then refuses every download. It names a package of the
+        caller's environment, not the app's; an app that has the package may set it in its manifest."""
+        base = {**self.BASE, "HF_HUB_ENABLE_HF_TRANSFER": "1"}
+        assert "HF_HUB_ENABLE_HF_TRANSFER" not in child_environment(base, {})
+        assert child_environment(base, {"HF_HUB_ENABLE_HF_TRANSFER": "1"})["HF_HUB_ENABLE_HF_TRANSFER"] == "1"
+
     def test_gpu_numbers_mean_nvidia_smis_order(self):
         """2026-10-30: CUDA's default order is fastest card first; with a third card it may differ from nvidia-smi's,
         whose numbers the GPU manager hands out."""

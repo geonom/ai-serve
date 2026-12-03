@@ -12,7 +12,7 @@ answer the gateway at those paths. Gateway and plugins are updated independently
 | `tests/unit/test_plugin_contracts.py` | the rules themselves (`backend/plugins/contracts.py`): every field of a plugin's answer is checked, unknown fields dropped, a broken entry is an error for that entry only, paths only on the plugin itself |
 | `tests/unit/test_plugin_answers_contract.py` | the **real answers** of the plugins, frozen in `tests/fixtures/plugins/<plugin>/<date>/<capability>.<endpoint>.json` (catalog, status, install): today's rules read every one of them completely -- no catalog entry dropped, no field like `tasks` / `languages` / `aspect_ratios` lost, no install item lost, status read as it was |
 | same file | the **real manifests**, frozen in `tests/fixtures/manifests/<app>.<date>.json`: still valid, every declared endpoint at its path, the GPU mode as declared |
-| each plugin's own tests | its endpoints answer in the form `docs/plugins.md` describes |
+| each plugin's `tests/test_ai_serve_contract.py` | the other direction: the plugin's **current** catalog, status and install answers, read with the gateway's own rules (`contracts.py` from an ai-serve checkout -- the plugin's CI checks one out, `AI_SERVE_CORE`) -- complete, no entry dropped. In ai-serve-tts, -stt, -image, -sd, -vision and -piper |
 
 ## Rules
 
@@ -45,7 +45,5 @@ answer the gateway at those paths. Gateway and plugins are updated independently
 
 ## Not yet covered
 
-- The other direction as a test: each plugin repo checking its own current answers against these frozen forms
-  (today the plugins' own tests do this per plugin, not against a shared file).
 - Plugins that weren't running when the answers were recorded (llm-benchy's `advice`), the door (`access`, private
   by nature), Strata's `llm` catalog (an OpenAI `/v1/models`).

@@ -50,7 +50,6 @@ class TestTarget:
     @pytest.mark.parametrize("body,status", [
         ({}, 400), ({"id": "x", "url": "https://a.org/b/c"}, 400), ({"id": "my-plugin", "more": 1}, 400),
         ({"id": "nope"}, 400), ({"url": "file:///etc"}, 400), ({"url": "https://a.org/b/c", "name": "../x"}, 400),
-        ({"id": "ai-serve-tts"}, 400),            # not published yet
         ({"id": 5}, 400), ([], 400),
     ])
     def test_refused(self, body, status):
@@ -62,6 +61,13 @@ class TestTarget:
         with pytest.raises(I.InstallError) as e:
             self.t({"id": "ai-serve-piper"}, installed={"piper"})
         assert e.value.status == 409
+
+    def test_unpublished_is_400(self, monkeypatch):
+        from dataclasses import replace
+        srcs = [replace(s, published=False) if s.id == "ai-serve-tts" else s for s in SRCS]
+        with pytest.raises(I.InstallError) as e:
+            I.target({"id": "ai-serve-tts"}, srcs, set(), "linux")
+        assert e.value.status == 400 and "published" in e.value.detail
 
     def test_unsupported_platform(self):
         with pytest.raises(I.InstallError) as e:

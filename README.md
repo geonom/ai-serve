@@ -61,20 +61,29 @@ each kind, in [docs/models.md](docs/models.md).
 
 
 Everything except llama.cpp is a **plugin**: a separate program with a small manifest (`llama-serve.service.json`)
-that ai-serve starts when it's needed. Bundled: `plugins/tts-serve`, `plugins/stt-serve`, `plugins/sd-serve`, `plugins/image-serve`
-(ComfyUI), `plugins/vision-serve` (faces in photos: YuNet + AuraFace, `/v1/vision/analyze`). Models a plugin offers but that aren't installed yet can be downloaded from the Playground or the
-dashboard (*Compute & models → Downloads*). More
-from any git repository:
+that ai-serve starts when it's needed. Each one has a repository of its own:
+
+| Plugin | What it does |
+|---|---|
+| [ai-serve-tts](https://github.com/geonom/ai-serve-tts) | Speech output with voice cloning (CosyVoice 3, Chatterbox, OmniVoice, Qwen3-TTS, VoxCPM2) |
+| [ai-serve-piper](https://github.com/geonom/ai-serve-piper) | Fast speech output on the CPU (Piper) -- also a template for your own plugin, MIT |
+| [ai-serve-stt](https://github.com/geonom/ai-serve-stt) | Transcription (WhisperX with speakers, Nemotron, MOSS-Transcribe) |
+| [ai-serve-image](https://github.com/geonom/ai-serve-image) | Images, video and music through ComfyUI |
+| [ai-serve-sd](https://github.com/geonom/ai-serve-sd) | Images with Iris (stable-diffusion.cpp), small and quick |
+| [ai-serve-vision](https://github.com/geonom/ai-serve-vision) | Faces and objects in photos (`/v1/vision/analyze`) |
+| [ai-serve-strata](https://github.com/geonom/ai-serve-strata) | A large language model across all GPUs |
+
+Install one from the dashboard (*Compute & models → Plugins*: you see what its setup will do before it runs), from
+the Playground page that needs it, or at the terminal -- any other plugin too, by its git URL:
 
 ```bash
 ./ai-serve plugin add https://github.com/<someone>/<plugin>
 ./ai-serve plugin list
 ```
 
-A plugin is someone else's code: `plugin add` checks its manifest, and runs its `setup.sh` only after you confirm.
-Two plugins live in repositories of their own, as examples: [ai-serve-piper](https://github.com/geonom/ai-serve-piper)
-(fast speech on the CPU – and a template to copy for your own plugin, MIT) and
-[ai-serve-strata](https://github.com/geonom/ai-serve-strata).
+A plugin is someone else's code: its manifest is checked, and its `setup.sh` runs only after you confirm. Models a
+plugin offers but that aren't installed yet can be downloaded from the Playground or the dashboard (*Compute & models
+→ Downloads*). For now the speech, transcription, image and vision plugins also still come bundled under `plugins/`.
 
 Existing OpenAI-compatible model servers such as **Ollama** or **LM Studio** can be added in the dashboard
 (*Compute & models → More model servers*), on custom ports too. The other way round, the Playground can talk to such a

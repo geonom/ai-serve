@@ -8,6 +8,15 @@ the capability away. Nothing of a plugin is built into the gateway.
 
 Rules (checked, tested): `backend/plugins/contracts.py`, `tests/unit/test_plugin_contracts.py`.
 
+## Where plugins live
+
+The main repository holds the gateway, the installer and the Playground; **every plugin has a repository of its
+own** (owner, 2026-12-03): `github.com/geonom/ai-serve-<kind>` for the official ones (tts, stt, image, sd, vision,
+piper, strata), anywhere for yours. A plugin has its own versions, its own CI and its own licence, and talks to the
+gateway only through the contract in `docs/contracts/plugins.md`. ai-serve finds a plugin by its manifest in a folder
+under `SERVICE_ROOTS`, however it got there; the list of plugins installable with a click is described under
+"Installable plugins" below.
+
 ## Declaring a plugin
 
 A plugin is an ordinary app (`docs/service-manifest.md`) whose `llama-serve.service.json` has a `provides` block:

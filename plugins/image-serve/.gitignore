@@ -7,3 +7,4 @@ generated_video/
 __pycache__/
 .pytest_cache/
 comfyui-venv
+.ai-serve-core/

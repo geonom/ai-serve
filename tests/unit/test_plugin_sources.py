@@ -22,7 +22,7 @@ def test_the_official_list():
     assert set(by) == OFFICIAL_IDS
     assert all(s.official and s.repo.startswith("https://github.com/geonom/ai-serve-") for s in srcs)
     assert by["ai-serve-image"].manifest_id == "comfyui" and set(by["ai-serve-image"].capabilities) >= {"image", "video", "audio"}
-    assert by["ai-serve-piper"].published and by["ai-serve-strata"].published
+    assert all(s.published for s in srcs)                  # every official plugin has its repository (2026-12-03)
     assert by["ai-serve-vision"].capabilities == ("vision",)
 
 
@@ -120,3 +120,10 @@ def test_setup_args():
     srcs, errors = S.load({"plugins": [own(setup_args=["--models", "a,b"])]})
     assert not errors and S.find(srcs, "my-plugin").setup_args == ("--models", "a,b")
     assert S.find(srcs, "ai-serve-image").setup_args == ("--models", "z-image-turbo")
+
+
+
+def test_an_unpublished_entry_is_listed_not_installable():
+    from dataclasses import replace
+    s = replace(S.find(S.load(None)[0], "ai-serve-sd"), published=False)
+    assert S.state(s, set(), "linux") == "unpublished" and S.state(s, {"sd-serve"}, "linux") == "installed"

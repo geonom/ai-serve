@@ -89,6 +89,11 @@
                 <p class="muted" data-i18n>Paste the address of a model's page on huggingface.co – a repo with GGUF files, its name usually ends in <code>-GGUF</code>, e.g. <code>https://huggingface.co/unsloth/Qwen3-4B-GGUF</code> – then pick a file. A file's own page (<code>…/blob/main/&lt;file&gt;.gguf</code>), its download link (<code>…/resolve/main/…</code>) or <code>hf.co/&lt;owner&gt;/&lt;repo&gt;:Q4_K_M</code> work too. The original model repos (safetensors) don't. Every file is checked against Hugging Face's checksum; gated models (Gemma, Llama …) need <code>HF_TOKEN</code> in <code>ai-serve.local.env</code>.</p>
                 <div id="hf-download"></div>
             </section>
+            <section class="r-card" aria-label="Plugins">
+                <div class="r-card-head"><h2 data-i18n>Plugins <span class="muted">what ai-serve can do beyond language models</span></h2></div>
+                <p class="muted">Install one with a click, or any other by its git URL. Before its setup runs, you see what it will do and decide.</p>
+                <div id="plugin-store"><div class="empty-state">Loading…</div></div>
+            </section>
             <section class="r-card" aria-label="Downloads">
                 <div class="r-card-head"><h2 data-i18n>Downloads <span class="muted">models and engines the plugins offer</span></h2></div>
                 <p class="muted">What the plugins can still download for this machine. Each plugin picks its files itself and checks them before use.</p>
@@ -375,6 +380,7 @@
     <script src="compute.js?v=4"></script>
     <script src="modelservers.js?v=3"></script>
     <script src="downloads.js?v=2"></script>
+    <script src="pluginstore.js?v=1"></script>
     <script src="hfdownload.js?v=3"></script>
     <script src="overview.js?v=5"></script>
     <script src="doorsec.js?v=2"></script>

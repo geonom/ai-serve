@@ -365,3 +365,13 @@ dialog.welcome::backdrop { background: rgba(10, 12, 18, 0.45); }
 .hf-option { display: flex; gap: 8px; align-items: baseline; justify-content: flex-start; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .hf-option input[type="radio"] { width: auto; flex: 0 0 auto; margin: 0; }
 #hf-jobs { margin-top: 8px; display: grid; gap: 4px; }
+
+/* Plugins card (pluginstore.js) */
+.tone-warn { color: #b36b00; }
+.plugin-job { align-items: flex-start; }
+.plugin-job code { font-size: 0.85em; word-break: break-all; }
+.plugin-job-actions { display: flex; gap: 8px; }
+.plugin-output { max-height: 9em; overflow: auto; background: var(--panel-2, rgba(127,127,127,.08)); padding: 6px 8px; border-radius: 6px; margin: 6px 0 0; white-space: pre-wrap; }
+.plugin-add-url { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0 0; border-top: 1px solid var(--line); }
+.plugin-add-url input[type=url] { flex: 1 1 280px; width: auto; }
+.plugin-add-url .plugin-folder { flex: 0 1 160px; width: auto; }

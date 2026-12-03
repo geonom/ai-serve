@@ -1,0 +1,127 @@
+// "Plugins" on Compute & models (owner, 2026-12-03, step B3): the plugins ai-serve can install (GET
+// /api/plugins/available), any other by its git URL, and the installs (POST /api/plugins/add -> a job). Before a
+// plugin's setup.sh runs, its plan is shown and waits for "Run setup" -- nothing of the repository ran before. Rules:
+// backend/plugins/install.py. Uses el()/api()/addLog()/tx() from services.js/app.js; names from plugins are set as
+// text, never as markup.
+let pluginStorePoll = null;
+
+function pluginSize(gb) {
+    return gb === null || gb === undefined ? '' : `~${gb.toLocaleString(I18N.locale, { maximumFractionDigits: 1 })} GB`;
+}
+
+const PLUGIN_STATE = () => ({
+    installed: tx('installed'), missing: '', unsupported: tx('not for this system'),
+    unpublished: tx('not published yet'),
+});
+
+async function pluginAdd(body, label) {
+    try {
+        await api('/api/plugins/add', 'POST', body);
+        addLog(tx('{name}: cloning …', { name: label }), 'system');
+    } catch (err) {
+        addLog(tx('{name}: not installed: {err}', { name: label, err: err.message }), 'error');
+    }
+    fetchPluginStore();
+}
+
+async function pluginJobAction(job, action) {
+    try {
+        await api(`/api/plugins/add/${encodeURIComponent(job.id)}/${action}`, 'POST');
+    } catch (err) {
+        addLog(tx('{name}: {err}', { name: job.folder, err: err.message }), 'error');
+    }
+    fetchPluginStore();
+}
+
+function renderPluginJob(j) {
+    const plan = j.plan || {};
+    const name = plan.name || j.folder;
+    const box = el('div', { class: 'ms-row plugin-job' });
+    const main = el('div', {});
+    const text = {
+        cloning: tx('Cloning and checking …'),
+        awaiting_confirmation: tx('Ready to set up -- please check:'),
+        setting_up: tx('Setting up … this can take a while'),
+        done: tx('Installed. It shows up under Apps & Services; its models under Downloads.'),
+        failed: tx('Failed: {err}', { err: j.error || '?' }),
+        declined: j.note || tx('Not set up.'),
+        cancelled: j.note || tx('Stopped.'),
+    }[j.state] || j.state;
+    main.append(el('strong', { text: name }), el('div', { class: j.state === 'failed' ? 'tone-bad small' : 'muted small', text }));
+    if (j.state === 'awaiting_confirmation') {
+        const facts = [
+            [tx('Folder'), plan.folder], [tx('From'), plan.repo],
+            [tx('Provides'), (plan.provides || []).join(', ')], [tx('Size'), pluginSize(plan.size_gb)],
+            [tx('Licence'), plan.license], [tx('Will run'), plan.setup ? plan.setup.command.join(' ') : ''],
+        ].filter(([, v]) => v);
+        for (const [k, v] of facts) main.append(el('div', { class: 'small' }, el('span', { class: 'muted', text: `${k}: ` }), el('code', { text: v })));
+        main.append(el('div', { class: 'small tone-warn', text: tx('setup.sh comes from this repository and runs with your rights. Nothing of it ran yet.') }));
+    }
+    if ((j.state === 'setting_up' || j.state === 'failed') && j.output && j.output.length) {
+        main.append(el('pre', { class: 'plugin-output small', text: j.output.slice(-8).join('\n') }));
+    }
+    box.append(main);
+    const buttons = el('div', { class: 'plugin-job-actions' });
+    if (j.state === 'awaiting_confirmation') {
+        buttons.append(el('button', { class: 'btn btn-primary btn-sm', text: tx('Run setup'), onclick: (e) => { e.target.disabled = true; pluginJobAction(j, 'confirm'); } }),
+                       el('button', { class: 'btn btn-secondary btn-sm', text: tx('Not now'), onclick: (e) => { e.target.disabled = true; pluginJobAction(j, 'decline'); } }));
+    } else if (j.state === 'setting_up') {
+        buttons.append(el('button', { class: 'btn btn-secondary btn-sm', text: tx('Stop'), onclick: (e) => { e.target.disabled = true; pluginJobAction(j, 'cancel'); } }));
+    }
+    box.append(buttons);
+    return box;
+}
+
+async function fetchPluginStore() {
+    const box = document.getElementById('plugin-store');
+    if (!box || (box.contains(document.activeElement) && document.activeElement !== document.body
+                 && document.activeElement.tagName === 'INPUT')) return;
+    let avail, jobs;
+    try {
+        [avail, jobs] = await Promise.all([api('/api/plugins/available'), api('/api/plugins/add')]);
+    } catch (err) {
+        box.replaceChildren(el('div', { class: 'empty-state', text: tx('Couldn\'t load: {err}', { err: err.message }) }));
+        return;
+    }
+    const rows = [];
+    const recent = (jobs.jobs || []).filter(j => Date.now() / 1000 - j.updated < 3600 || !['done', 'declined', 'cancelled'].includes(j.state));
+    for (const j of recent) rows.push(renderPluginJob(j));
+    const busy = new Set(recent.filter(j => !['done', 'failed', 'declined', 'cancelled'].includes(j.state)).map(j => j.folder));
+    const states = PLUGIN_STATE();
+    const missing = avail.plugins.filter(p => p.state !== 'installed');
+    const installed = avail.plugins.filter(p => p.state === 'installed');
+    for (const p of missing) {
+        const meta = [p.capabilities.join(', '), pluginSize(p.size_gb), p.license, p.official ? '' : tx('your entry')].filter(Boolean).join(' · ');
+        const btn = p.state === 'missing' && !busy.has(p.id)
+            ? el('button', { class: 'btn btn-secondary btn-sm', text: tx('Install'), onclick: (e) => { e.target.disabled = true; pluginAdd({ id: p.id }, p.name); } })
+            : el('span', { class: 'muted small', text: busy.has(p.id) ? tx('installing …') : states[p.state] });
+        rows.push(el('div', { class: 'ms-row' },
+            el('div', {}, el('strong', { text: p.name }), el('span', { class: 'muted', text: `  ${meta}` }),
+               p.description ? el('div', { class: 'muted small', text: p.description }) : null),
+            btn));
+    }
+    if (!missing.length) rows.push(el('div', { class: 'muted small', text: tx('All known plugins are installed.') }));
+    if (installed.length) rows.push(el('div', { class: 'muted small', text: tx('Installed: {list}', { list: installed.map(p => p.name).join(', ') }) }));
+    for (const e of avail.errors || []) rows.push(el('div', { class: 'tone-bad small', text: e }));
+
+    // any other plugin, by its git URL -- the same checks as `./ai-serve plugin add`
+    const url = el('input', { type: 'url', class: 'r-input', placeholder: 'https://github.com/<owner>/<plugin>', 'aria-label': tx('Git URL of a plugin') });
+    const folder = el('input', { type: 'text', class: 'r-input plugin-folder', placeholder: tx('folder (optional)'), 'aria-label': tx('Folder name') });
+    const add = el('button', { class: 'btn btn-secondary btn-sm', text: tx('Add'), onclick: () => {
+        const u = url.value.trim();
+        if (!u) return;
+        const body = { url: u };
+        if (folder.value.trim()) body.name = folder.value.trim();
+        pluginAdd(body, u.split('/').pop());
+    } });
+    rows.push(el('div', { class: 'plugin-add-url' },
+        el('span', { class: 'muted small', text: tx('Another plugin by its git URL:') }), url, folder, add));
+    box.replaceChildren(...rows);
+    clearTimeout(pluginStorePoll);
+    if (busy.size) pluginStorePoll = setTimeout(fetchPluginStore, 2000);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    fetchPluginStore();
+    document.querySelector('.tab-link[data-tab="compute"]')?.addEventListener('click', fetchPluginStore);
+});

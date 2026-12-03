@@ -70,15 +70,32 @@ def core_environment(report: Report) -> None:
         shutil.copyfile(example, ENV_FILE)
 
 
+def _legacy_folder(offer: O.Offer) -> Optional[str]:
+    """plugins/<x>-serve: where this plugin lived when the plugins came bundled (before 2026-12-03)."""
+    from backend.plugins import sources
+    src = sources.find(sources.load(None)[0], offer.plugin or "")
+    return src.legacy_folder if src and src.legacy_folder else None
+
+
 def setup_plugin(offer: O.Offer, report: Report) -> None:
-    d = HERE / "plugins" / offer.plugin
-    if not d.is_dir() and offer.git:   # an external plugin: cloned and its manifest checked like `plugin add`
+    plugins = HERE / "plugins"
+    d = plugins / offer.plugin
+    legacy = _legacy_folder(offer)
+    old = plugins / legacy if legacy else None
+    if old is not None and old.is_dir():
+        # from the time the plugins came bundled: used as it is -- or, when a pull of ai-serve took its code, adopted
+        # in place (its venv and models stay), never a second copy next to it (step A4, 2026-12-03)
+        if not (old / "llama-serve.service.json").is_file() and not (old / ".git").exists() and offer.git:
+            report.log(f"plugins/{legacy}: its code moved to {offer.git} -- adopting the folder")
+            P.adopt(offer.git, old, plugins)
+        d = old
+    elif not d.is_dir() and offer.git:   # cloned from its own repository, manifest checked like `plugin add`
         report.log(f"{offer.git} -> plugins/{offer.plugin}")
-        P.add(offer.git, HERE / "plugins", offer.plugin)
+        P.add(offer.git, plugins, offer.plugin)
     if not d.is_dir():
-        raise SystemExit(f"plugins/{offer.plugin} is missing -- is this a complete ai-serve checkout?")
+        raise SystemExit(f"plugins/{offer.plugin} is missing -- and it has no repository to clone it from")
     script, *args = offer.setup
-    report.log(f"plugins/{offer.plugin}/{script} {' '.join(args)}")
+    report.log(f"plugins/{d.name}/{script} {' '.join(args)}")
     env = dict(os.environ)
     uv = find_uv()
     if uv:   # the plugins' setup scripts call `uv`; a bundled one is put first on their PATH

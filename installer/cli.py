@@ -283,6 +283,42 @@ def plugin_add(url: str, name: Optional[str], yes: bool) -> None:
     print("\nShows up in Apps & Services; ai-serve starts it when it is needed.")
 
 
+def legacy_plugins() -> list:
+    """Folders under plugins/ from the time the plugins came bundled (step A4, 2026-12-03)."""
+    from backend.plugins import sources
+    return P.legacy_folders(HERE / "plugins", sources.load(None)[0])
+
+
+def legacy_hint() -> None:
+    """Said by `start`: plugins whose code a pull of ai-serve removed (they have repositories of their own now)."""
+    gone = [r for r in legacy_plugins() if r["state"] == "code_missing"]
+    if gone:
+        print("Plugins whose code moved to repositories of their own (2026-12-03) -- their venvs and models are still "
+              "here:\n" + "".join(f"  plugins/{r['folder']}  ->  {r['repo']}\n" for r in gone)
+              + "Bring them back, keeping everything else:  ./ai-serve plugin adopt --all")
+
+
+def plugin_adopt(folder: Optional[str], everything: bool, yes: bool) -> None:
+    rows = legacy_plugins()
+    if folder:
+        rows = [r for r in rows if r["folder"] == folder]
+        if not rows:
+            raise P.PluginError(f"plugins/{folder} isn't a bundled plugin folder that can be adopted "
+                                f"(known: {', '.join(r['folder'] for r in legacy_plugins()) or 'none here'})")
+    elif not everything:
+        for r in legacy_plugins():
+            print(f"plugins/{r['folder']:14} {'code missing' if r['state'] == 'code_missing' else 'still the bundled copy'}"
+                  f"  ->  {r['repo']}")
+        print("Adopt one: ./ai-serve plugin adopt <folder>; all: ./ai-serve plugin adopt --all")
+        return
+    for r in rows:
+        print(f"plugins/{r['folder']} becomes a clone of {r['repo']} -- its venv, models and data stay.")
+        info = P.adopt(r["repo"], Path(r["dir"]), HERE / "plugins")
+        print(f"  {info['name']} ({info['id']}): code back, from now on updated with git pull in plugins/{r['folder']}")
+        if info["setup"] and (yes or ask("  Run its setup.sh now (code from that repository)?")):
+            subprocess.run(["bash", "setup.sh"], cwd=info["dir"], check=True)
+
+
 def model_add(url: str, file: Optional[str], mmproj: str, yes: bool) -> None:
     """A GGUF model from Hugging Face into models/ -- the same rules and checks as the dashboard's form
     (backend/hf_models.py): only huggingface.co, sha256 from Hugging Face, nothing overwritten or deleted."""
@@ -352,6 +388,11 @@ def main(argv=None) -> int:
     pa.add_argument("--name")
     pa.add_argument("--yes", action="store_true", help="also run its setup.sh without asking")
     psub.add_parser("list")
+    pd = psub.add_parser("adopt", help="turn a plugin folder from the time plugins came bundled into a clone of its "
+                                       "own repository, keeping its venv, models and data")
+    pd.add_argument("folder", nargs="?")
+    pd.add_argument("--all", action="store_true")
+    pd.add_argument("--yes", action="store_true", help="also run setup.sh without asking")
     m = sub.add_parser("model")
     msub = m.add_subparsers(dest="mcmd", required=True)
     ma = msub.add_parser("add", help="download a GGUF model from Hugging Face (docs/models.md)")
@@ -381,12 +422,15 @@ def main(argv=None) -> int:
             print("\n* = suggested here; take them with ./ai-serve setup --recommended")
         elif a.cmd == "plugin" and a.pcmd == "add":
             plugin_add(a.url, a.name, a.yes)
+        elif a.cmd == "plugin" and a.pcmd == "adopt":
+            plugin_adopt(a.folder, a.all, a.yes)
         elif a.cmd == "plugin":
             for r in P.listing(HERE / "apps", HERE / "plugins"):
                 print(f"{r.get('id', '?'):20} {r['dir']}" + (f"  ({r['error']})" if "error" in r else f"  {', '.join(r['provides'])}"))
         elif a.cmd == "model":
             model_add(a.url, a.file, a.mmproj, a.yes)
         elif a.cmd == "start":
+            legacy_hint()
             return start(a.background, a.open)
         elif a.cmd == "stop":
             return stop(a.all)

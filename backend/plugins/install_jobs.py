@@ -20,6 +20,7 @@ logger = logging.getLogger("ai-serve-ui.plugins")
 JOBS: Dict[str, Dict[str, Any]] = {}
 _procs: Dict[str, subprocess.Popen] = {}
 clone: Callable[[str, Path], None] = P._git_clone           # tests put a local copy here
+adopt_into: Callable[[str, Path], Dict[str, Any]] = P._adopt_into   # and here a stand-in for the fetch
 TAIL_LINES = 20
 
 
@@ -57,8 +58,14 @@ def _set(job: Dict[str, Any], state: str, **kw: Any) -> None:
 async def start(tg: I.Target) -> Dict[str, Any]:
     if any(j["folder"] == tg.folder and j["state"] not in I.FINAL for j in JOBS.values()):
         raise I.InstallError(409, f"{tg.folder} is being installed already")
-    job = {"id": uuid.uuid4().hex[:12], "folder": tg.folder, "repo": tg.url,
+    # a folder the plugin had when it still came bundled (plugins/<x>-serve, step A4): it is adopted in place -- its
+    # venv, models and data stay -- instead of a second copy next to it
+    legacy = tg.source.legacy_folder if tg.source else ""
+    old = _plugins_dir() / legacy if legacy else None
+    adopting = bool(old and old.is_dir() and not (old / ".git").exists())
+    job = {"id": uuid.uuid4().hex[:12], "folder": legacy if adopting else tg.folder, "repo": tg.url,
            "source": tg.source.id if tg.source else None, "state": "cloning", "plan": None, "error": None,
+           "mode": "adopt" if adopting else "clone",
            "created": time.time(), "updated": time.time(), "_target": tg}
     JOBS[job["id"]] = job
     asyncio.ensure_future(_clone(job))
@@ -68,7 +75,10 @@ async def start(tg: I.Target) -> Dict[str, Any]:
 async def _clone(job: Dict[str, Any]) -> None:
     tg: I.Target = job["_target"]
     try:
-        info = await asyncio.to_thread(P.add, tg.url, _plugins_dir(), tg.folder, clone)
+        if job["mode"] == "adopt":
+            info = await asyncio.to_thread(P.adopt, tg.url, _plugins_dir() / job["folder"], _plugins_dir(), adopt_into)
+        else:
+            info = await asyncio.to_thread(P.add, tg.url, _plugins_dir(), tg.folder, clone)
     except (P.PluginError, subprocess.CalledProcessError, OSError) as e:
         _set(job, "failed", error=str(e) or type(e).__name__)
         logger.warning(f"Plugin install {tg.folder}: {job['error']}")

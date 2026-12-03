@@ -41,6 +41,7 @@ class PluginSource:
     official: bool = False
     published: bool = True
     setup_args: Tuple[str, ...] = ()  # for its setup.sh (run only after the owner's yes); its models come later
+    legacy_folder: str = ""           # its folder under plugins/ when it still came bundled (before 2026-12-03)
 
 
 def _gh(name: str) -> str:
@@ -52,23 +53,23 @@ def _gh(name: str) -> str:
 OFFICIAL: Tuple[PluginSource, ...] = (
     PluginSource("ai-serve-tts", "Speech (TTS)", _gh("ai-serve-tts"), ("tts",),
                  "Text to speech with voice cloning: CosyVoice 3, Chatterbox, OmniVoice, Qwen3-TTS, VoxCPM2.",
-                 6.5, "AGPL-3.0", manifest_id="tts-serve", official=True),
+                 6.5, "AGPL-3.0", manifest_id="tts-serve", official=True, legacy_folder="tts-serve"),
     PluginSource("ai-serve-stt", "Transcription (STT)", _gh("ai-serve-stt"), ("stt",),
                  "Speech to text: WhisperX with speakers, Nemotron, MOSS-Transcribe.",
-                 8.0, "AGPL-3.0", manifest_id="stt-serve", official=True,
+                 8.0, "AGPL-3.0", manifest_id="stt-serve", official=True, legacy_folder="stt-serve",
                  setup_args=("--download",)),
     PluginSource("ai-serve-image", "Images, video, music (ComfyUI)", _gh("ai-serve-image"), ("image", "video", "audio"),
                  "ComfyUI with Z-Image, Qwen-Image(-Edit), FLUX.2 klein, MOSS, background removal, upscaling, "
                  "LTX-2.5 and Wan 2.2 video, ACE-Step music and sound effects.",
-                 20.0, "AGPL-3.0", manifest_id="comfyui", official=True,
+                 20.0, "AGPL-3.0", manifest_id="comfyui", official=True, legacy_folder="image-serve",
                  setup_args=("--models", "z-image-turbo")),
     PluginSource("ai-serve-sd", "Images (Iris)", _gh("ai-serve-sd"), ("image",),
                  "Image generation with Iris (stable-diffusion.cpp), small and quick to set up.",
-                 5.5, "AGPL-3.0", manifest_id="sd-serve", official=True,
+                 5.5, "AGPL-3.0", manifest_id="sd-serve", official=True, legacy_folder="sd-serve",
                  setup_args=("--models",)),
     PluginSource("ai-serve-vision", "Image analysis", _gh("ai-serve-vision"), ("vision",),
                  "Faces (YuNet + AuraFace) and objects in photos.",
-                 0.5, "AGPL-3.0", manifest_id="vision-serve", official=True),
+                 0.5, "AGPL-3.0", manifest_id="vision-serve", official=True, legacy_folder="vision-serve"),
     PluginSource("ai-serve-piper", "Speech (Piper)", _gh("ai-serve-piper"), ("tts",),
                  "Piper text to speech: small, runs on any CPU, no voice cloning.",
                  0.3, "MIT", manifest_id="piper", official=True,

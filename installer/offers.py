@@ -31,7 +31,7 @@ class Offer:
     license: str
     files: Tuple[HfFile, ...] = ()             # model files the core downloads (llama.cpp models)
     plugin: Optional[str] = None               # plugins/<name> to set up
-    git: Optional[str] = None                  # an external plugin: cloned into plugins/<plugin> first (plugin add)
+    git: Optional[str] = None                  # its repository: cloned into plugins/<plugin> first (plugin add)
     setup: Tuple[str, ...] = ()                # command inside the plugin folder
     chat_model: Optional[str] = None           # becomes DEFAULT_CHAT_MODEL
 
@@ -98,7 +98,7 @@ def _comfyui(m: Machine) -> Offer:
     return Offer(id="image-comfyui", label="Image editing + more image models (ComfyUI)",
                  what=what,
                  size_gb=size, license="Apache-2.0 (Modelle), GPL-3.0 (ComfyUI)",
-                 plugin="image-serve", setup=("setup.sh", "--models", models))
+                 plugin="ai-serve-image", git="https://github.com/geonom/ai-serve-image", setup=("setup.sh", "--models", models))
 
 
 def offers(m: Machine) -> List[Offer]:
@@ -111,7 +111,7 @@ def offers(m: Machine) -> List[Offer]:
         _gemma("E2B", 2.6, 1.0),
         Offer(id="tts-chatterbox", label="Speech output (Chatterbox Multilingual)",
               what="Reads text aloud in many languages, with a cloned voice" + (" -- through MLX" if m.apple_silicon else ""),
-              size_gb=tts_size, license="MIT", plugin="tts-serve",
+              size_gb=tts_size, license="MIT", plugin="ai-serve-tts", git="https://github.com/geonom/ai-serve-tts",
               setup=(f"providers/{tts_provider}/setup.sh", "--download")),
         Offer(id="tts-piper", label="Fast speech output on the CPU (Piper)",
               what="Reads text aloud quickly without a GPU (a Raspberry Pi too); fixed voices -- German Thorsten, "
@@ -123,11 +123,18 @@ def offers(m: Machine) -> List[Offer]:
               what="Transcribes recordings (WhisperX small)" + ("" if m.nvidia else " -- on the CPU")
                    + "; telling speakers apart with pyannote needs a Hugging Face token (HF_TOKEN, see the README)"
                    + ("; without a token: MOSS-Transcribe or Nemotron from Downloads" if m.nvidia else ""),
-              size_gb=stt_size, license="BSD-2 / MIT", plugin="stt-serve", setup=("setup.sh", "--download")),
+              size_gb=stt_size, license="BSD-2 / MIT", plugin="ai-serve-stt", git="https://github.com/geonom/ai-serve-stt",
+              setup=("setup.sh", "--download")),
         Offer(id="image-iris", label="Images from text (Iris-3B Turbo)",
               what="Images from descriptions in ~5-15 s; English lettering in images comes out clean, German does not",
-              size_gb=5.5, license="Apache-2.0", plugin="sd-serve", setup=("setup.sh", "--models")),
+              size_gb=5.5, license="Apache-2.0", plugin="ai-serve-sd", git="https://github.com/geonom/ai-serve-sd", setup=("setup.sh", "--models")),
         _comfyui(m),
+        # faces and objects in photos (/v1/vision/analyze); offered since every plugin has its own repository (owner,
+        # 2026-12-03), not suggested: few setups need it
+        Offer(id="vision-faces", label="Faces and objects in photos (vision)",
+              what="Finds faces (YuNet) and tells them apart (AuraFace), finds objects -- /v1/vision/analyze",
+              size_gb=0.5, license="Apache-2.0 / MIT (models)", plugin="ai-serve-vision", git="https://github.com/geonom/ai-serve-vision",
+              setup=("setup.sh",)),
     ]
 
 
@@ -192,6 +199,7 @@ def recommend(m: Machine) -> List[Tuple[str, bool, str]]:
     else:
         want["tts-piper"] = (False, "Chatterbox is suggested here (cloned voices); Piper can be added any time")
     want["stt-whisper"] = (True, "runs on the GPU" if m.nvidia else "the small Whisper also runs well on the CPU")
+    want["vision-faces"] = (False, "only needed for face and object analysis -- add it any time")
     if m.nvidia and known and gpu >= 12:
         want["image-comfyui"] = (True, f"both image editors fit ({on_gpu})")
     elif m.nvidia and known and gpu >= 8:

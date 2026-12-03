@@ -67,6 +67,52 @@ def add(url: str, plugins_dir: Path, name: Optional[str] = None,
     return info
 
 
+# --- moving a bundled plugin folder onto its own repository (step A4, owner 2026-12-03) ---------------------------
+# Until 2026-12-03 the plugins came bundled under plugins/<x>-serve; now each has a repository of its own. A pull of
+# ai-serve removes their code from plugins/ but leaves what was never tracked (venvs, models, ComfyUI, data). `adopt`
+# turns such a folder, in place, into a clone of the plugin's repository: the code comes back, the rest stays.
+
+def _adopt_into(url: str, dest: Path) -> Dict:
+    """git init + fetch + checkout in an existing folder: tracked files come from the repository (an old copy of one
+    is replaced), untracked ones are kept. Then its manifest is checked."""
+    def run(*a: str) -> None:
+        subprocess.run(["git", *a], cwd=dest, check=True, capture_output=True)
+    run("init", "-q")
+    run("remote", "add", "origin", "--", url)
+    run("fetch", "-q", "--depth", "1", "origin", "HEAD")
+    run("checkout", "-q", "-f", "-B", "main", "FETCH_HEAD")
+    return describe(dest)
+
+
+def adopt(url: str, folder: Path, plugins_dir: Path, into: Callable[[str, Path], Dict] = _adopt_into) -> Dict:
+    url = check_url(url)
+    folder, plugins_dir = Path(folder), Path(plugins_dir)
+    try:
+        inside = folder.resolve().parent == plugins_dir.resolve()
+    except OSError:
+        inside = False
+    if not inside or not folder.is_dir():
+        raise PluginError(f"{folder} is not a folder in {plugins_dir}")
+    if (folder / ".git").exists():
+        raise PluginError(f"{folder} is a git checkout already -- update it with git pull")
+    return into(url, folder)
+
+
+def legacy_folders(plugins_dir: Path, sources) -> List[Dict]:
+    """Folders of plugins that came bundled and now have a repository of their own (sources' legacy_folder):
+    state code_missing (a pull removed the code -- adopt it) or bundled (still the old copy -- adopting is optional).
+    Folders that are git checkouts already aren't listed."""
+    out = []
+    for s in sources:
+        name = getattr(s, "legacy_folder", "")
+        d = Path(plugins_dir) / name if name else None
+        if d is None or not d.is_dir() or (d / ".git").exists():
+            continue
+        state = "bundled" if (d / "llama-serve.service.json").is_file() else "code_missing"
+        out.append({"folder": name, "dir": str(d), "source": s.id, "repo": s.repo, "state": state})
+    return out
+
+
 def describe(d: Path) -> Dict:
     from backend.services.domain import ManifestError, ServiceManifest   # the same checks as Apps & Services
     import json

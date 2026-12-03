@@ -71,10 +71,10 @@ documents through a plain chat request with an image.
 
 ## Speech output (TTS)
 
-tts-serve (`plugins/tts-serve`) brings six engines: Chatterbox, Chatterbox through MLX (Apple Silicon), CosyVoice 3,
+tts-serve ([ai-serve-tts](https://github.com/geonom/ai-serve-tts)) brings six engines: Chatterbox, Chatterbox through MLX (Apple Silicon), CosyVoice 3,
 OmniVoice, Qwen3-TTS and VoxCPM2. Each lives in `providers/<id>/` with its own Python environment.
 
-- **Set up an engine:** *Downloads* in the dashboard or the Playground, or `plugins/tts-serve/providers/<id>/setup.sh`.
+- **Set up an engine:** *Downloads* in the dashboard or the Playground, or `providers/<id>/setup.sh` in the plugin's folder.
   Some need an NVIDIA GPU (the Downloads list only offers what fits the machine). OmniVoice is for non-commercial use
   only.
 - **Without a GPU** (a Mac, a Raspberry Pi, an older PC): the Piper plugin speaks fast on the CPU, one voice per
@@ -89,7 +89,7 @@ OmniVoice, Qwen3-TTS and VoxCPM2. Each lives in `providers/<id>/` with its own P
 
 ## Speech recognition (STT)
 
-stt-serve (`plugins/stt-serve`) runs WhisperX (+ pyannote for telling speakers apart), optionally Nemotron diarization
+stt-serve ([ai-serve-stt](https://github.com/geonom/ai-serve-stt)) runs WhisperX (+ pyannote for telling speakers apart), optionally Nemotron diarization
 and MOSS-Transcribe (both NVIDIA only, set up from *Downloads*).
 
 - **Another Whisper size:** `STT_WHISPER_MODEL=large-v3` (or `medium`, `turbo`, … – also a Hugging Face repo of a
@@ -103,13 +103,13 @@ and MOSS-Transcribe (both NVIDIA only, set up from *Downloads*).
 
 ## Images
 
-image-serve (`plugins/image-serve`, ComfyUI) offers Z-Image Turbo, ERNIE Turbo, Qwen-Image 2.1, Qwen-Image-Edit 2511
-(editing, style transfer) and MOSS-Image; sd-serve (`plugins/sd-serve`) offers Iris. What's downloadable is in
+image-serve ([ai-serve-image](https://github.com/geonom/ai-serve-image), ComfyUI) offers Z-Image Turbo, ERNIE Turbo, Qwen-Image 2.1, Qwen-Image-Edit 2511
+(editing, style transfer) and MOSS-Image; sd-serve ([ai-serve-sd](https://github.com/geonom/ai-serve-sd)) offers Iris. What's downloadable is in
 *Downloads*.
 
 - **Any model, by hand:** ComfyUI's own interface runs every model and workflow ComfyUI supports – open image-serve
   in *Apps & Services* (it passes ComfyUI's interface through). Model files go into ComfyUI's folders
-  (`plugins/image-serve/ComfyUI/models/<checkpoints|diffusion_models|text_encoders|vae|loras>/`, or
+  (`plugins/ai-serve-image/ComfyUI/models/<checkpoints|diffusion_models|text_encoders|vae|loras>/`, or
   `COMFYUI_MODELS_ROOT`).
 - **LoRAs** for Z-Image and ERNIE: `.safetensors` into `models/loras/<subfolder>/`, then `lora_name` on
   `/api/comfyui/generate` (`GET /api/comfyui/loras` lists them). An optional `<name>.json` next to it can carry its

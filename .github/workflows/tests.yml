@@ -1,5 +1,5 @@
 # Unit tests on every push and pull request, on Linux and on an Apple Silicon Mac (GitHub's macos-latest runner).
-# No GPU and no models there: what needs them (torch, WhisperX, real image models) is skipped or faked by the tests;
+# No GPU and no models there: what needs them is skipped or faked by the tests;
 # the macOS run exercises the Mac-only code paths (lsof instead of net_connections, unified memory, ...).
 # Free for public repositories.
 name: tests
@@ -40,30 +40,8 @@ jobs:
           uv pip install --python .venv/bin/python -r requirements-dev.txt
           .venv/bin/python -m pytest -q tests/unit
 
-      - name: Plugins with their own requirements
-        run: |
-          set -e
-          for d in plugins/image-serve plugins/sd-serve; do
-            echo "::group::$d"
-            req=requirements.txt; [ -f "$d/requirements-dev.txt" ] && req=requirements-dev.txt
-            (cd "$d" && uv venv -q --python 3.12 .ci && uv pip install -q --python .ci/bin/python -r "$req" pytest \
-              && .ci/bin/python -m pytest -q tests)
-            echo "::endgroup::"
-          done
-
-      - name: Setup scripts decide right on this machine (dry run, installs nothing)
-        run: bash plugins/image-serve/setup.sh --dry-run
-
-      - name: Speech plugins (without torch / WhisperX)
-        run: |
-          set -e
-          for d in plugins/tts-serve plugins/stt-serve; do
-            echo "::group::$d"
-            (cd "$d" && uv venv -q --python 3.12 .ci \
-              && uv pip install -q --python .ci/bin/python fastapi uvicorn httpx pydantic numpy soundfile psutil python-multipart pytest \
-              && .ci/bin/python -m pytest -q tests)
-            echo "::endgroup::"
-          done
+      # the plugins test themselves in their own repositories (ai-serve-tts, -stt, -image, -sd, -vision, -piper,
+      # -strata), each against this gateway's rules (their tests/test_ai_serve_contract.py)
 
       - name: Playground
         working-directory: apps/playground

@@ -181,3 +181,35 @@ def test_bad_bodies_and_unknown_jobs(env):
     assert c.post("/api/plugins/add/nope/confirm").status_code == 404
     assert c.get("/api/plugins/add/nope").status_code == 404
     assert c.post("/api/plugins/add/nope/explode").status_code in (404,)
+
+
+def test_a_bundled_folder_is_adopted_in_place(env, monkeypatch):
+    """Step A4: plugins/tts-serve from the time the plugins came bundled -- its code gone after a pull, its venv
+    and voices still there -- is turned into a clone of ai-serve-tts in place, not cloned a second time."""
+    make, plugins = env
+    make()
+    old = plugins / "tts-serve"
+    (old / ".venv").mkdir(parents=True)
+    (old / "voices").mkdir()
+    (old / "voices" / "mine.wav").write_text("keep")
+    adopted = []
+
+    def adopt_into(url, dest):
+        adopted.append((url, dest.name))
+        return P_describe_like(dest)
+    monkeypatch.setattr(J, "adopt_into", adopt_into)
+    srcs, _ = S.load(None)
+    tg = I.target({"id": "ai-serve-tts"}, srcs, set(), "linux")
+
+    async def scenario():
+        job = await J.start(tg)
+        assert job["mode"] == "adopt" and job["folder"] == "tts-serve"
+        return await until(job["id"], {"done", "failed", "awaiting_confirmation"})
+    j = asyncio.run(scenario())
+    assert adopted == [("https://github.com/geonom/ai-serve-tts", "tts-serve")], j
+    assert (old / "voices" / "mine.wav").read_text() == "keep" and not (plugins / "ai-serve-tts").exists()
+
+
+def P_describe_like(dest):
+    return {"id": "tts-serve", "name": "tts-serve", "dir": str(dest), "port": 8050, "command": ["./run.sh"],
+            "provides": ["tts"], "setup": False}

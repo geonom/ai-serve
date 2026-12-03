@@ -44,7 +44,7 @@ def test_a_failed_offer_does_not_stop_the_rest(setup):
     tmp, calls = setup
     r = Rec()
     msg = S.install(_pick("llm-gemma-e4b", "tts-piper", "stt-whisper"), r, skip_llamacpp=True)
-    assert "ai-serve-piper" in calls and "stt-serve" in calls          # the others still ran
+    assert "ai-serve-piper" in calls and "ai-serve-stt" in calls       # the others still ran
     assert "Language model Gemma 4 E4B" in msg and "download failed" in msg
     assert "--offers llm-gemma-e4b" in msg                              # how to add it later
     env = (tmp / "ai-serve.local.env").read_text()

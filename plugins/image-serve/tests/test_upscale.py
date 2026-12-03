@@ -20,7 +20,10 @@ def _jpeg(w, h):
     return b"\xff\xd8" + app0 + sof + b"\xff\xd9"
 
 
-def test_catalog_rows():
+def test_catalog_rows(monkeypatch):
+    # the catalog's shape, not this machine's files: GitHub's runners have no model files (listing() hides
+    # missing ones), 2026-12-03
+    monkeypatch.setattr(catalog, "available", lambda m, models_root=None: True)
     rows = {r["id"]: r for r in catalog.listing(task="upscale")}
     assert set(rows) == {"realesrgan-x4", "realesrgan-x4-anime"}
     assert rows["realesrgan-x4"]["default"] and rows["realesrgan-x4"]["tasks"] == ["upscale"]

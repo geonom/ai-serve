@@ -1,0 +1,170 @@
+{
+ "data": [
+  {
+   "audio": true,
+   "available": true,
+   "default": true,
+   "default_seconds": 4,
+   "description": "Text or picture -> video with matching sound (voices, ambience). Fast: ~20 s for 4 s at 1024x576 on a 3090 (Lightricks' int8 file, 21.5 GB -- needs a 24 GB card).",
+   "fps": 24,
+   "id": "ltx-2.5",
+   "label": "LTX-2.5 (distilled, int8)",
+   "license": "LTX-2 Community License (free below $10M annual revenue)",
+   "loras": [
+    "example-lora"
+   ],
+   "max_seconds": 8,
+   "min_seconds": 2,
+   "prompt_guide": "ltx-2",
+   "resolutions": [
+    "1024x576",
+    "576x1024",
+    "768x768",
+    "960x544",
+    "544x960",
+    "1280x704",
+    "704x1280"
+   ],
+   "sage_attention": false,
+   "steps": {
+    "adjustable": true,
+    "default": 8,
+    "max": 20,
+    "min": 4
+   },
+   "tasks": [
+    "text_to_video",
+    "image_to_video"
+   ]
+  },
+  {
+   "audio": true,
+   "available": true,
+   "default": false,
+   "default_seconds": 4,
+   "description": "LTX-2.5 as unsloth's dynamic Q3 (12 GB): for 16 GB cards (~65 s for 4 s on a 4060 Ti).",
+   "fps": 24,
+   "id": "ltx-2.5-q3",
+   "label": "LTX-2.5 (distilled, Q3)",
+   "license": "LTX-2 Community License (free below $10M annual revenue)",
+   "loras": [
+    "example-lora"
+   ],
+   "max_seconds": 8,
+   "min_seconds": 2,
+   "prompt_guide": "ltx-2",
+   "resolutions": [
+    "1024x576",
+    "576x1024",
+    "768x768",
+    "960x544",
+    "544x960",
+    "1280x704",
+    "704x1280"
+   ],
+   "sage_attention": false,
+   "steps": {
+    "adjustable": true,
+    "default": 8,
+    "max": 20,
+    "min": 4
+   },
+   "tasks": [
+    "text_to_video",
+    "image_to_video"
+   ]
+  },
+  {
+   "audio": false,
+   "available": true,
+   "default": false,
+   "default_seconds": 5,
+   "description": "Picture -> video: animates a start picture following the prompt; no sound.",
+   "fps": 16,
+   "id": "wan-2.2",
+   "label": "Wan 2.2 14B (4 steps, Q4)",
+   "license": "Apache 2.0",
+   "loras": [],
+   "max_seconds": 6,
+   "min_seconds": 2,
+   "prompt_guide": "wan-2.2",
+   "resolutions": [
+    "832x480",
+    "480x832",
+    "640x640"
+   ],
+   "sage_attention": true,
+   "steps": {
+    "adjustable": true,
+    "default": 4,
+    "max": 20,
+    "min": 4
+   },
+   "tasks": [
+    "image_to_video"
+   ]
+  },
+  {
+   "audio": false,
+   "available": true,
+   "default": false,
+   "default_seconds": 5,
+   "description": "Picture -> video: animates a start picture following the prompt; no sound. Smaller files: both halves fit a 24 GB card at once.",
+   "fps": 16,
+   "id": "wan-2.2-q3",
+   "label": "Wan 2.2 14B (4 steps, Q3)",
+   "license": "Apache 2.0",
+   "loras": [],
+   "max_seconds": 6,
+   "min_seconds": 2,
+   "prompt_guide": "wan-2.2",
+   "resolutions": [
+    "832x480",
+    "480x832",
+    "640x640"
+   ],
+   "sage_attention": true,
+   "steps": {
+    "adjustable": true,
+    "default": 4,
+    "max": 20,
+    "min": 4
+   },
+   "tasks": [
+    "image_to_video"
+   ]
+  },
+  {
+   "audio": false,
+   "available": true,
+   "default": false,
+   "default_seconds": 5,
+   "description": "Picture -> video with the small Wan model: faster, less detail; no sound.",
+   "fps": 24,
+   "id": "wan-2.2-5b",
+   "label": "Wan 2.2 5B Turbo (Q8)",
+   "license": "Apache 2.0",
+   "loras": [],
+   "max_seconds": 5,
+   "min_seconds": 2,
+   "prompt_guide": "wan-2.2",
+   "resolutions": [
+    "1280x704",
+    "704x1280",
+    "832x480",
+    "480x832"
+   ],
+   "sage_attention": true,
+   "steps": {
+    "adjustable": true,
+    "default": 4,
+    "max": 20,
+    "min": 4
+   },
+   "tasks": [
+    "image_to_video"
+   ]
+  }
+ ],
+ "object": "list"
+}

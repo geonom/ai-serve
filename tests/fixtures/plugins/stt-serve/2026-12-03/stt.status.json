@@ -1,0 +1,33 @@
+{
+ "busy": false,
+ "diarize": {
+  "align_language": null,
+  "device": null,
+  "loaded": false,
+  "status": "idle"
+ },
+ "facts": [
+  {
+   "label": "Loaded",
+   "value": "no models"
+  }
+ ],
+ "live_sessions": 0,
+ "moss": {
+  "device": null,
+  "loaded": false,
+  "pid": null,
+  "status": "idle"
+ },
+ "nemotron": {
+  "device": null,
+  "loaded": false,
+  "pid": null,
+  "status": "idle"
+ },
+ "whisperx": {
+  "loaded": false,
+  "status": "idle"
+ },
+ "workers": []
+}

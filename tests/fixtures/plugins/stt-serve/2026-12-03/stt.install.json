@@ -1,0 +1,22 @@
+{
+ "items": [
+  {
+   "description": "Text, speakers and times in one pass, up to 90 minutes",
+   "error": "",
+   "id": "moss",
+   "label": "MOSS-Transcribe-Diarize",
+   "license": "Apache-2.0",
+   "size_mb": 7000,
+   "state": "installed"
+  },
+  {
+   "description": "Speaker separation with NVIDIA's Nemotron model (an alternative to pyannote)",
+   "error": "",
+   "id": "nemotron",
+   "label": "Nemotron diarization",
+   "license": "NVIDIA Open Model",
+   "size_mb": 5500,
+   "state": "installed"
+  }
+ ]
+}

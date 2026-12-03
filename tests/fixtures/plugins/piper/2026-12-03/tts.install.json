@@ -1,0 +1,104 @@
+{
+ "items": [
+  {
+   "description": "Language en; training data: public domain (LJ Speech)",
+   "done_mb": null,
+   "error": "",
+   "id": "en_us-ljspeech-medium",
+   "label": "Piper voice: LJSpeech (US English, female)",
+   "license": "MIT (model), public domain (LJ Speech) (data)",
+   "size_mb": 60,
+   "state": "installed"
+  },
+  {
+   "description": "Language en; training data: public domain (LibriVox)",
+   "done_mb": null,
+   "error": "",
+   "id": "en_gb-cori-medium",
+   "label": "Piper voice: Cori (UK English, female)",
+   "license": "MIT (model), public domain (LibriVox) (data)",
+   "size_mb": 60,
+   "state": "missing"
+  },
+  {
+   "description": "Language de; training data: CC0 (Thorsten-Voice)",
+   "done_mb": null,
+   "error": "",
+   "id": "de_de-thorsten-medium",
+   "label": "Piper voice: Thorsten (German, male)",
+   "license": "MIT (model), CC0 (Thorsten-Voice) (data)",
+   "size_mb": 60,
+   "state": "installed"
+  },
+  {
+   "description": "Language de; training data: CC0",
+   "done_mb": null,
+   "error": "",
+   "id": "de_de-kerstin-low",
+   "label": "Piper voice: Kerstin (German, female)",
+   "license": "MIT (model), CC0 (data)",
+   "size_mb": 60,
+   "state": "installed"
+  },
+  {
+   "description": "Language de; training data: M-AILABS (see caito.de)",
+   "done_mb": null,
+   "error": "",
+   "id": "de_de-eva_k-x_low",
+   "label": "Piper voice: Eva K (German, female)",
+   "license": "MIT (model), M-AILABS (see caito.de) (data)",
+   "size_mb": 19,
+   "state": "installed"
+  },
+  {
+   "description": "Language de; training data: M-AILABS (see caito.de)",
+   "done_mb": null,
+   "error": "",
+   "id": "de_de-karlsson-low",
+   "label": "Piper voice: Karlsson (German, male)",
+   "license": "MIT (model), M-AILABS (see caito.de) (data)",
+   "size_mb": 60,
+   "state": "installed"
+  },
+  {
+   "description": "Language de; training data: M-AILABS (see caito.de)",
+   "done_mb": null,
+   "error": "",
+   "id": "de_de-ramona-low",
+   "label": "Piper voice: Ramona (German, female)",
+   "license": "MIT (model), M-AILABS (see caito.de) (data)",
+   "size_mb": 60,
+   "state": "installed"
+  },
+  {
+   "description": "Language de; training data: CC-BY-NC-SA-4.0 (PAVOQUE) -- not for commercial use",
+   "done_mb": null,
+   "error": "",
+   "id": "de_de-pavoque-low",
+   "label": "Piper voice: Pavoque (German, male; non-commercial)",
+   "license": "MIT (model), CC-BY-NC-SA-4.0 (PAVOQUE) -- not for commercial use (data)",
+   "size_mb": 60,
+   "state": "installed"
+  },
+  {
+   "description": "Language fr; training data: CC-BY-4.0 (SIWIS)",
+   "done_mb": null,
+   "error": "",
+   "id": "fr_fr-siwis-medium",
+   "label": "Piper voice: Siwis (French, female)",
+   "license": "MIT (model), CC-BY-4.0 (SIWIS) (data)",
+   "size_mb": 60,
+   "state": "missing"
+  },
+  {
+   "description": "Language es; training data: CC0",
+   "done_mb": null,
+   "error": "",
+   "id": "es_es-davefx-medium",
+   "label": "Piper voice: Davefx (Spanish, male)",
+   "license": "MIT (model), CC0 (data)",
+   "size_mb": 60,
+   "state": "missing"
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "items": [
+  {
+   "description": "Faces: find them, recognise people",
+   "done_mb": null,
+   "error": "",
+   "id": "auraface",
+   "label": "AuraFace + YuNet",
+   "license": "Apache-2.0 + MIT",
+   "size_mb": 249,
+   "state": "installed"
+  }
+ ]
+}

@@ -361,8 +361,11 @@ def _prompt_line_needed(up: "Upstream") -> bool:
     if up.kind == "local" and up.port is not None:
         path = (state.managed_processes.get(up.port) or {}).get("model")
     elif up.kind == "node" and up.label:
-        candidate = resolve_model_path(up.label)
-        path = candidate if os.path.isfile(candidate) else None
+        try:      # the label is "<file> @ <device>"
+            candidate = resolve_model_path(up.label.split(" @ ", 1)[0])
+        except HTTPException:
+            candidate = ""
+        path = candidate if candidate and os.path.isfile(candidate) else None
     if not path:
         return True
     return not (get_model_traits(path) or {}).get("thinking_control")

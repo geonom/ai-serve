@@ -1,0 +1,518 @@
+{
+ "default_engine": "cosyvoice",
+ "engines": [
+  {
+   "aliases": [
+    "chatter"
+   ],
+   "concurrent": false,
+   "default_reference": false,
+   "description": "Optional reference clone; expressiveness via exaggeration / cfg_weight / temperature. Output carries an inaudible Perth watermark.",
+   "device": null,
+   "gpu": 0,
+   "id": "chatterbox",
+   "inflight": 0,
+   "install_mb": 6500,
+   "installed": true,
+   "keep_alive_s": 60,
+   "languages": [
+    "ar",
+    "da",
+    "de",
+    "el",
+    "en",
+    "es",
+    "fi",
+    "fr",
+    "he",
+    "hi",
+    "it",
+    "ja",
+    "ko",
+    "ms",
+    "nl",
+    "no",
+    "pl",
+    "pt",
+    "ru",
+    "sv",
+    "sw",
+    "tr",
+    "zh"
+   ],
+   "last_used": null,
+   "license": "MIT",
+   "loaded": false,
+   "modes": [
+    {
+     "description": "With a recording the voice is cloned, without one the built-in voice speaks. Expression through the sliders.",
+     "inputs": {
+      "reference": "optional"
+     },
+     "label": "Speak",
+     "params": [
+      {
+       "default": 0.5,
+       "label": "Expression",
+       "max": 2.0,
+       "min": 0.0,
+       "name": "exaggeration",
+       "step": 0.05
+      },
+      {
+       "default": 0.5,
+       "label": "Guidance (CFG)",
+       "max": 1.0,
+       "min": 0.0,
+       "name": "cfg_weight",
+       "step": 0.05
+      },
+      {
+       "default": 0.8,
+       "label": "Temperature (randomness)",
+       "max": 2.0,
+       "min": 0.05,
+       "name": "temperature",
+       "step": 0.05
+      }
+     ],
+     "speakers": [],
+     "variant": null
+    }
+   ],
+   "name": "Chatterbox Multilingual",
+   "params": [
+    "cfg_weight",
+    "exaggeration",
+    "temperature"
+   ],
+   "pid": null,
+   "status": "unloaded",
+   "variant": null,
+   "variants": [],
+   "vram_fraction": null,
+   "vram_mb": 4000
+  },
+  {
+   "aliases": [
+    "cosy",
+    "cosyvoice3"
+   ],
+   "concurrent": false,
+   "default_reference": true,
+   "description": "Clone a reference voice, optionally with a free-form style instruction (variant instruct).",
+   "device": null,
+   "gpu": 0,
+   "id": "cosyvoice",
+   "inflight": 0,
+   "install_mb": 12000,
+   "installed": true,
+   "keep_alive_s": 60,
+   "languages": [
+    "zh",
+    "en",
+    "ja",
+    "ko",
+    "de",
+    "es",
+    "fr",
+    "it",
+    "ru"
+   ],
+   "last_used": 1796306382.6623456,
+   "license": "Apache-2.0",
+   "loaded": false,
+   "modes": [
+    {
+     "description": "Clones the voice from the recording; most accurate with a transcript (without: like 'Cross-lingual').",
+     "inputs": {
+      "ref_text": "optional",
+      "reference": "required"
+     },
+     "label": "Clone a voice",
+     "params": [
+      {
+       "default": 1.0,
+       "label": "Speed",
+       "max": 2.0,
+       "min": 0.5,
+       "name": "speed",
+       "step": 0.05
+      }
+     ],
+     "speakers": [],
+     "variant": "zero_shot"
+    },
+    {
+     "description": "Clones the voice and speaks in the described style.",
+     "inputs": {
+      "instruct": "required",
+      "reference": "required"
+     },
+     "instruct": {
+      "examples": [
+       "Speak slowly and calmly.",
+       "Speak cheerfully and excitedly.",
+       "Speak like a grumpy old man."
+      ],
+      "hint": "How should it be spoken?",
+      "kind": "text"
+     },
+     "label": "Clone with a style",
+     "params": [
+      {
+       "default": 1.0,
+       "label": "Speed",
+       "max": 2.0,
+       "min": 0.5,
+       "name": "speed",
+       "step": 0.05
+      }
+     ],
+     "speakers": [],
+     "variant": "instruct"
+    },
+    {
+     "description": "Clones only the sound of the voice, without a transcript; good when the recording and the text are in different languages.",
+     "inputs": {
+      "reference": "required"
+     },
+     "label": "Cross-lingual",
+     "params": [
+      {
+       "default": 1.0,
+       "label": "Speed",
+       "max": 2.0,
+       "min": 0.5,
+       "name": "speed",
+       "step": 0.05
+      }
+     ],
+     "speakers": [],
+     "variant": "cross_lingual"
+    }
+   ],
+   "name": "CosyVoice 3",
+   "params": [
+    "speed"
+   ],
+   "pid": null,
+   "status": "unloaded",
+   "variant": null,
+   "variants": [
+    "zero_shot",
+    "instruct",
+    "cross_lingual"
+   ],
+   "vram_fraction": null,
+   "vram_mb": 3700
+  },
+  {
+   "aliases": [
+    "omni"
+   ],
+   "concurrent": false,
+   "default_reference": false,
+   "description": "Clone a reference clip, or (without one) a voice from 23 instruct-design tags. Weights CC-BY-NC: non-commercial only.",
+   "device": null,
+   "gpu": 0,
+   "id": "omnivoice",
+   "inflight": 0,
+   "install_mb": 8000,
+   "installed": true,
+   "keep_alive_s": 60,
+   "languages": [],
+   "last_used": null,
+   "license": "CC-BY-NC-4.0",
+   "loaded": false,
+   "modes": [
+    {
+     "description": "With a recording the voice is cloned, without one it's built from keywords \u2013 never both at once.",
+     "inputs": {
+      "instruct": "optional",
+      "ref_text": "optional",
+      "reference": "optional"
+     },
+     "instruct": {
+      "examples": [],
+      "groups": [
+       [
+        "male",
+        "female"
+       ],
+       [
+        "child",
+        "teenager",
+        "young adult",
+        "middle-aged",
+        "elderly"
+       ],
+       [
+        "very low pitch",
+        "low pitch",
+        "moderate pitch",
+        "high pitch",
+        "very high pitch"
+       ],
+       [
+        "whisper"
+       ],
+       [
+        "american accent",
+        "british accent",
+        "australian accent",
+        "canadian accent",
+        "indian accent",
+        "chinese accent",
+        "korean accent",
+        "japanese accent",
+        "portuguese accent",
+        "russian accent"
+       ]
+      ],
+      "hint": "At most one keyword per group; only without a recording.",
+      "kind": "tags"
+     },
+     "label": "Clone or describe a voice",
+     "params": [],
+     "speakers": [],
+     "variant": null
+    }
+   ],
+   "name": "OmniVoice",
+   "params": [],
+   "pid": null,
+   "status": "unloaded",
+   "variant": null,
+   "variants": [],
+   "vram_fraction": null,
+   "vram_mb": 2500
+  },
+  {
+   "aliases": [
+    "qwen3tts",
+    "qwen3-tts",
+    "qwen"
+   ],
+   "concurrent": false,
+   "default_reference": false,
+   "description": "Three checkpoints: base (clone, needs ref_text), voice_design (voice from a description), custom_voice (9 preset speakers). One held at a time.",
+   "device": null,
+   "gpu": 0,
+   "id": "qwen3",
+   "inflight": 0,
+   "install_mb": 10000,
+   "installed": true,
+   "keep_alive_s": 60,
+   "languages": [
+    "en",
+    "zh",
+    "ja",
+    "ko",
+    "de",
+    "fr",
+    "ru",
+    "pt",
+    "es",
+    "it"
+   ],
+   "last_used": 1796306506.1257532,
+   "license": "Apache-2.0",
+   "loaded": false,
+   "modes": [
+    {
+     "description": "Clones the voice from the recording and its transcript.",
+     "inputs": {
+      "ref_text": "required",
+      "reference": "required"
+     },
+     "label": "Clone a voice",
+     "params": [
+      {
+       "label": "Seed (same seed + description = same voice)",
+       "max": 2147483647.0,
+       "min": 0.0,
+       "name": "seed",
+       "step": 1.0
+      }
+     ],
+     "speakers": [],
+     "variant": "base"
+    },
+    {
+     "description": "Builds a voice from a description, without a recording.",
+     "inputs": {
+      "instruct": "required"
+     },
+     "instruct": {
+      "examples": [
+       "A warm, calm female voice in her forties, speaking slowly.",
+       "An excited boy, about ten years old, speaking fast."
+      ],
+      "hint": "Sound, age, feeling, way of speaking",
+      "kind": "text"
+     },
+     "label": "Describe a voice",
+     "params": [
+      {
+       "label": "Seed (same seed + description = same voice)",
+       "max": 2147483647.0,
+       "min": 0.0,
+       "name": "seed",
+       "step": 1.0
+      }
+     ],
+     "speakers": [],
+     "variant": "voice_design"
+    },
+    {
+     "description": "One of nine built-in speakers, optionally with a style.",
+     "inputs": {
+      "instruct": "optional",
+      "speaker": "required"
+     },
+     "instruct": {
+      "examples": [
+       "Speak sadly.",
+       "Speak with excitement."
+      ],
+      "hint": "Style (optional)",
+      "kind": "text"
+     },
+     "label": "Preset speakers",
+     "params": [
+      {
+       "label": "Seed (same seed + description = same voice)",
+       "max": 2147483647.0,
+       "min": 0.0,
+       "name": "seed",
+       "step": 1.0
+      }
+     ],
+     "speakers": [
+      "Vivian",
+      "Serena",
+      "Uncle_Fu",
+      "Dylan",
+      "Eric",
+      "Ryan",
+      "Aiden",
+      "Ono_Anna",
+      "Sohee"
+     ],
+     "variant": "custom_voice"
+    }
+   ],
+   "name": "Qwen3-TTS",
+   "params": [
+    "seed"
+   ],
+   "pid": null,
+   "status": "unloaded",
+   "variant": null,
+   "variants": [
+    "base",
+    "voice_design",
+    "custom_voice"
+   ],
+   "vram_fraction": null,
+   "vram_mb": 8000
+  },
+  {
+   "aliases": [
+    "voxcpm2"
+   ],
+   "concurrent": true,
+   "default_reference": true,
+   "description": "Fast reference clone; batches concurrent requests. Reserves vram_fraction of the card up front.",
+   "device": null,
+   "gpu": 0,
+   "id": "voxcpm",
+   "inflight": 0,
+   "install_mb": 12000,
+   "installed": true,
+   "keep_alive_s": 360,
+   "languages": [],
+   "last_used": null,
+   "license": "Apache-2.0",
+   "loaded": false,
+   "modes": [
+    {
+     "description": "Clones the voice from the recording.",
+     "inputs": {
+      "reference": "required"
+     },
+     "label": "Clone a voice",
+     "params": [
+      {
+       "default": 2.0,
+       "label": "Guidance (CFG)",
+       "max": 5.0,
+       "min": 1.0,
+       "name": "cfg_weight",
+       "step": 0.1
+      },
+      {
+       "default": 1.0,
+       "label": "Temperature (randomness)",
+       "max": 2.0,
+       "min": 0.05,
+       "name": "temperature",
+       "step": 0.05
+      }
+     ],
+     "speakers": [],
+     "variant": "reference"
+    },
+    {
+     "description": "Recording plus transcript: more accurate, continues the recording.",
+     "inputs": {
+      "ref_text": "required",
+      "reference": "required"
+     },
+     "label": "Clone with a transcript",
+     "params": [
+      {
+       "default": 2.0,
+       "label": "Guidance (CFG)",
+       "max": 5.0,
+       "min": 1.0,
+       "name": "cfg_weight",
+       "step": 0.1
+      },
+      {
+       "default": 1.0,
+       "label": "Temperature (randomness)",
+       "max": 2.0,
+       "min": 0.05,
+       "name": "temperature",
+       "step": 0.05
+      }
+     ],
+     "speakers": [],
+     "variant": "prompt"
+    }
+   ],
+   "name": "VoxCPM2 (Nano-vLLM)",
+   "params": [
+    "cfg_weight",
+    "temperature"
+   ],
+   "pid": null,
+   "status": "unloaded",
+   "variant": null,
+   "variants": [
+    "reference",
+    "prompt"
+   ],
+   "vram_fraction": 0.5,
+   "vram_mb": null
+  }
+ ],
+ "errors": [
+  {
+   "dir": "/opt/ai-serve/plugins/x",
+   "error": "unknown field(s): stands_in_for"
+  }
+ ]
+}

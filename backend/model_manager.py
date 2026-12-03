@@ -243,10 +243,12 @@ def _model_files() -> List[Dict[str, str]]:
             ):
                 models.append({"name": name, "path": abs_path})
                 seen_paths.add(abs_path)
-    if not models:
-        from fastapi import HTTPException
-        raise HTTPException(status_code=400, detail="No GGUF models found in configured directories.")
     return models
+
+
+def _no_models():
+    from fastapi import HTTPException
+    return HTTPException(status_code=400, detail="No GGUF models found in configured directories.")
 
 
 def is_auto(model_name: Optional[str]) -> bool:
@@ -298,13 +300,22 @@ def _auto(models: List[Dict[str, str]]) -> Tuple[str, Optional[str]]:
 
 def auto_chat_paths() -> Tuple[str, Optional[str]]:
     """For the gateway: (try this, else queue behind this one) -- see _auto."""
-    return _auto(_model_files())
+    models = _model_files()
+    if not models:
+        raise _no_models()
+    return _auto(models)
 
 
 def resolve_model_path(model_name_or_path: Optional[str]) -> str:
+    # a full path or a name is resolved also without any model here (2026-12-03: a start on a device and a request
+    # routed to one failed with "No GGUF models found" on a machine without local models) -- only Auto needs them
+    if model_name_or_path and os.path.isabs(model_name_or_path) and os.path.exists(model_name_or_path):
+        return model_name_or_path
     models = _model_files()
 
     if is_auto(model_name_or_path):
+        if not models:
+            raise _no_models()
         first, busy = _auto(models)
         return busy or first     # alone (no fallback here): queueing behind a busy model beats a 507
 

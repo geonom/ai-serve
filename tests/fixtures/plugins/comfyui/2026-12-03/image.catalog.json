@@ -1,0 +1,535 @@
+{
+ "data": [
+  {
+   "aliases": [
+    "z_image_turbo-Q6_K.gguf"
+   ],
+   "aspect_ratios": [
+    "1:1",
+    "4:3",
+    "3:4",
+    "16:9",
+    "9:16"
+   ],
+   "available": true,
+   "commercial_use": true,
+   "default": true,
+   "description": "Fast and photorealistic, the default (ComfyUI, ~9 s).",
+   "id": "z-image-turbo",
+   "label": "Z-Image Turbo",
+   "layout": false,
+   "license": "Apache-2.0",
+   "max_images": 0,
+   "steps": {
+    "adjustable": true,
+    "default": 8,
+    "max": 60
+   },
+   "tasks": [
+    "generate"
+   ],
+   "text_in_image": false
+  },
+  {
+   "aliases": [
+    "ernie-image-turbo-Q6_K.gguf"
+   ],
+   "aspect_ratios": [
+    "1:1",
+    "4:3",
+    "3:4",
+    "16:9",
+    "9:16"
+   ],
+   "available": true,
+   "commercial_use": null,
+   "default": false,
+   "description": "Fast, a bit more illustrative (ComfyUI).",
+   "id": "ernie-turbo",
+   "label": "ERNIE-Image Turbo",
+   "layout": false,
+   "license": "",
+   "max_images": 0,
+   "steps": {
+    "adjustable": true,
+    "default": 4,
+    "max": 60
+   },
+   "tasks": [
+    "generate"
+   ],
+   "text_in_image": false
+  },
+  {
+   "aliases": [
+    "qwen-image-2.1-Q4_K_M.gguf"
+   ],
+   "aspect_ratios": [
+    "1:1",
+    "4:3",
+    "3:4",
+    "16:9",
+    "9:16"
+   ],
+   "available": true,
+   "commercial_use": true,
+   "default": false,
+   "description": "Rich in detail, needs ~40 steps (~100 s); symmetric subjects sometimes come out mirrored (ComfyUI, GGUF Q4).",
+   "id": "qwen-image-2.1",
+   "label": "Qwen-Image 2.1",
+   "layout": false,
+   "license": "Apache-2.0",
+   "max_images": 0,
+   "steps": {
+    "adjustable": true,
+    "default": 40,
+    "max": 60
+   },
+   "tasks": [
+    "generate"
+   ],
+   "text_in_image": true
+  },
+  {
+   "aliases": [
+    "qwen_image_2.1_int8_convrot.safetensors"
+   ],
+   "aspect_ratios": [
+    "1:1",
+    "4:3",
+    "3:4",
+    "16:9",
+    "9:16"
+   ],
+   "available": true,
+   "commercial_use": true,
+   "default": false,
+   "description": "The official Comfy-Org file instead of the GGUF \u2013 slightly finer details, but slower here (~4 s per step).",
+   "id": "qwen-image-2.1-int8",
+   "label": "Qwen-Image 2.1 (official, int8)",
+   "layout": false,
+   "license": "Apache-2.0",
+   "max_images": 0,
+   "steps": {
+    "adjustable": true,
+    "default": 40,
+    "max": 60
+   },
+   "tasks": [
+    "generate"
+   ],
+   "text_in_image": true
+  },
+  {
+   "aliases": [
+    "qwen-edit",
+    "qwen-edit-q4",
+    "qwen_image_edit-q2_k.gguf",
+    "qwen_image_edit-q4_k_s.gguf",
+    "qwen-image-edit-2511-Q2_K.gguf"
+   ],
+   "aspect_ratios": [
+    "1:1",
+    "4:3",
+    "3:4",
+    "16:9",
+    "9:16"
+   ],
+   "available": true,
+   "commercial_use": true,
+   "default": true,
+   "description": "The default for editing and style transfer; keeps characters consistent over many images, takes two images (~50 s).",
+   "id": "qwen-edit-2511",
+   "label": "Qwen-Image-Edit 2511 (Q2_K)",
+   "layout": false,
+   "license": "Apache-2.0",
+   "max_images": 5,
+   "steps": {
+    "adjustable": true,
+    "default": 4,
+    "max": 20
+   },
+   "tasks": [
+    "edit",
+    "style"
+   ],
+   "text_in_image": false
+  },
+  {
+   "aliases": [
+    "qwen-image-edit-2511-Q3_K_S.gguf"
+   ],
+   "aspect_ratios": [
+    "1:1",
+    "4:3",
+    "3:4",
+    "16:9",
+    "9:16"
+   ],
+   "available": true,
+   "commercial_use": true,
+   "default": false,
+   "description": "Fastest (~40 s), but followed instructions less well in tests.",
+   "id": "qwen-edit-2511-q3",
+   "label": "Qwen-Image-Edit 2511 (Q3_K_S)",
+   "layout": false,
+   "license": "Apache-2.0",
+   "max_images": 5,
+   "steps": {
+    "adjustable": true,
+    "default": 4,
+    "max": 20
+   },
+   "tasks": [
+    "edit",
+    "style"
+   ],
+   "text_in_image": false
+  },
+  {
+   "aliases": [
+    "flux-2-klein-4b-Q8_0.gguf"
+   ],
+   "aspect_ratios": [
+    "1:1",
+    "4:3",
+    "3:4",
+    "16:9",
+    "9:16"
+   ],
+   "available": true,
+   "commercial_use": true,
+   "default": false,
+   "description": "Edits from up to four reference images in 4 steps; small and fast, Apache-2.0. Trained on filtered data: not for explicit pictures.",
+   "id": "flux2-klein-4b",
+   "label": "FLUX.2 [klein] 4B (Q8_0)",
+   "layout": false,
+   "license": "Apache-2.0",
+   "max_images": 4,
+   "steps": {
+    "adjustable": true,
+    "default": 4,
+    "max": 50
+   },
+   "tasks": [
+    "edit"
+   ],
+   "text_in_image": false
+  },
+  {
+   "aliases": [
+    "moss-edit",
+    "moss-edit-hq-armV5.safetensors"
+   ],
+   "aspect_ratios": [
+    "1:1",
+    "4:3",
+    "3:4",
+    "16:9",
+    "9:16"
+   ],
+   "available": true,
+   "commercial_use": null,
+   "default": false,
+   "description": "MOSS-Image with an edit LoRA (Apache-2.0): 50 steps, ~1 MP, very clean single-picture edits. Several pictures mix the people up -- to combine figures, paste them into one picture and edit that.",
+   "id": "moss-edit-v5",
+   "label": "MOSS-Image Edit v5 (LoRA)",
+   "layout": false,
+   "license": "",
+   "max_images": 4,
+   "steps": {
+    "adjustable": true,
+    "default": 50,
+    "max": 60
+   },
+   "tasks": [
+    "edit"
+   ],
+   "text_in_image": false
+  },
+  {
+   "aliases": [
+    "birefnet.safetensors"
+   ],
+   "aspect_ratios": [],
+   "available": true,
+   "commercial_use": true,
+   "default": true,
+   "description": "Cuts out the foreground: the same image back as a PNG with transparency (~1 GB VRAM, seconds).",
+   "id": "birefnet",
+   "label": "BiRefNet (remove background)",
+   "layout": false,
+   "license": "MIT",
+   "max_images": 1,
+   "steps": {
+    "adjustable": false,
+    "default": 1,
+    "max": 1
+   },
+   "tasks": [
+    "remove_background"
+   ],
+   "text_in_image": false
+  },
+  {
+   "aliases": [
+    "realesrgan",
+    "RealESRGAN_x4plus.pth"
+   ],
+   "aspect_ratios": [],
+   "available": true,
+   "commercial_use": true,
+   "default": true,
+   "description": "Enlarges a picture 2x or 4x (`scale`), sharp edges, keeps the look; for photos and painted pictures. Seconds, ~1-2 GB VRAM.",
+   "id": "realesrgan-x4",
+   "label": "Real-ESRGAN x4plus (upscale)",
+   "layout": false,
+   "license": "BSD-3-Clause",
+   "max_images": 1,
+   "steps": {
+    "adjustable": false,
+    "default": 1,
+    "max": 1
+   },
+   "tasks": [
+    "upscale"
+   ],
+   "text_in_image": false
+  },
+  {
+   "aliases": [
+    "RealESRGAN_x4plus_anime_6B.pth"
+   ],
+   "aspect_ratios": [],
+   "available": true,
+   "commercial_use": true,
+   "default": false,
+   "description": "Enlarges 2x or 4x (`scale`), tuned for drawn and anime-like pictures: flatter areas, clean lines. Seconds, ~1 GB VRAM.",
+   "id": "realesrgan-x4-anime",
+   "label": "Real-ESRGAN x4plus anime (upscale)",
+   "layout": false,
+   "license": "BSD-3-Clause",
+   "max_images": 1,
+   "steps": {
+    "adjustable": false,
+    "default": 1,
+    "max": 1
+   },
+   "tasks": [
+    "upscale"
+   ],
+   "text_in_image": false
+  },
+  {
+   "aliases": [],
+   "aspect_ratios": [
+    "1:1",
+    "4:3",
+    "3:4",
+    "16:9",
+    "9:16"
+   ],
+   "available": true,
+   "commercial_use": true,
+   "default": false,
+   "description": "Text in images, long prompts, positions (layout); 30 steps.",
+   "id": "moss",
+   "label": "MOSS-Image (int8)",
+   "layout": true,
+   "license": "Apache-2.0",
+   "media": [
+    "cover",
+    "title_card",
+    "document",
+    "poster",
+    "item",
+    "sign"
+   ],
+   "steps": {
+    "adjustable": true,
+    "default": 30,
+    "max": 60
+   },
+   "tasks": [
+    "generate"
+   ],
+   "text_in_image": true
+  },
+  {
+   "aliases": [],
+   "aspect_ratios": [
+    "1:1",
+    "4:3",
+    "3:4",
+    "16:9",
+    "9:16"
+   ],
+   "available": true,
+   "commercial_use": true,
+   "default": false,
+   "description": "Like MOSS-Image, but the full bf16 main model (10 GB) \u2013 the reference for comparisons.",
+   "id": "moss-bf16",
+   "label": "MOSS-Image bf16",
+   "layout": true,
+   "license": "Apache-2.0",
+   "media": [
+    "cover",
+    "title_card",
+    "document",
+    "poster",
+    "item",
+    "sign"
+   ],
+   "steps": {
+    "adjustable": true,
+    "default": 30,
+    "max": 60
+   },
+   "tasks": [
+    "generate"
+   ],
+   "text_in_image": true
+  },
+  {
+   "aliases": [],
+   "aspect_ratios": [
+    "1:1",
+    "4:3",
+    "3:4",
+    "16:9",
+    "9:16"
+   ],
+   "available": true,
+   "commercial_use": true,
+   "default": false,
+   "description": "lodestones' 8-step LoRA on the compact main model.",
+   "id": "moss-turbo-8",
+   "label": "MOSS Turbo 8 (int8)",
+   "layout": true,
+   "license": "Apache-2.0",
+   "media": [
+    "cover",
+    "title_card",
+    "document",
+    "poster",
+    "item",
+    "sign"
+   ],
+   "steps": {
+    "adjustable": true,
+    "default": 8,
+    "max": 60
+   },
+   "tasks": [
+    "generate"
+   ],
+   "text_in_image": true
+  },
+  {
+   "aliases": [],
+   "aspect_ratios": [
+    "1:1",
+    "4:3",
+    "3:4",
+    "16:9",
+    "9:16"
+   ],
+   "available": true,
+   "commercial_use": true,
+   "default": false,
+   "description": "lodestones' 8-step LoRA on the bf16 main model (as trained).",
+   "id": "moss-turbo-8-bf16",
+   "label": "MOSS Turbo 8 (bf16)",
+   "layout": true,
+   "license": "Apache-2.0",
+   "media": [
+    "cover",
+    "title_card",
+    "document",
+    "poster",
+    "item",
+    "sign"
+   ],
+   "steps": {
+    "adjustable": true,
+    "default": 8,
+    "max": 60
+   },
+   "tasks": [
+    "generate"
+   ],
+   "text_in_image": true
+  },
+  {
+   "aliases": [],
+   "aspect_ratios": [
+    "1:1",
+    "4:3",
+    "3:4",
+    "16:9",
+    "9:16"
+   ],
+   "available": true,
+   "commercial_use": true,
+   "default": false,
+   "description": "akhaliq's 4-step LoRA v2.0 on the compact main model.",
+   "id": "moss-turbo-4",
+   "label": "MOSS Turbo 4 v2.0 (int8)",
+   "layout": true,
+   "license": "Apache-2.0",
+   "media": [
+    "cover",
+    "title_card",
+    "document",
+    "poster",
+    "item",
+    "sign"
+   ],
+   "steps": {
+    "adjustable": true,
+    "default": 4,
+    "max": 60
+   },
+   "tasks": [
+    "generate"
+   ],
+   "text_in_image": true
+  },
+  {
+   "aliases": [],
+   "aspect_ratios": [
+    "1:1",
+    "4:3",
+    "3:4",
+    "16:9",
+    "9:16"
+   ],
+   "available": true,
+   "commercial_use": true,
+   "default": false,
+   "description": "akhaliq's 4-step LoRA v2.0 on the bf16 main model \u2013 as its author recommends.",
+   "id": "moss-turbo-4-bf16",
+   "label": "MOSS Turbo 4 v2.0 (bf16)",
+   "layout": true,
+   "license": "Apache-2.0",
+   "media": [
+    "cover",
+    "title_card",
+    "document",
+    "poster",
+    "item",
+    "sign"
+   ],
+   "steps": {
+    "adjustable": true,
+    "default": 4,
+    "max": 60
+   },
+   "tasks": [
+    "generate"
+   ],
+   "text_in_image": true
+  }
+ ],
+ "object": "list"
+}

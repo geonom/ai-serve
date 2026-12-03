@@ -1,0 +1,31 @@
+{
+ "data": [
+  {
+   "aliases": [
+    "faces",
+    "auraface-v1"
+   ],
+   "available": true,
+   "commercial_use": true,
+   "default": true,
+   "description": "Finds faces (YuNet: box, 5 landmarks, quality) and describes each as a 512-number vector for recognising people (AuraFace, ResNet100 with ArcFace loss).",
+   "embedding": {
+    "dim": 512,
+    "metric": "cosine",
+    "model": "auraface-v1",
+    "thresholds": {
+     "likely": 0.45,
+     "maybe": 0.3
+    }
+   },
+   "id": "auraface",
+   "label": "AuraFace (faces)",
+   "license": "Apache-2.0 + MIT",
+   "max_images": 16,
+   "tasks": [
+    "faces"
+   ]
+  }
+ ],
+ "object": "list"
+}

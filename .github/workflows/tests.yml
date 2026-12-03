@@ -27,6 +27,13 @@ jobs:
         with:
           node-version: "22"
 
+      # the voice library converts uploads with ffmpeg (tests/unit/test_voice_library.py) -- the runners don't have it
+      - name: ffmpeg
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+          else brew install ffmpeg; fi
+          ffmpeg -version | head -1
+
       - name: Gateway (ai-serve core)
         run: |
           uv venv --python 3.12 .venv

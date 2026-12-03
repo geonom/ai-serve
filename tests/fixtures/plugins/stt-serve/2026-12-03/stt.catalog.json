@@ -1,0 +1,91 @@
+{
+ "default_engine": "whisperx",
+ "engines": [
+  {
+   "available": true,
+   "description": "Whisper with word timestamps; speaker separation with pyannote or Nemotron.",
+   "fields": [
+    {
+     "help": "Empty = detect automatically. If you know it, give it: that's more reliable.",
+     "label": "Language",
+     "name": "language",
+     "type": "language"
+    },
+    {
+     "default": false,
+     "label": "Separate speakers",
+     "name": "diarize",
+     "type": "bool"
+    },
+    {
+     "choices": [
+      {
+       "available": true,
+       "label": "pyannote (accurate, voices recognisable)",
+       "value": "whisperx"
+      },
+      {
+       "available": true,
+       "label": "Nemotron (NVIDIA)",
+       "value": "nemotron"
+      }
+     ],
+     "default": "whisperx",
+     "label": "Separate speakers with",
+     "name": "diarize_backend",
+     "show_if": {
+      "diarize": true
+     },
+     "type": "choice"
+    },
+    {
+     "label": "Number of speakers (if known)",
+     "max": 20,
+     "min": 1,
+     "name": "num_speakers",
+     "show_if": {
+      "diarize": true
+     },
+     "type": "int"
+    }
+   ],
+   "id": "whisperx",
+   "label": "WhisperX",
+   "loaded": false,
+   "outputs": [
+    "text",
+    "segments",
+    "words",
+    "speakers"
+   ]
+  },
+  {
+   "available": true,
+   "description": "Text, speakers and times in one pass, up to 90 minutes; no word timestamps.",
+   "fields": [
+    {
+     "default": true,
+     "label": "Mark speakers",
+     "name": "diarize",
+     "type": "bool"
+    },
+    {
+     "help": "One term per line; the model writes them like that.",
+     "label": "Spellings (names, technical terms)",
+     "max_items": 50,
+     "max_length": 40,
+     "name": "hotwords",
+     "type": "list"
+    }
+   ],
+   "id": "moss",
+   "label": "MOSS-Transcribe-Diarize",
+   "loaded": false,
+   "outputs": [
+    "text",
+    "segments",
+    "speakers"
+   ]
+  }
+ ]
+}

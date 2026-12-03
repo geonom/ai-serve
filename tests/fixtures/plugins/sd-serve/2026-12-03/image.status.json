@@ -1,0 +1,11 @@
+{
+ "busy": false,
+ "facts": [
+  {
+   "label": "Iris",
+   "value": "off (starts with the next image)"
+  }
+ ],
+ "ready": true,
+ "workers": []
+}

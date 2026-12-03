@@ -7,7 +7,7 @@ docs/contracts/openapi-v1.json (rules backend/api_contract.py). Owner 2026-12-03
 import json
 import os
 
-from backend.api_contract import breaking_changes, freeze
+from backend.api_contract import breaking_changes
 from backend.main import app
 
 FROZEN = os.path.join(os.path.dirname(__file__), "..", "..", "docs", "contracts", "openapi-v1.json")
@@ -25,6 +25,10 @@ def test_nothing_promised_breaks():
 
 
 def test_additions_are_frozen():
-    now = json.loads(json.dumps(freeze(app.openapi()), sort_keys=True))
-    old = json.loads(json.dumps(_frozen(), sort_keys=True))
-    assert now == old, "The /v1 API has additions that aren't promised yet -- run: python scripts/freeze_api.py"
+    """Today's operations, fields, values and parameters must all be in the frozen file -- read with the same rules
+    the other way round. Not compared word for word: FastAPI versions differ in cosmetic schema keys (GitHub's CI
+    added "format": "binary" to file uploads, 2026-12-03) without anything changing for a client."""
+    # read the other way round, "gone" means "new here, not in the frozen file"
+    unfrozen = [b.replace(" gone", " is new, not frozen yet") for b in breaking_changes(app.openapi(), _frozen())]
+    assert not unfrozen, ("The /v1 API has additions that aren't promised yet -- run: python scripts/freeze_api.py\n  "
+                          + "\n  ".join(unfrozen))

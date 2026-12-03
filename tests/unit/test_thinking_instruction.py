@@ -80,3 +80,23 @@ def test_line_for_a_template_without_it(local):
 def test_line_for_plugin_servers_and_unknown_devices():
     assert gateway._prompt_line_needed(Upstream(kind="plugin", base="http://127.0.0.1:1")) is True
     assert gateway._prompt_line_needed(Upstream(kind="node", base="http://10.0.0.2:1", label="nope.gguf")) is True
+
+
+
+def test_a_device_label_is_looked_up_by_its_model_name(monkeypatch, tmp_path):
+    """The device upstream's label is "<file> @ <device>": its traits come from the file name, and no local models
+    at all is no error (2026-12-03, CI)."""
+    from backend.cluster.service import Upstream
+    from backend.routers import gateway
+    f = tmp_path / "Qwen.gguf"
+    f.write_bytes(b"GGUF")
+    seen = []
+    monkeypatch.setattr(gateway, "resolve_model_path", lambda n: seen.append(n) or str(f))
+    monkeypatch.setattr(gateway, "get_model_traits", lambda p: {"thinking_control": True})
+    assert gateway._prompt_line_needed(Upstream(kind="node", base="http://x", label="Qwen.gguf @ Mac")) is False
+    assert seen == ["Qwen.gguf"]
+
+    def no_models(n):
+        raise gateway.HTTPException(status_code=400, detail="No GGUF models found in configured directories.")
+    monkeypatch.setattr(gateway, "resolve_model_path", no_models)
+    assert gateway._prompt_line_needed(Upstream(kind="node", base="http://x", label="Qwen.gguf @ Mac")) is True

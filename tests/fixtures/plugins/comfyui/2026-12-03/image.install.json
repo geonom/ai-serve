@@ -1,0 +1,104 @@
+{
+ "items": [
+  {
+   "description": "The engine for these image models (ComfyUI with its own Python; comes along with any model)",
+   "done_mb": null,
+   "error": "",
+   "id": "comfyui",
+   "label": "ComfyUI",
+   "license": "GPL-3.0",
+   "size_mb": 5000,
+   "state": "installed"
+  },
+  {
+   "description": "Fast, photorealistic images from text -- the default image model",
+   "done_mb": null,
+   "error": "",
+   "id": "z-image-turbo",
+   "label": "Z-Image Turbo",
+   "license": "Apache-2.0",
+   "size_mb": 9285,
+   "state": "installed"
+  },
+  {
+   "description": "Edit images by instruction and transfer a style (with the 4-step Lightning LoRA)",
+   "done_mb": null,
+   "error": "",
+   "id": "qwen-edit-2511",
+   "label": "Qwen-Image-Edit 2511",
+   "license": "Apache-2.0",
+   "size_mb": 17124,
+   "state": "installed"
+  },
+  {
+   "description": "Fast images from text, a bit more illustrative",
+   "done_mb": null,
+   "error": "",
+   "id": "ernie-turbo",
+   "label": "ERNIE-Image Turbo",
+   "license": "Apache-2.0",
+   "size_mb": 13996,
+   "state": "installed"
+  },
+  {
+   "description": "Remove the background of an image (cut-out figures with transparency)",
+   "done_mb": null,
+   "error": "",
+   "id": "birefnet",
+   "label": "BiRefNet",
+   "license": "MIT",
+   "size_mb": 423,
+   "state": "installed"
+  },
+  {
+   "description": "Edit images from up to four reference images in 4 steps (small and fast)",
+   "done_mb": null,
+   "error": "",
+   "id": "flux2-klein-4b",
+   "label": "FLUX.2 [klein] 4B",
+   "license": "Apache-2.0",
+   "size_mb": 7910,
+   "state": "installed"
+  },
+  {
+   "description": "Text in images, long prompts, things placed where you draw them; with the 4- and 8-step turbo LoRAs",
+   "done_mb": null,
+   "error": "",
+   "id": "moss",
+   "label": "MOSS-Image",
+   "license": "Apache-2.0",
+   "size_mb": 14755,
+   "state": "installed"
+  },
+  {
+   "description": "Sound effects and ambiences from a description (rain on a tin roof, a creaking door), up to two minutes",
+   "done_mb": null,
+   "error": "",
+   "id": "sa3-sfx",
+   "label": "Stable Audio 3 Small SFX",
+   "license": "Stability AI Community License",
+   "size_mb": 3297,
+   "state": "installed"
+  },
+  {
+   "description": "Songs and background music from a description, with or without lyrics (in many languages, German too)",
+   "done_mb": null,
+   "error": "",
+   "id": "ace-step",
+   "label": "ACE-Step 1.5 Turbo",
+   "license": "MIT",
+   "size_mb": 9560,
+   "state": "installed"
+  },
+  {
+   "description": "The full-precision main model (10 GB) for the bf16 MOSS variants; needs MOSS-Image",
+   "done_mb": null,
+   "error": "",
+   "id": "moss-bf16",
+   "label": "MOSS-Image bf16 main model",
+   "license": "Apache-2.0",
+   "size_mb": 9693,
+   "state": "installed"
+  }
+ ]
+}

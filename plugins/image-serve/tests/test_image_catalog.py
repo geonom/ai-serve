@@ -89,7 +89,10 @@ def test_old_edit_names_mean_2511(old):
     assert catalog.for_task(old, "edit").file == "qwen-image-edit-2511-Q2_K.gguf"
 
 
-def test_listing_by_task():
+def test_listing_by_task(monkeypatch):
+    # the catalog's shape, not this machine's files: GitHub's runners have no model files (listing() hides
+    # missing ones), 2026-12-03
+    monkeypatch.setattr(catalog, "available", lambda m, models_root=None: True)
     gen = {r["id"] for r in catalog.listing()}
     assert "z-image-turbo" in gen and "qwen-edit-2511" not in gen          # generate stays as it was
     rows = {r["id"]: r for r in catalog.listing(task="edit")}

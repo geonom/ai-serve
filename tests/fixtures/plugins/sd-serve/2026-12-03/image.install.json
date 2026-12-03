@@ -1,0 +1,14 @@
+{
+ "items": [
+  {
+   "description": "Images from text descriptions (stable-diffusion.cpp)",
+   "done_mb": null,
+   "error": "",
+   "id": "iris-turbo",
+   "label": "Iris-3B Turbo",
+   "license": "Apache-2.0",
+   "size_mb": 5300,
+   "state": "installed"
+  }
+ ]
+}

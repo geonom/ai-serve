@@ -1,0 +1,34 @@
+{
+ "data": [
+  {
+   "aliases": [
+    "iris",
+    "iris-3b-turbo"
+   ],
+   "aspect_ratios": [
+    "1:1",
+    "4:3",
+    "3:4",
+    "16:9",
+    "9:16"
+   ],
+   "available": true,
+   "commercial_use": true,
+   "description": "Works directly in pixels, 4 steps, ~6 s; English lettering in images comes out clean, German doesn't.",
+   "id": "iris-turbo",
+   "label": "Iris-3B Turbo",
+   "layout": false,
+   "license": "Apache-2.0",
+   "steps": {
+    "adjustable": false,
+    "default": 4,
+    "max": 4
+   },
+   "tasks": [
+    "generate"
+   ],
+   "text_in_image": true
+  }
+ ],
+ "object": "list"
+}

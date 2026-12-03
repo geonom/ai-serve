@@ -1,0 +1,49 @@
+{
+ "items": [
+  {
+   "description": "Optional reference clone; expressiveness via exaggeration / cfg_weight / temperature. Output carries an inaudible Perth watermark.",
+   "error": "",
+   "id": "chatterbox",
+   "label": "Chatterbox Multilingual",
+   "license": "MIT",
+   "size_mb": 6500,
+   "state": "installed"
+  },
+  {
+   "description": "Clone a reference voice, optionally with a free-form style instruction (variant instruct).",
+   "error": "",
+   "id": "cosyvoice",
+   "label": "CosyVoice 3",
+   "license": "Apache-2.0",
+   "size_mb": 12000,
+   "state": "installed"
+  },
+  {
+   "description": "Clone a reference clip, or (without one) a voice from 23 instruct-design tags. Weights CC-BY-NC: non-commercial only.",
+   "error": "",
+   "id": "omnivoice",
+   "label": "OmniVoice",
+   "license": "CC-BY-NC-4.0",
+   "size_mb": 8000,
+   "state": "installed"
+  },
+  {
+   "description": "Three checkpoints: base (clone, needs ref_text), voice_design (voice from a description), custom_voice (9 preset speakers). One held at a time.",
+   "error": "",
+   "id": "qwen3",
+   "label": "Qwen3-TTS",
+   "license": "Apache-2.0",
+   "size_mb": 10000,
+   "state": "installed"
+  },
+  {
+   "description": "Fast reference clone; batches concurrent requests. Reserves vram_fraction of the card up front.",
+   "error": "",
+   "id": "voxcpm",
+   "label": "VoxCPM2 (Nano-vLLM)",
+   "license": "Apache-2.0",
+   "size_mb": 12000,
+   "state": "installed"
+  }
+ ]
+}

@@ -129,3 +129,18 @@ def test_auto_skips_speech_models(running, monkeypatch):
     running[1] = {"process": Proc(), "model": "/m/LFM3-Omni-2B-Q8_0.gguf", "active_requests": 0}
     assert model_manager.auto_chat_paths() == ("/m/gemma-4-12b-it-qat-q4_0.gguf", None)
     assert model_manager.resolve_model_path("default") == "/m/gemma-4-12b-it-qat-q4_0.gguf"
+
+
+# --- a machine without any GGUF here (2026-12-03, GitHub's CI; also a fresh install that only uses devices) ---------
+# "No GGUF models found" is the answer for Auto only: a named model or a full path still resolves, so a start on a
+# device and a request routed to a device work without a single local model file.
+
+def test_without_local_models_a_name_or_path_still_resolves(monkeypatch, tmp_path):
+    monkeypatch.setattr(model_manager, "MODEL_DIRS", [str(tmp_path / "none")])
+    f = tmp_path / "m.gguf"
+    f.write_bytes(b"GGUF")
+    assert model_manager.resolve_model_path(str(f)) == str(f)
+    assert model_manager.resolve_model_path("only-on-a-device.gguf") == "only-on-a-device.gguf"
+    with pytest.raises(Exception) as e:
+        model_manager.resolve_model_path("default")
+    assert getattr(e.value, "status_code", None) == 400

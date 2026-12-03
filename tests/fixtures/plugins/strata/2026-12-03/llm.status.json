@@ -1,0 +1,12 @@
+{
+ "busy": false,
+ "facts": [
+  {
+   "label": "Strata",
+   "value": "off"
+  }
+ ],
+ "ready": false,
+ "state": "stopped",
+ "workers": []
+}

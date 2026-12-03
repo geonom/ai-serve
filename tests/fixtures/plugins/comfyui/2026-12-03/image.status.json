@@ -1,0 +1,21 @@
+{
+ "busy": false,
+ "facts": [
+  {
+   "label": "ComfyUI",
+   "value": "ready on GPU 0, no model loaded"
+  }
+ ],
+ "ready": true,
+ "workers": [
+  {
+   "busy": false,
+   "gpu": 0,
+   "id": "comfyui",
+   "label": "ComfyUI",
+   "last_used": 1796314990.2563713,
+   "loaded": false,
+   "pid": 1436318
+  }
+ ]
+}

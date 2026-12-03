@@ -1,0 +1,56 @@
+{
+ "default_engine": "piper",
+ "engines": [
+  {
+   "aliases": [
+    "piper-tts"
+   ],
+   "default_reference": false,
+   "description": "Fast speech on the CPU (no GPU needed), one voice per language; no cloning.",
+   "gpu": null,
+   "id": "piper",
+   "installed": true,
+   "languages": [
+    "de",
+    "en"
+   ],
+   "license": "GPL-3.0 (Piper) \u00b7 voices: MIT models, data licenses per voice",
+   "loaded": false,
+   "modes": [
+    {
+     "description": "One of the installed voices; without one, the first voice for the language.",
+     "inputs": {
+      "speaker": "optional"
+     },
+     "label": "Voice",
+     "params": [
+      {
+       "default": 1.0,
+       "label": "Speed",
+       "max": 2.0,
+       "min": 0.5,
+       "name": "speed",
+       "step": 0.05
+      }
+     ],
+     "speakers": [
+      "en_US-ljspeech-medium",
+      "de_DE-thorsten-medium",
+      "de_DE-kerstin-low",
+      "de_DE-eva_k-x_low",
+      "de_DE-karlsson-low",
+      "de_DE-ramona-low",
+      "de_DE-pavoque-low"
+     ],
+     "variant": "voice"
+    }
+   ],
+   "name": "Piper",
+   "status": "idle",
+   "variants": [
+    "voice"
+   ]
+  }
+ ],
+ "errors": []
+}

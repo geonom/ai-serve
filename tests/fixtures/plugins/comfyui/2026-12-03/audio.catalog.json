@@ -1,0 +1,37 @@
+{
+ "data": [
+  {
+   "available": true,
+   "bundle": "sa3-sfx",
+   "default": true,
+   "default_seconds": 8,
+   "description": "Sound effects and ambiences from a description: rain on a tin roof, a creaking door, a busy tavern. Any language -- it is turned into an English sound description first.",
+   "id": "sa3-sfx",
+   "label": "Stable Audio 3 Small SFX",
+   "license": "Stability AI Community License (free below $1M annual revenue)",
+   "lyrics": false,
+   "max_seconds": 120,
+   "min_seconds": 1,
+   "tasks": [
+    "sound"
+   ]
+  },
+  {
+   "available": true,
+   "bundle": "ace-step",
+   "default": true,
+   "default_seconds": 60,
+   "description": "Songs and background music from a style description, with lyrics (many languages, German too) or instrumental.",
+   "id": "ace-step",
+   "label": "ACE-Step 1.5 Turbo",
+   "license": "MIT",
+   "lyrics": true,
+   "max_seconds": 300,
+   "min_seconds": 10,
+   "tasks": [
+    "music"
+   ]
+  }
+ ],
+ "object": "list"
+}

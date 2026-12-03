@@ -16,7 +16,8 @@ and writes a report to send back. Sections 2 and 3 below also ran that day (READ
 other Macs. Still open: section 1.
 
 A fresh copy still shares Hugging Face's download cache (`~/.cache/huggingface`) with other installs. For real
-cold-start times put `HF_HOME=$(mktemp -d)` in front of the setup command.
+cold-start times put `HF_HOME=$(mktemp -d)` in front of the setup command. When timing pictures, use a new seed for each call: ComfyUI
+answers the same prompt with the same seed from its cache (~2 s, the identical picture).
 
 ## 1. A 16 GB Mac
 

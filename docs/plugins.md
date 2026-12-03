@@ -352,3 +352,15 @@ tools or realtime -- the contracts are there so the first ones fit.
 `id` is the folder it is cloned into, `manifest_id` the `id` in its `llama-serve.service.json` (how ai-serve tells it
 is installed). An entry can't replace an official one. A plugin doesn't need an entry to work: one added with
 `./ai-serve plugin add <git-url>` or put into a plugins folder is found by its manifest.
+
+### Installing one
+
+`POST /api/plugins/add` with `{"id": "<from /api/plugins/available>"}` or `{"url": "<git URL>", "name": "<folder>"}`
+(only you, from this machine or your own devices -- not with the API key alone, not through the door). It answers
+a job: `cloning` -> `awaiting_confirmation` with a `plan` (folder, repository, what it provides, size, licence, the
+exact setup command) -> `POST /api/plugins/add/{job}/confirm` runs its `setup.sh` (`setting_up`, its output in
+`logs/plugin-setup-<folder>.log` and in the job's `output`) -> `done` / `failed`. `.../decline` stops before the
+setup, `.../cancel` stops a running setup. **Nothing of the cloned repository runs before you confirm** -- the plan
+is read from the list entry and the manifest. Nothing is deleted automatically: a declined, cancelled or failed
+install keeps its folder (`PLUGINS_DIR`, default: the `plugins` folder of `SERVICE_ROOTS`). A repository without
+`setup.sh` is `done` right after the clone. Jobs: `GET /api/plugins/add`, `GET /api/plugins/add/{job}`.

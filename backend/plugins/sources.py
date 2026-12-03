@@ -22,7 +22,9 @@ from installer.plugins import PluginError, check_url
 
 _ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 PLATFORMS = ("linux", "darwin", "android", "win32")
-FIELDS = {"id", "name", "repo", "capabilities", "description", "size_gb", "license", "platforms", "manifest_id"}
+FIELDS = {"id", "name", "repo", "capabilities", "description", "size_gb", "license", "platforms", "manifest_id",
+          "setup_args"}
+_ARG = re.compile(r"^[A-Za-z0-9._,=:+/-]{1,200}$")
 
 
 @dataclass(frozen=True)
@@ -38,6 +40,7 @@ class PluginSource:
     manifest_id: str = ""            # the id in its llama-serve.service.json
     official: bool = False
     published: bool = True
+    setup_args: Tuple[str, ...] = ()  # for its setup.sh (run only after the owner's yes); its models come later
 
 
 def _gh(name: str) -> str:
@@ -51,20 +54,24 @@ OFFICIAL: Tuple[PluginSource, ...] = (
                  6.5, "AGPL-3.0", manifest_id="tts-serve", official=True, published=False),
     PluginSource("ai-serve-stt", "Transcription (STT)", _gh("ai-serve-stt"), ("stt",),
                  "Speech to text: WhisperX with speakers, Nemotron, MOSS-Transcribe.",
-                 8.0, "AGPL-3.0", manifest_id="stt-serve", official=True, published=False),
+                 8.0, "AGPL-3.0", manifest_id="stt-serve", official=True, published=False,
+                 setup_args=("--download",)),
     PluginSource("ai-serve-image", "Images, video, music (ComfyUI)", _gh("ai-serve-image"), ("image", "video", "audio"),
                  "ComfyUI with Z-Image, Qwen-Image(-Edit), FLUX.2 klein, MOSS, background removal, upscaling, "
                  "LTX-2.5 and Wan 2.2 video, ACE-Step music and sound effects.",
-                 20.0, "AGPL-3.0", manifest_id="comfyui", official=True, published=False),
+                 20.0, "AGPL-3.0", manifest_id="comfyui", official=True, published=False,
+                 setup_args=("--models", "z-image-turbo")),
     PluginSource("ai-serve-sd", "Images (Iris)", _gh("ai-serve-sd"), ("image",),
                  "Image generation with Iris (stable-diffusion.cpp), small and quick to set up.",
-                 5.5, "AGPL-3.0", manifest_id="sd-serve", official=True, published=False),
+                 5.5, "AGPL-3.0", manifest_id="sd-serve", official=True, published=False,
+                 setup_args=("--models",)),
     PluginSource("ai-serve-vision", "Image analysis", _gh("ai-serve-vision"), ("vision",),
                  "Faces (YuNet + AuraFace) and objects in photos.",
                  0.5, "AGPL-3.0", manifest_id="vision-serve", official=True, published=False),
     PluginSource("ai-serve-piper", "Speech (Piper)", _gh("ai-serve-piper"), ("tts",),
                  "Piper text to speech: small, runs on any CPU, no voice cloning.",
-                 0.3, "MIT", manifest_id="piper", official=True),
+                 0.3, "MIT", manifest_id="piper", official=True,
+                 setup_args=("--voices", "de_DE-thorsten-medium,en_US-ljspeech-medium")),
     PluginSource("ai-serve-strata", "Strata", _gh("ai-serve-strata"), ("llm",),
                  "Qwen3.8-Flash-Next across all GPUs (takes every GPU while it runs).",
                  None, "AGPL-3.0", platforms=("linux",), manifest_id="strata", official=True),
@@ -102,11 +109,14 @@ def _entry(d: Any) -> PluginSource:
     plats = d.get("platforms", [])
     if not isinstance(plats, list) or not all(p in PLATFORMS for p in plats):
         raise ValueError(f"{pid}: platforms from {', '.join(PLATFORMS)}")
+    args = d.get("setup_args", [])
+    if not isinstance(args, list) or len(args) > 20 or not all(isinstance(a, str) and _ARG.match(a) for a in args):
+        raise ValueError(f"{pid}: setup_args must be a list of plain words for its setup.sh")
     mid = d.get("manifest_id", pid)
     if not isinstance(mid, str) or not re.match(r"^[a-z0-9][a-z0-9-]{0,63}$", mid):
         raise ValueError(f"{pid}: manifest_id must be the app's manifest id (a-z 0-9 -)")
     return PluginSource(pid, name.strip(), repo, tuple(caps), desc, float(size) if size is not None else None, lic,
-                        tuple(plats), mid, official=False, published=True)
+                        tuple(plats), mid, official=False, published=True, setup_args=tuple(args))
 
 
 def _same_repo(a: str, b: str) -> bool:
@@ -155,6 +165,7 @@ def listing(sources: Sequence[PluginSource], installed: Iterable[str], platform:
         row = {k: v for k, v in asdict(s).items()}
         row["capabilities"] = list(s.capabilities)
         row["platforms"] = list(s.platforms)
+        row["setup_args"] = list(s.setup_args)
         row["state"] = state(s, inst, platform)
         rows.append(row)
     return rows

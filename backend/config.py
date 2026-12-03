@@ -108,6 +108,11 @@ SERVICE_ROOTS = [project_path(r) for r in os.getenv(
     "SERVICE_ROOTS", os.path.join(_PROJECT_DIR, "apps") + os.pathsep + os.path.join(_PROJECT_DIR, "plugins")
 ).split(os.pathsep) if r.strip()]
 SERVICES_FILE = os.getenv("SERVICES_FILE", os.path.join(_PROJECT_DIR, "services.json"))
+# where an installed plugin is cloned (backend/plugins/install_jobs.py): a folder of SERVICE_ROOTS, so it is
+# discovered -- the one named "plugins", else the first
+PLUGINS_DIR = project_path(os.getenv("PLUGINS_DIR") or next(
+    (r for r in SERVICE_ROOTS if os.path.basename(os.path.normpath(r)) == "plugins"),
+    SERVICE_ROOTS[0] if SERVICE_ROOTS else os.path.join(_PROJECT_DIR, "plugins")))
 # the owner's own entries for the list of installable plugins (backend/plugins/sources.py)
 PLUGIN_SOURCES_FILE = os.getenv("PLUGIN_SOURCES_FILE", os.path.join(_PROJECT_DIR, "plugin_sources.json"))
 # Standard OpenAI-compatible servers the owner runs (Ollama, LM Studio ...), added by port in the dashboard

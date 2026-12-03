@@ -51,6 +51,8 @@ def test_own_entries_are_added():
     (own(size_gb=-1), "size"),
     (own(extra_field=1), "unknown"),
     (own(manifest_id="NO"), "manifest"),
+    (own(setup_args=["a b"]), "setup_args"),
+    (own(setup_args="--x"), "setup_args"),
 ])
 def test_bad_own_entries_are_errors_for_that_entry_only(bad, why):
     srcs, errors = S.load({"plugins": [bad, own(id="fine", repo="https://example.org/me/fine")]})
@@ -109,3 +111,10 @@ def test_endpoint(monkeypatch, tmp_path):
     rows = {r["id"]: r for r in d["plugins"]}
     assert rows["ai-serve-piper"]["state"] == "installed" and rows["my-plugin"]["state"] == "missing"
     assert len(d["errors"]) == 1 and "bad id" in d["errors"][0]
+
+
+
+def test_setup_args():
+    srcs, errors = S.load({"plugins": [own(setup_args=["--models", "a,b"])]})
+    assert not errors and S.find(srcs, "my-plugin").setup_args == ("--models", "a,b")
+    assert S.find(srcs, "ai-serve-image").setup_args == ("--models", "z-image-turbo")

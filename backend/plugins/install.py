@@ -1,0 +1,120 @@
+"""Installing a plugin by a click -- pure rules; the jobs are in backend/plugins/install_jobs.py, the endpoints in
+backend/routers/plugins.py, tests tests/unit/test_plugin_install.py. Owner 2026-12-03 (TODO.md, step B2).
+
+Threat model: installing runs someone else's code (the plugin's setup.sh) with the owner's rights. So:
+- only the owner, at home (`refusal`): requests the access policy let in as this machine or the owner's own devices
+  -- never on the API key alone, never through the door (a request carrying a door identity, e.g. one the
+  Playground forwards for someone who came through the door);
+- the body is exactly {"id"} -- an entry of the list of known plugins (sources.py) -- or {"url"} (+ "name"),
+  checked like `./ai-serve plugin add` (installer/plugins.py); an installed, unpublished or unsupported entry is
+  refused;
+- the plan shown before the yes is built from data only: the list entry, the cloned manifest (read, not run) and
+  the command that would run. Nothing of the cloned repository runs before the owner says yes;
+- a job only moves forward (`advance`); nothing is deleted automatically -- a declined or failed install leaves its
+  folder for the owner to delete or set up later."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from typing import Any, Dict, Mapping, Optional, Sequence, Set, Tuple
+
+from backend.plugins import sources as S
+from installer.plugins import PluginError, check_url, name_for
+
+OWNER_AT_HOME = frozenset({"this machine", "owner's tailnet device", "owner via Tailscale Serve"})
+DOOR_HEADERS = ("x-ai-serve-person", "x-llama-serve-identity", "x-pomerium-jwt-assertion")
+
+STEPS = {
+    "cloning": {"awaiting_confirmation", "done", "failed"},      # done: nothing to set up
+    "awaiting_confirmation": {"setting_up", "declined"},
+    "setting_up": {"done", "failed", "cancelled"},
+}
+FINAL = frozenset({"done", "failed", "declined", "cancelled"})
+
+
+class InstallError(Exception):
+    def __init__(self, status: int, detail: str):
+        super().__init__(detail)
+        self.status, self.detail = status, detail
+
+
+def refusal(access_reason: Optional[str], headers: Mapping[str, str]) -> Optional[str]:
+    """None = the owner at home; else why not."""
+    lower = {k.lower() for k in headers}
+    if any(h in lower for h in DOOR_HEADERS):
+        return "installing plugins is only possible at home, not through the door"
+    if access_reason not in OWNER_AT_HOME:
+        return "only the owner installs plugins -- from this machine or their own devices, not with an API key"
+    return None
+
+
+@dataclass(frozen=True)
+class Target:
+    folder: str
+    url: str
+    source: Optional[S.PluginSource]
+    setup_args: Tuple[str, ...]
+
+
+def target(body: Any, sources: Sequence[S.PluginSource], installed: Set[str], platform: str) -> Target:
+    if not isinstance(body, dict) or not body:
+        raise InstallError(400, 'send {"id": "<from GET /api/plugins/available>"} or {"url": "<git URL>"}')
+    keys = set(body)
+    if keys == {"id"}:
+        pid = body["id"]
+        src = S.find(sources, pid) if isinstance(pid, str) else None
+        if src is None:
+            raise InstallError(400, f"no plugin {pid!r} in the list (GET /api/plugins/available)")
+    elif keys in ({"url"}, {"url", "name"}):
+        try:
+            url = check_url(body["url"] if isinstance(body["url"], str) else "")
+            name = body.get("name")
+            if name is not None and not isinstance(name, str):
+                raise PluginError("name must be text")
+            folder = name_for(url, name)
+        except PluginError as e:
+            raise InstallError(400, str(e))
+        src = next((s for s in sources if S._same_repo(s.repo, url)), None)
+        if src is None:
+            return Target(folder, url, None, ())
+    else:
+        raise InstallError(400, 'send exactly {"id"} or {"url"} (with an optional "name")')
+    st = S.state(src, installed, platform)
+    if st == "installed":
+        raise InstallError(409, f"{src.name} is installed already")
+    if st == "unpublished":
+        raise InstallError(400, f"{src.name} has no published repository yet")
+    if st == "unsupported":
+        raise InstallError(400, f"{src.name} doesn't run on {platform} ({', '.join(src.platforms)} only)")
+    return Target(src.id, src.repo, src, src.setup_args)
+
+
+def plan(tg: Target, info: Dict[str, Any]) -> Dict[str, Any]:
+    """What the owner is asked about -- from data only (installer.plugins.describe() reads the manifest)."""
+    src = tg.source
+    return {
+        "folder": info.get("dir"), "repo": tg.url, "manifest_id": info.get("id"), "name": info.get("name"),
+        "port": info.get("port"), "provides": list(info.get("provides") or []),
+        "size_gb": src.size_gb if src else None, "license": src.license if src else "",
+        "description": src.description if src else "", "official": bool(src and src.official),
+        "setup": ({"command": ["bash", "setup.sh", *tg.setup_args], "cwd": info.get("dir")}
+                  if info.get("setup") else None),
+        "warning": (f"setup.sh comes from {tg.url} and runs with your rights; it may download several GB. "
+                    f"Nothing of it ran yet."),
+    }
+
+
+def advance(current: str, to: str) -> str:
+    if to not in STEPS.get(current, ()):
+        raise InstallError(409, f"the install is {current}; it can't become {to}")
+    return to
+
+
+def setup_environment(base: Mapping[str, str], uv_dir: Optional[str] = None) -> Dict[str, str]:
+    """A plugin's setup.sh gets what any app gets (services' child_environment: none of the gateway's secrets, not
+    its Python), plus uv first on PATH -- the plugins' setup scripts call `uv`."""
+    from backend.services.domain import child_environment
+    env = child_environment(base, {})
+    if uv_dir:
+        env["PATH"] = uv_dir + os.pathsep + env.get("PATH", "")
+    return env

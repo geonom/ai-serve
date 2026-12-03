@@ -1,0 +1,139 @@
+"""Install jobs (I/O) for backend/plugins/install.py's rules: clone + check, wait for the owner's yes, then setup.sh
+with its output in logs/plugin-setup-<folder>.log. In memory only (a gateway restart forgets the jobs; the folders
+stay). Tests: tests/unit/test_plugin_install_jobs.py."""
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import signal
+import subprocess
+import time
+import uuid
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
+
+from backend.plugins import install as I
+from installer import plugins as P
+
+logger = logging.getLogger("ai-serve-ui.plugins")
+JOBS: Dict[str, Dict[str, Any]] = {}
+_procs: Dict[str, subprocess.Popen] = {}
+clone: Callable[[str, Path], None] = P._git_clone           # tests put a local copy here
+TAIL_LINES = 20
+
+
+def _plugins_dir() -> Path:
+    from backend import config
+    return Path(config.PLUGINS_DIR)
+
+
+def _logs_dir() -> Path:
+    from backend.config import LOGS_DIR
+    return Path(LOGS_DIR)
+
+
+def public(job: Dict[str, Any]) -> Dict[str, Any]:
+    out = {k: v for k, v in job.items() if not k.startswith("_")}
+    log = job.get("_log")
+    if log and os.path.exists(log):
+        try:
+            with open(log, errors="replace") as f:
+                out["output"] = f.read()[-8000:].splitlines()[-TAIL_LINES:]
+        except OSError:
+            out["output"] = []
+    return out
+
+
+def listing() -> List[Dict[str, Any]]:
+    return [public(j) for j in sorted(JOBS.values(), key=lambda j: j["created"], reverse=True)]
+
+
+def _set(job: Dict[str, Any], state: str, **kw: Any) -> None:
+    job["state"] = I.advance(job["state"], state)
+    job.update(kw, updated=time.time())
+
+
+async def start(tg: I.Target) -> Dict[str, Any]:
+    if any(j["folder"] == tg.folder and j["state"] not in I.FINAL for j in JOBS.values()):
+        raise I.InstallError(409, f"{tg.folder} is being installed already")
+    job = {"id": uuid.uuid4().hex[:12], "folder": tg.folder, "repo": tg.url,
+           "source": tg.source.id if tg.source else None, "state": "cloning", "plan": None, "error": None,
+           "created": time.time(), "updated": time.time(), "_target": tg}
+    JOBS[job["id"]] = job
+    asyncio.ensure_future(_clone(job))
+    return public(job)
+
+
+async def _clone(job: Dict[str, Any]) -> None:
+    tg: I.Target = job["_target"]
+    try:
+        info = await asyncio.to_thread(P.add, tg.url, _plugins_dir(), tg.folder, clone)
+    except (P.PluginError, subprocess.CalledProcessError, OSError) as e:
+        _set(job, "failed", error=str(e) or type(e).__name__)
+        logger.warning(f"Plugin install {tg.folder}: {job['error']}")
+        return
+    plan = I.plan(tg, info)
+    if plan["setup"] is None:
+        _set(job, "done", plan=plan)
+        logger.info(f"Plugin {tg.folder} installed (no setup step)")
+    else:
+        _set(job, "awaiting_confirmation", plan=plan)
+        logger.info(f"Plugin {tg.folder} cloned -- waiting for the owner's yes to run setup.sh")
+
+
+def _get(job_id: str) -> Dict[str, Any]:
+    job = JOBS.get(job_id)
+    if job is None:
+        raise I.InstallError(404, f"no install {job_id!r}")
+    return job
+
+
+async def confirm(job_id: str) -> Dict[str, Any]:
+    job = _get(job_id)
+    _set(job, "setting_up")
+    setup = job["plan"]["setup"]
+    log = _logs_dir() / f"plugin-setup-{job['folder']}.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    job["_log"] = str(log)
+    from installer.steps import find_uv
+    uv = find_uv()
+    env = I.setup_environment(dict(os.environ), os.path.dirname(uv) if uv else None)
+    with open(log, "w") as out:
+        proc = subprocess.Popen(setup["command"], cwd=setup["cwd"], env=env, stdout=out, stderr=subprocess.STDOUT,
+                                stdin=subprocess.DEVNULL, start_new_session=True)
+    _procs[job_id] = proc
+    logger.info(f"Plugin {job['folder']}: setup.sh started (pid {proc.pid}), output in {log}")
+    asyncio.ensure_future(_wait(job, proc))
+    return public(job)
+
+
+async def _wait(job: Dict[str, Any], proc: subprocess.Popen) -> None:
+    code = await asyncio.to_thread(proc.wait)
+    _procs.pop(job["id"], None)
+    if job["state"] != "setting_up":        # cancelled meanwhile
+        return
+    if code == 0:
+        _set(job, "done")
+        logger.info(f"Plugin {job['folder']} set up")
+    else:
+        _set(job, "failed", error=f"setup.sh ended with {code} -- see logs/plugin-setup-{job['folder']}.log")
+        logger.warning(f"Plugin {job['folder']}: setup.sh ended with {code}")
+
+
+def decline(job_id: str) -> Dict[str, Any]:
+    job = _get(job_id)
+    _set(job, "declined", note=f"{job['plan']['folder']} is kept -- delete it, or run its setup.sh later")
+    return public(job)
+
+
+def cancel(job_id: str) -> Dict[str, Any]:
+    job = _get(job_id)
+    _set(job, "cancelled", note=f"setup.sh stopped; {job['plan']['folder']} is kept as it is")
+    proc = _procs.pop(job_id, None)
+    if proc and proc.poll() is None:
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+    return public(job)

@@ -1,0 +1,183 @@
+"""Installing a plugin end to end (backend/plugins/install_jobs.py): a local copy stands in for `git clone`, setup.sh
+really runs. The flow runs in one event loop (no gateway start-up); who may and what is accepted go through HTTP.
+Rules: test_plugin_install.py."""
+import asyncio
+import json
+import shutil
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend import config
+from backend.main import app
+from backend.plugins import install as I
+from backend.plugins import install_jobs as J
+from backend.plugins import sources as S
+
+MANIFEST = {"id": "demo-plugin", "name": "Demo", "port": 8199, "command": ["./run.sh"], "match": ["run.sh"],
+            "provides": {"translate": {"catalog": "/v1/catalog", "translate": "/v1/translate"}}}
+URL = {"url": "https://example.org/someone/demo-plugin"}
+
+
+@pytest.fixture
+def env(monkeypatch, tmp_path):
+    plugins, logs, src = tmp_path / "plugins", tmp_path / "logs", tmp_path / "upstream"
+    monkeypatch.setattr(config, "PLUGINS_DIR", str(plugins))
+    monkeypatch.setattr(J, "_logs_dir", lambda: logs)
+    monkeypatch.setattr(J, "clone", lambda url, dest: shutil.copytree(src, dest))
+    J.JOBS.clear()
+
+    def make(setup=None, manifest=MANIFEST):
+        src.mkdir()
+        (src / "llama-serve.service.json").write_text(json.dumps(manifest))
+        (src / "run.sh").write_text("#!/bin/sh\n")
+        (src / "run.sh").chmod(0o755)
+        if setup is not None:
+            (src / "setup.sh").write_text(setup)
+    yield make, plugins
+    for p in list(J._procs.values()):
+        p.kill()
+
+
+async def until(job_id, states, timeout=10.0):
+    for _ in range(int(timeout / 0.05)):
+        j = J.public(J.JOBS[job_id])
+        if j["state"] in states:
+            return j
+        await asyncio.sleep(0.05)
+    raise AssertionError(f"still {J.JOBS[job_id]['state']}")
+
+
+def target(body=URL):
+    srcs, _ = S.load(None)
+    return I.target(body, srcs, set(), "linux")
+
+
+def test_clone_plan_yes_setup(env):
+    make, plugins = env
+    make(setup="#!/bin/bash\necho fetching models\ntouch done.marker\n")
+
+    async def scenario():
+        job = await J.start(target())
+        assert job["state"] == "cloning"
+        j = await until(job["id"], {"awaiting_confirmation", "failed"})
+        assert j["state"] == "awaiting_confirmation", j
+        assert j["plan"]["setup"]["command"] == ["bash", "setup.sh"] and j["plan"]["manifest_id"] == "demo-plugin"
+        assert "Nothing of it ran yet" in j["plan"]["warning"]
+        assert not (plugins / "demo-plugin" / "done.marker").exists()          # nothing ran before the yes
+        await J.confirm(job["id"])
+        j = await until(job["id"], {"done", "failed"})
+        assert j["state"] == "done" and "fetching models" in j["output"]
+    asyncio.run(scenario())
+    assert (plugins / "demo-plugin" / "done.marker").exists()
+
+
+def test_declined_keeps_the_folder_and_runs_nothing(env):
+    make, plugins = env
+    make(setup="#!/bin/bash\ntouch ran\n")
+
+    async def scenario():
+        job = await J.start(target())
+        await until(job["id"], {"awaiting_confirmation"})
+        j = J.decline(job["id"])
+        assert j["state"] == "declined" and "kept" in j["note"]
+        with pytest.raises(I.InstallError) as e:
+            await J.confirm(job["id"])
+        assert e.value.status == 409
+    asyncio.run(scenario())
+    assert (plugins / "demo-plugin").is_dir() and not (plugins / "demo-plugin" / "ran").exists()
+
+
+def test_a_failing_setup_is_failed(env):
+    make, _ = env
+    make(setup="#!/bin/bash\necho broken >&2\nexit 3\n")
+
+    async def scenario():
+        job = await J.start(target())
+        await until(job["id"], {"awaiting_confirmation"})
+        await J.confirm(job["id"])
+        return await until(job["id"], {"done", "failed"})
+    j = asyncio.run(scenario())
+    assert j["state"] == "failed" and "3" in j["error"] and "broken" in j["output"]
+
+
+def test_cancel_stops_setup(env):
+    make, plugins = env
+    make(setup="#!/bin/bash\nsleep 30\ntouch late\n")
+
+    async def scenario():
+        job = await J.start(target())
+        await until(job["id"], {"awaiting_confirmation"})
+        await J.confirm(job["id"])
+        j = J.cancel(job["id"])
+        assert j["state"] == "cancelled"
+        await asyncio.sleep(0.3)
+    asyncio.run(scenario())
+    assert not J._procs and not (plugins / "demo-plugin" / "late").exists()
+
+
+def test_without_setup_script_it_is_done(env):
+    make, _ = env
+    make()
+
+    async def scenario():
+        job = await J.start(target())
+        return await until(job["id"], {"done", "failed"})
+    assert asyncio.run(scenario())["state"] == "done"
+
+
+def test_an_invalid_manifest_fails_and_leaves_nothing(env):
+    make, plugins = env
+    make(manifest={"id": "BAD"})
+
+    async def scenario():
+        job = await J.start(target())
+        return await until(job["id"], {"failed"})
+    assert "manifest" in asyncio.run(scenario())["error"] and not (plugins / "demo-plugin").exists()
+
+
+def test_existing_folder_is_never_overwritten(env):
+    make, plugins = env
+    make()
+    (plugins / "demo-plugin").mkdir(parents=True)
+    (plugins / "demo-plugin" / "mine.txt").write_text("keep")
+
+    async def scenario():
+        job = await J.start(target())
+        return await until(job["id"], {"failed"})
+    assert "exists" in asyncio.run(scenario())["error"] and (plugins / "demo-plugin" / "mine.txt").exists()
+
+
+def test_one_install_of_a_folder_at_a_time(env):
+    make, _ = env
+    make(setup="#!/bin/bash\n")
+
+    async def scenario():
+        await J.start(target())
+        with pytest.raises(I.InstallError) as e:
+            await J.start(target())
+        assert e.value.status == 409
+    asyncio.run(scenario())
+
+
+# --- through HTTP: who may, what is accepted --------------------------------------------------------------------
+
+def client():
+    return TestClient(app, client=("127.0.0.1", 50000))
+
+
+def test_only_at_home(env):
+    J.JOBS.clear()
+    r = client().post("/api/plugins/add", json=URL, headers={"X-AI-Serve-Person": "someone"})
+    assert r.status_code == 403 and "door" in r.json()["detail"] and not J.JOBS
+    r = client().post("/api/plugins/add/x/confirm", headers={"X-Llama-Serve-Identity": "jwt"})
+    assert r.status_code == 403
+
+
+def test_bad_bodies_and_unknown_jobs(env):
+    c = client()
+    assert c.post("/api/plugins/add", json={"url": "file:///etc"}).status_code == 400
+    assert c.post("/api/plugins/add", json={"id": "nope"}).status_code == 400
+    assert c.post("/api/plugins/add/nope/confirm").status_code == 404
+    assert c.get("/api/plugins/add/nope").status_code == 404
+    assert c.post("/api/plugins/add/nope/explode").status_code in (404,)

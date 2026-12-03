@@ -62,6 +62,9 @@ class AccessMiddleware:
         owner = await self._owner_login()
         decision = self.policy.decide(peer=peer, path=path, headers=headers, owner=owner, peer_login=login)
         if decision.allowed:
+            # why it was let in, for endpoints that allow less than everything allowed here (request.state.access;
+            # installing plugins: the owner at home only -- backend/plugins/install.py)
+            scope.setdefault("state", {})["access"] = decision.reason
             return await self.app(scope, receive, send)
         now = time.monotonic()
         if now - self._logged.get((peer or "?", decision.reason), -1e9) > _LOG_EVERY_S:

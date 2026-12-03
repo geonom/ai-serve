@@ -3,7 +3,7 @@ Release goes to the plugin's own `release` endpoint (busy -> 409 unless force). 
 from typing import Any, Dict, Optional
 
 import httpx
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, HTTPException, Request
 
 from backend.plugins import external, llm, registry
 from backend.plugins.contracts import ContractError, normalize_install
@@ -38,6 +38,65 @@ async def available_plugins():
     srcs, errors = _sources()
     installed = {m.id for m in registry._manifests()}
     return {"plugins": sources.listing(srcs, installed, sys.platform), "errors": errors}
+
+
+def _owner_at_home(request: Request) -> None:
+    from backend.plugins.install import refusal
+    why = refusal(getattr(request.state, "access", None), request.headers)
+    if why:
+        raise HTTPException(status_code=403, detail=why)
+
+
+def _install_error(e) -> HTTPException:
+    return HTTPException(status_code=e.status, detail=e.detail)
+
+
+@router.post("/api/plugins/add", status_code=202,
+             summary="Install a plugin: clone and check it, then wait for a yes before its setup.sh runs")
+async def add_plugin(request: Request, body: Any = Body(...)):
+    """{"id": "<from /api/plugins/available>"} or {"url": "<git URL>", "name"?: "<folder>"} -- the owner at home
+    only (backend/plugins/install.py). Answers the job; it is `awaiting_confirmation` with a `plan` once cloned,
+    then POST /api/plugins/add/{job}/confirm runs setup.sh (or .../decline). Nothing runs before the yes."""
+    import sys
+    from backend.plugins import install, install_jobs
+    _owner_at_home(request)
+    srcs, _ = _sources()
+    try:
+        tg = install.target(body, srcs, {m.id for m in registry._manifests()}, sys.platform)
+        return await install_jobs.start(tg)
+    except install.InstallError as e:
+        raise _install_error(e)
+
+
+@router.get("/api/plugins/add", summary="Plugin installs of this run of the gateway")
+async def plugin_installs():
+    from backend.plugins import install_jobs
+    return {"jobs": install_jobs.listing()}
+
+
+@router.get("/api/plugins/add/{job_id}", summary="One plugin install: state, plan, setup output")
+async def plugin_install(job_id: str):
+    from backend.plugins import install, install_jobs
+    try:
+        return install_jobs.public(install_jobs._get(job_id))
+    except install.InstallError as e:
+        raise _install_error(e)
+
+
+@router.post("/api/plugins/add/{job_id}/{action}", summary="confirm (run setup.sh), decline, or cancel a setup")
+async def plugin_install_action(request: Request, job_id: str, action: str):
+    from backend.plugins import install, install_jobs
+    _owner_at_home(request)
+    try:
+        if action == "confirm":
+            return await install_jobs.confirm(job_id)
+        if action == "decline":
+            return install_jobs.decline(job_id)
+        if action == "cancel":
+            return install_jobs.cancel(job_id)
+    except install.InstallError as e:
+        raise _install_error(e)
+    raise HTTPException(status_code=404, detail="confirm, decline or cancel")
 
 
 @router.get("/api/plugins", summary="Plugins: capabilities, GPU use, status")

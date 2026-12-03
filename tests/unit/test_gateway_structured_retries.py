@@ -1,5 +1,5 @@
 """Structured output (response_format) retries are visible to the caller, and a reply cut off by max_tokens is not
-retried (2026-10-25, V-Noveller: gemma-12b looped until max_tokens, three hidden retries of ~100 s each ended in a
+retried (2026-10-25, Novel-App: gemma-12b looped until max_tokens, three hidden retries of ~100 s each ended in a
 422 after ~365 s, and a 200 reported only the last try's runtime_seconds)."""
 import json
 import threading

@@ -2,7 +2,7 @@
 // pictures, e.g. a group photo of four fictional characters"): picture 1 = the image to edit or the scene, then up to
 // max_images - 1 more (the model's catalog row, GET /v1/images/models?task=edit). Qwen-Image-Edit 2511 sees pictures
 // 2 and 3 on their own; three or four more are put side by side into one picture 2 by image-serve (left to right).
-// Prompts: a few words per figure plus the count keep the model from doubling or inventing figures (V-Noveller's
+// Prompts: a few words per figure plus the count keep the model from doubling or inventing figures (Novel-App's
 // tests with non-human characters, 2026-10-24). The output shape: like picture 1, or one of the model's aspect
 // ratios. Pure (tests: tests/editimages.test.mjs).
 const EditImages = (() => {

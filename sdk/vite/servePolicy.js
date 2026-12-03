@@ -2,7 +2,7 @@
 // serves ANY file under the project root (found 2026-10-17: data/users/*/state.json and
 // scripts/deploy.env were downloadable). Allowed: the page, src/, files in public/, Vite's client and
 // pre-bundled deps, virtual modules, /api/. Everything else -> 404. Tests: server/servePolicy.test.js.
-// The same file is used by every Vite app of ai-serve-ui (pv-calc, TrioLingo, Kristallhelden).
+// The same file is used by every Vite app of ai-serve-ui (solar-calc, Language-App, Crystal-Game).
 import { lstatSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 

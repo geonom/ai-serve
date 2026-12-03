@@ -75,7 +75,7 @@ def get_upstream_error_detail(exc: httpx.HTTPError) -> str:
 
 
 class LoadWatch:
-    """How long a starting llama-server may take (2026-10-24, found by V-Noveller: a cold 11.5 GB file took 240 s
+    """How long a starting llama-server may take (2026-10-24, found by Novel-App: a cold 11.5 GB file took 240 s
     just to read from disk, and the old fixed 60 s gave up every time). Wait as long as the load makes progress
     (the process writes its log, or reads at least MIN_READ_BYTES from disk); give up after STALL_S without any,
     or MAX_S in all. A trickle of reads is no progress (2026-10-26: the external SSD reset over USB every ~40 s and
@@ -1002,7 +1002,7 @@ def reset_keep_alive(port: int, keep_alive_seconds: int):
 
     async def _keep_alive_check():
         # Idle means idle for the whole keep-alive time: any poll that sees it busy (gateway requests or its own
-        # /slots) starts the count over. 2026-11-01 it stopped llm-benchy's adopted Qwen3.8 at the first instant
+        # /slots) starts the count over. 2026-11-01 it stopped model-bench's adopted Qwen3.8 at the first instant
         # between two trials (it used to wait only while busy, then stop at once).
         try:
             idle_since = time.monotonic()
@@ -1337,15 +1337,15 @@ async def _load_locked(
                         await stop_server_by_port(port)
                         break
                     # Restart for a bigger context / more slots only an idle instance the gateway started itself.
-                    # 2026-11-01: V-Noveller's chats (no ctx_size -> the old default 32000) restarted llm-benchy's
+                    # 2026-11-01: Novel-App's chats (no ctx_size -> the old default 32000) restarted model-bench's
                     # /api/start-ed Qwen3.8 (ctx 8192, driven on its own port, so no gateway requests in flight)
-                    # twice, once while it loaded; benchy's trials failed. Before that (OCR) a busy one was
+                    # twice, once while it loaded; model-bench's trials failed. Before that (OCR) a busy one was
                     # interrupted mid-document. Otherwise the running instance serves the request as it is.
                     if wants_more and (info.get("origin") != "gateway" or info.get("loading")
                                        or await is_port_busy(port, info)):
                         if ctx_size is not None and ctx_size > existing_ctx:
                             # an explicit context it can't hold: a load of our own, or the usual 507 when there's
-                            # no room -- never squeezed into someone else's smaller instance (V-Noveller, 2026-11-01)
+                            # no room -- never squeezed into someone else's smaller instance (Novel-App, 2026-11-01)
                             logger.info(f"Port {port} ({os.path.basename(model_path)}) runs ctx {existing_ctx}, "
                                         f"{ctx_size} asked and it can't be restarted -- loading another instance")
                             continue

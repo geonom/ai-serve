@@ -2,8 +2,9 @@
 
 ai-serve can use other machines of yours – a MacBook, a second PC, a Raspberry Pi, an Android phone with Termux – as
 extra compute for language models. The machine running ai-serve stays the **coordinator**: apps keep talking to it,
-and it sends a request to a device only when it can't serve the model itself (no room on its GPUs, or the model file
-only exists on the device).
+and it sends a request to a device when you name the device (`<model>@<device>`, or *Device* as the target when you
+start a model by hand) or when it can't serve the model itself (no room on its GPUs, or the model file only exists on
+the device).
 
 The machines talk over a private network. This guide uses **Tailscale**; WireGuard, Nebula, NetBird, ZeroTier and
 Headscale are meant to work too (see the end).
@@ -57,7 +58,8 @@ On the device's card, under **Manage: llama.cpp, models, files**:
   CUDA/ROCm/Vulkan on Linux, CPU otherwise); the agent downloads it from GitHub and checks its SHA-256.
   **The device decides** whether it installs one: by default it shows a dialog there and installs only on a yes
   (no answer in 10 minutes = no). A device without a screen refuses until you allow it there. On the device:
-  `python3 llama_serve_node.py --runtime-updates off|ask|on`, then restart the agent. An older or the same version
+  `python3 agent.py --runtime-updates off|ask|on` (agent.py: the file the enrollment command saved), then restart
+  the agent. An older or the same version
   is never installed from afar, only with a yes on the device.
 - **Send model** – a model from the coordinator or a Hugging Face repo + file. The device downloads from whichever
   source is faster, checked against one SHA-256. Nothing is ever deleted automatically: if a model doesn't fit, the

@@ -433,7 +433,7 @@ def llama_offload_flags(n_cpu_moe: Optional[int]) -> List[str]:
 async def _start_plugin_via_api(req: "StartRequest", found) -> Dict[str, Any]:
     """/api/start with a model an llm plugin serves (e.g. Strata through its adapter): the plugin loads it and this
     answers once it serves -- a server's /health may answer long before the model is loaded, and a caller that polls
-    right after /api/start (llm-benchy does) would start too early. The model is served on the **plugin's** port,
+    right after /api/start (model-bench does) would start too early. The model is served on the **plugin's** port,
     not req.port: callers use the `port` of this answer. llama-server-only fields (gpu_id, mmproj, mtp, ubatch,
     parallel ...) don't apply."""
     p, entry = found
@@ -714,7 +714,7 @@ async def _release_plugin(p, force: bool) -> None:
 
 def _gpu_plugin_by_port(port: int):
     """A GPU plugin listening on `port` (a model server like Strata's adapter, image-serve ...): stop/unload by port
-    goes to its release (callers like llm-benchy address it by port)."""
+    goes to its release (callers like model-bench address it by port)."""
     return next((p for p in plugin_registry._all_gpu_plugins() if p.port == port), None)
 
 

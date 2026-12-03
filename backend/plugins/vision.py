@@ -1,4 +1,4 @@
-"""Image analysis from `vision` plugins (docs/plugins.md; 2026-10-25, first caller: Tapestry, the family-tree app):
+"""Image analysis from `vision` plugins (docs/plugins.md; 2026-10-25, first caller: Family-App, the family-tree app):
 faces (boxes, 5 landmarks, quality, embeddings for recognition) and objects. Each plugin lists its models with the
 `tasks` they do; /v1/vision/analyze takes the tasks an app wants (faces, objects or both) and sends each to the model
 for it -- one call when one model does both. Nothing here knows a plugin by name.

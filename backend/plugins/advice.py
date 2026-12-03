@@ -1,6 +1,6 @@
 """Model advice from `advice` plugins (docs/plugins.md; 2026-10-25, owner: "eine Schnittstelle über ai-serve, über die
 du angefragt werden kannst, welche Modelle nach Parametern wie Geschwindigkeit, Zieldomäne, etc. besonders geeignet
-wären (auch RAM-Verbrauch)"; first plugin: llm-benchy, which ranks from its own measurements). Three ways in, one
+wären (auch RAM-Verbrauch)"; first plugin: model-bench, which ranks from its own measurements). Three ways in, one
 answer underneath:
 - apps:   GET /v1/llm/advice/domains, POST /v1/llm/advice/recommend (structured; routers/advice.py)
 - people: POST /v1/llm/advice/ask -- a question in words; a chat model turns it into a recommend request and words
@@ -27,7 +27,7 @@ RECOMMEND_TIMEOUT_S = 120.0          # the first ranking after a plugin start po
 MCP_PROTOCOL = "2025-06-18"
 _cache: Tuple[float, List[Dict[str, Any]], List[str]] = (0.0, [], [])
 
-# what a recommend request may carry (llm-benchy's advice.parse_request has the exact rules) -- also the MCP tool's
+# what a recommend request may carry (model-bench's advice.parse_request has the exact rules) -- also the MCP tool's
 # input schema and the shape the ask planner fills
 REQUEST_SCHEMA: Dict[str, Any] = {
     "type": "object",
@@ -96,7 +96,7 @@ def choose(plugins: Sequence[registry.Plugin], entries: Sequence[Dict[str, Any]]
            domain: Optional[str]) -> registry.Plugin:
     """The plugin to ask: the one whose catalog lists the domain, else (custom weights) the first."""
     if not plugins:
-        raise AdviceError("no advice plugin -- install one (e.g. llm-benchy) under Apps & Services", 503)
+        raise AdviceError("no advice plugin -- install one (e.g. model-bench) under Apps & Services", 503)
     if domain:
         owner = next((e["plugin"] for e in entries if e["id"] == domain), None)
         if owner is None:

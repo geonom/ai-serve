@@ -1,5 +1,5 @@
 """/api/comfyui/* goes unchanged to the image plugin that declares `comfyui_api` (image-serve) -- apps from before
-image plugins (Munin, dynasty, language_learning, train-serve, Liruna, the Playground) keep working."""
+image plugins (Notes-App, family-game, language-app, train-serve, Reader-App, the Playground) keep working."""
 import json
 from pathlib import Path
 

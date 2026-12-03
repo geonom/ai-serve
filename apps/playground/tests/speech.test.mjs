@@ -19,8 +19,8 @@ test('stt: only visible, filled fields are sent, typed', () => {
     const audio = { audio_base64: 'QQ==' };
     assert.deepEqual(R.sttPayload(ENGINE, { diarize: false, diarize_backend: 'x', num_speakers: '3', language: '' }, audio),
         { engine: 'future', audio_base64: 'QQ==', diarize: false });
-    assert.deepEqual(R.sttPayload(ENGINE, { diarize: true, diarize_backend: 'x', num_speakers: '3', hotwords: 'Munin\n\n Anna ' }, audio),
-        { engine: 'future', audio_base64: 'QQ==', diarize: true, diarize_backend: 'x', num_speakers: 3, hotwords: ['Munin', 'Anna'] });
+    assert.deepEqual(R.sttPayload(ENGINE, { diarize: true, diarize_backend: 'x', num_speakers: '3', hotwords: 'Notes-App\n\n Anna ' }, audio),
+        { engine: 'future', audio_base64: 'QQ==', diarize: true, diarize_backend: 'x', num_speakers: 3, hotwords: ['Notes-App', 'Anna'] });
 });
 
 const MODE = { variant: 'v1', label: 'x', inputs: { reference: 'required', ref_text: 'optional', instruct: 'optional' },

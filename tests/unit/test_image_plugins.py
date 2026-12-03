@@ -178,7 +178,7 @@ def test_remove_background_refuses_a_model_that_cannot():
 
 
 def test_upscale_needs_no_prompt_and_forwards_the_scale(server):
-    """2026-11-24 (V-Noveller: zoomed-in backgrounds): task=upscale on /v1/images/edits, and /v1/images/upscale for
+    """2026-11-24 (Novel-App: zoomed-in backgrounds): task=upscale on /v1/images/edits, and /v1/images/upscale for
     callers holding base64 -- both reach the upscale model with `scale`."""
     rows = client.get("/v1/images/models?task=upscale").json()
     assert [r["id"] for r in rows["data"]] == ["enlarger"] and rows["default"] == "enlarger"
@@ -218,7 +218,7 @@ def test_cancel_reaches_the_plugins(server):
 
 
 def test_the_answer_says_which_model_made_the_picture():
-    """2026-10-30 (V-Noveller): an answer must name its model -- also when an unknown name got the default."""
+    """2026-10-30 (Novel-App): an answer must name its model -- also when an unknown name got the default."""
     r = client.post("/v1/images/generations", json={"model": "iris-turbo", "prompt": "a fox"})
     assert r.status_code == 200 and r.json()["model"] == "iris-turbo"
     r = client.post("/v1/images/generations", json={"model": "dall-e-3", "prompt": "a fox"})
@@ -226,7 +226,7 @@ def test_the_answer_says_which_model_made_the_picture():
 
 
 def test_an_unknown_model_is_not_replaced_while_a_plugin_is_missing(monkeypatch):
-    """2026-10-30 (V-Noveller): during an image plugin's restart a model it lists must not silently become the
+    """2026-10-30 (Novel-App): during an image plugin's restart a model it lists must not silently become the
     default -- with a plugin not answering, an unknown name is a 503 (retry), not someone else's picture."""
     async def partial(fresh=False):
         entries, _ = await real(fresh=True)
@@ -239,7 +239,7 @@ def test_an_unknown_model_is_not_replaced_while_a_plugin_is_missing(monkeypatch)
 
 
 def test_an_unknown_model_name_is_refused_not_replaced():
-    """2026-10-30 (V-Noveller): with image-serve's manifest refused, z-image-turbo and moss-* silently became Iris.
+    """2026-10-30 (Novel-App): with image-serve's manifest refused, z-image-turbo and moss-* silently became Iris.
     Only OpenAI's own names (and "default") mean the default model now."""
     r = client.post("/v1/images/generations", json={"model": "z-image-turbo", "prompt": "a fox"})
     assert r.status_code == 400 and "iris-turbo" in r.text                       # says what exists

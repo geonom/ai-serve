@@ -1,7 +1,7 @@
 """MoE experts in RAM and partial offload through /api/start (2026-11-02, owner: "sonst können wir MoEs ja gar nicht
 so nutzen, wie sie gedacht sind").
 
-llm-benchy wanted Qwen3.6-35B-A3B (20.9 GB) on the 16 GB card with part of it in RAM. /api/start had no way to keep
+model-bench wanted Qwen3.6-35B-A3B (20.9 GB) on the 16 GB card with part of it in RAM. /api/start had no way to keep
 experts on the CPU (llama.cpp --n-cpu-moe), and the GPU manager's need was the whole file + KV whatever -ngl said, so
 both attempts got a 507. Now the need counts only the tensors that land in VRAM, read from the GGUF's tensor table:
 - `n_cpu_moe` N keeps the routed experts (blk.<i>.ffn_{up,down,gate,gate_up}_exps) of the first N layers in RAM;

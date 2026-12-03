@@ -58,7 +58,7 @@ DOOR = m("door", "none", 8046, ui=False, provides={"access": {"shares": "/api/ro
 @pytest.fixture
 def client(monkeypatch, tmp_path):
     from backend.main import app
-    reg = ServiceRegistry([m("pv-calc", "multi", 5180), m("story", "single", 8008), m("tts", "none", 8050, ui=False),
+    reg = ServiceRegistry([m("solar-calc", "multi", 5180), m("story", "single", 8008), m("tts", "none", 8050, ui=False),
                            DOOR], [], {})
     monkeypatch.setattr(door_router.services_router, "_registry", lambda: reg)
     monkeypatch.setattr(door_router, "DOOR_SHARES_FILE", str(tmp_path / "shares.json"))
@@ -74,11 +74,11 @@ def client(monkeypatch, tmp_path):
 
 
 def test_share_multi_app(client):
-    r = client.put("/api/door/shares/pv-calc", json={"name": "sonne", "groups": ["apps"], "users": ["anna"]})
+    r = client.put("/api/door/shares/solar-calc", json={"name": "sonne", "groups": ["apps"], "users": ["anna"]})
     assert r.status_code == 200, r.text
     assert r.json()["share"]["url"] == "https://sonne.apps.example.org/"
     assert client.fake.routes["routes"][0]["upstream"] == "http://127.0.0.1:5180"
-    assert json.loads(client.shares.read_text())["pv-calc"]["users"] == ["anna"]
+    assert json.loads(client.shares.read_text())["solar-calc"]["users"] == ["anna"]
 
 
 def test_single_app_only_owner(client):
@@ -89,7 +89,7 @@ def test_single_app_only_owner(client):
 
 def test_no_api_service_and_strict_types(client):
     assert client.put("/api/door/shares/tts", json={"name": "tts", "groups": ["apps"]}).status_code == 400
-    assert client.put("/api/door/shares/pv-calc", json={"name": "sonne", "groups": "apps"}).status_code == 422
+    assert client.put("/api/door/shares/solar-calc", json={"name": "sonne", "groups": "apps"}).status_code == 422
     assert client.put("/api/door/shares/nope", json={"name": "x", "groups": ["a"]}).status_code == 404
 
 
@@ -99,15 +99,15 @@ def test_not_from_the_lan(client, monkeypatch):
     lan = TestClient(app, client=("192.168.1.50", 50000), headers={})
     # the dashboard access policy refuses the LAN before (403); even if it let it through, the
     # share endpoint itself only accepts this machine / the owner's devices
-    assert lan.put("/api/door/shares/pv-calc", json={"name": "sonne", "groups": ["apps"]}).status_code == 403
+    assert lan.put("/api/door/shares/solar-calc", json={"name": "sonne", "groups": ["apps"]}).status_code == 403
 
 
 def test_delete_and_overview(client):
-    client.put("/api/door/shares/pv-calc", json={"name": "sonne", "groups": ["apps"]})
+    client.put("/api/door/shares/solar-calc", json={"name": "sonne", "groups": ["apps"]})
     o = client.get("/api/door").json()
     assert o["available"] and o["owner"] == "alex" and o["people"][0]["sub"] == "anna"
-    assert o["shares"]["pv-calc"]["url"] == "https://sonne.apps.example.org/"
-    assert client.delete("/api/door/shares/pv-calc").status_code == 200
+    assert o["shares"]["solar-calc"]["url"] == "https://sonne.apps.example.org/"
+    assert client.delete("/api/door/shares/solar-calc").status_code == 200
     assert client.fake.routes == {"routes": []}
 
 
@@ -120,13 +120,13 @@ def test_manifest_turned_single_drops_out(client, monkeypatch):
 
 def test_door_down_is_reported(client):
     client.fake.down = True
-    r = client.put("/api/door/shares/pv-calc", json={"name": "sonne", "groups": ["apps"]})
+    r = client.put("/api/door/shares/solar-calc", json={"name": "sonne", "groups": ["apps"]})
     assert r.status_code == 200 and "unreachable" in r.json()["door_error"]
 
 
 def test_identity_env_for_shared_app(client):
-    client.put("/api/door/shares/pv-calc", json={"name": "sonne", "groups": ["apps"]})
-    assert door_router.identity_env_for("pv-calc")["LLAMA_SERVE_IDENTITY_AUDIENCE"] == "sonne.apps.example.org"
+    client.put("/api/door/shares/solar-calc", json={"name": "sonne", "groups": ["apps"]})
+    assert door_router.identity_env_for("solar-calc")["LLAMA_SERVE_IDENTITY_AUDIENCE"] == "sonne.apps.example.org"
     assert door_router.identity_env_for("story") == {}
 
 
@@ -153,24 +153,24 @@ def test_without_an_access_plugin_the_door_is_simply_not_set_up(client, monkeypa
     seen = len(client.fake.seen)
     o = client.get("/api/door").json()
     assert o["configured"] is False and o["available"] is False and o["door_error"] is None
-    assert client.put("/api/door/shares/pv-calc", json={"name": "sonne", "groups": ["apps"]}).status_code == 409
+    assert client.put("/api/door/shares/solar-calc", json={"name": "sonne", "groups": ["apps"]}).status_code == 409
     assert len(client.fake.seen) == seen
 
 
 def test_domain_is_remembered_while_the_door_is_down(client):
-    client.put("/api/door/shares/pv-calc", json={"name": "sonne", "groups": ["apps"]})
+    client.put("/api/door/shares/solar-calc", json={"name": "sonne", "groups": ["apps"]})
     client.fake.down = True
-    assert door_router.identity_env_for("pv-calc")["LLAMA_SERVE_IDENTITY_AUDIENCE"] == "sonne.apps.example.org"
+    assert door_router.identity_env_for("solar-calc")["LLAMA_SERVE_IDENTITY_AUDIENCE"] == "sonne.apps.example.org"
     assert client.get("/api/door").json()["domain"] == "apps.example.org"
 
 
 def test_renaming_a_share_keeps_the_old_address_as_a_redirect(client):
-    client.put("/api/door/shares/pv-calc", json={"name": "sonne", "groups": ["apps"]})
-    r = client.put("/api/door/shares/pv-calc", json={"name": "sonnenrechner", "groups": ["apps"]})
+    client.put("/api/door/shares/solar-calc", json={"name": "sonne", "groups": ["apps"]})
+    r = client.put("/api/door/shares/solar-calc", json={"name": "sonnenrechner", "groups": ["apps"]})
     assert r.status_code == 200 and r.json()["share"]["previous"] == ["sonne"]
     assert client.fake.routes["routes"][0]["previous"] == ["sonne"]
     # renaming back takes the name out of the old ones
-    r = client.put("/api/door/shares/pv-calc", json={"name": "sonne", "groups": ["apps"]})
+    r = client.put("/api/door/shares/solar-calc", json={"name": "sonne", "groups": ["apps"]})
     assert r.json()["share"]["previous"] == ["sonnenrechner"]
     # nobody else can take an old address
     r = client.put("/api/door/shares/story", json={"name": "sonnenrechner", "users": ["alex"]})

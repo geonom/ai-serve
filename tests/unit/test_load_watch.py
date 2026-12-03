@@ -30,7 +30,7 @@ def test_there_is_an_upper_limit():
 
 
 def test_a_trickle_of_reads_is_no_progress():
-    # 2026-10-26, V-Noveller: the external SSD reset over USB every ~40 s; after each reset a few MB came through,
+    # 2026-10-26, Novel-App: the external SSD reset over USB every ~40 s; after each reset a few MB came through,
     # which kept resetting the stall clock -- llama-server sat in D state for 3 min until it was unloaded by hand
     w = LoadWatch(0)
     for t in range(1, 70):

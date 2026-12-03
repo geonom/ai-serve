@@ -138,7 +138,7 @@ def test_openai_transcriptions_forward_language(stt):
 
 
 def test_openai_transcriptions_take_a_keep_alive(stt):
-    """Extension (2026-10-24): how long Whisper stays loaded after this call -- V-Noveller keeps it warm during a
+    """Extension (2026-10-24): how long Whisper stays loaded after this call -- Novel-App keeps it warm during a
     spoken conversation instead of a cold load after every 5 idle minutes."""
     r = client.post("/v1/audio/transcriptions", files={"file": ("a.wav", b"RIFF")},
                     data={"language": "de", "keep_alive": "1800"})
@@ -193,11 +193,11 @@ def test_logs_include_stt_serve(stt):
 
 
 def test_moss_engine_and_hotwords_are_forwarded(stt):
-    r = client.post("/api/stt/transcribe", json={"audio_base64": _b64(), "engine": "moss", "hotwords": ["Liruna"],
+    r = client.post("/api/stt/transcribe", json={"audio_base64": _b64(), "engine": "moss", "hotwords": ["Reader-App"],
                                                   "diarize": True})
     assert r.status_code == 200
     body = stt.calls[0][2]
-    assert body["engine"] == "moss" and body["hotwords"] == ["Liruna"]
+    assert body["engine"] == "moss" and body["hotwords"] == ["Reader-App"]
 
 
 def test_engine_names_are_stt_serves_business(stt):

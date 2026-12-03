@@ -41,12 +41,12 @@ def test_events_ring_buffer_and_text_cut():
 def test_layout_default_then_saved(client, tmp_path):
     d = client.get("/api/dashboard/layout").json()
     assert [w["id"] for w in d["widgets"]][0] == "stats" and d["pinned"] == []
-    new = {"widgets": [{"id": "events", "size": "full", "hidden": False}], "pinned": ["storytime"]}
+    new = {"widgets": [{"id": "events", "size": "full", "hidden": False}], "pinned": ["storyapp"]}
     r = client.put("/api/dashboard/layout", json=new)
     assert r.status_code == 200 and r.json()["widgets"][0]["id"] == "events"
-    assert client.get("/api/dashboard/layout").json()["pinned"] == ["storytime"]
+    assert client.get("/api/dashboard/layout").json()["pinned"] == ["storyapp"]
     stored = json.loads((tmp_path / "layout.json").read_text())
-    assert stored["pinned"] == ["storytime"]
+    assert stored["pinned"] == ["storyapp"]
 
 
 def test_layout_refuses_garbage(client, tmp_path):

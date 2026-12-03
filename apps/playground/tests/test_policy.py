@@ -74,7 +74,7 @@ class TestRoute(unittest.TestCase):
 
     def test_management_is_never_forwarded(self):
         for m, p in [("POST", "/api/start"), ("POST", "/api/stop"), ("POST", "/api/models/unload_all"),
-                     ("POST", "/api/services/storytime/start"), ("GET", "/api/services"),
+                     ("POST", "/api/services/storyapp/start"), ("GET", "/api/services"),
                      ("POST", "/api/cluster/enrollments"), ("GET", "/api/cluster/agent.py"),
                      ("POST", "/api/training/jobs"), ("DELETE", "/api/training-monitor/jobs/x"),
                      ("POST", "/api/gpu/consumers/llm:1/unload"), ("POST", "/api/strata/start"),

@@ -694,7 +694,7 @@ def open_target(m: ServiceManifest, port: int) -> Dict[str, Any]:
 # This backend's own secrets (several come from .env.public into
 # os.environ) and its Python environment must not leak into the apps it starts: the
 # secrets are none of their business, and PYTHONPATH/VIRTUAL_ENV pointing at this repo
-# would shadow their own packages (StoryTime has a `backend` package too).
+# would shadow their own packages (StoryApp has a `backend` package too).
 _OWN_SECRETS = frozenset({"LLAMA_SERVE_PUBLIC_API_KEY", "LLAMA_SERVE_API_KEY", "TRAINING_SERVICE_TOKEN"})
 _OWN_PYTHON = frozenset({"PYTHONPATH", "VIRTUAL_ENV", "VIRTUAL_ENV_PROMPT", "PYTHONHOME"})
 

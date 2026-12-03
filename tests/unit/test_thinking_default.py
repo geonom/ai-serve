@@ -1,6 +1,6 @@
 """No thinking unless a call asks for it (2026-11-03, owner: "Sollte generell der default sein, also denken off").
 
-First only Qwen and Strata (V-Noveller: a Strata scene plan took 475 s instead of ~30 s); then V-Noveller found
+First only Qwen and Strata (Novel-App: a Strata scene plan took 475 s instead of ~30 s); then Novel-App found
 gemma-4-31B writing 755 characters of reasoning for a one-line translation, content empty at max_tokens 200 (339 s
 per scene). Now every llama.cpp model (here or on a device) and Strata get chat_template_kwargs.enable_thinking=false
 when the call says nothing; `thinking: true` or an explicit chat_template_kwargs.enable_thinking still wins. Other

@@ -3,7 +3,7 @@ ai-serve-ui. Copy this single file into an app; it needs `PyJWT[crypto]`.
 
     from llama_serve_identity import identify, Unauthenticated
 
-    person = identify(request.headers, request.client.host, app_id="storytime")
+    person = identify(request.headers, request.client.host, app_id="storyapp")
     person.sub        # the key for everything this person owns
     person.is_owner   # the owner of this machine
 

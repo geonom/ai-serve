@@ -33,7 +33,7 @@ def _manifest(tmp_path, **over):
     s = d / "run.sh"
     s.write_text("#!/bin/sh\n")
     s.chmod(s.stat().st_mode | stat.S_IXUSR)
-    data = {"id": "storytime", "name": "StoryTime", "command": ["./run.sh"], "port": 8008, "match": ["main.py"]}
+    data = {"id": "storyapp", "name": "StoryApp", "command": ["./run.sh"], "port": 8008, "match": ["main.py"]}
     data.update(over)
     return ServiceManifest.from_dict(data, d)
 
@@ -82,11 +82,11 @@ class TestPlanExposure:
 
 class TestSettings:
     def test_roundtrip(self):
-        s = ExposureSettings.from_dict({"services": {"storytime": "owner", "munin": "tailnet"}})
-        assert s.level("storytime") == Exposure.OWNER and s.level("unknown") == Exposure.LOCAL
-        s2 = s.with_level("storytime", Exposure.LOCAL)
-        assert s2.to_dict() == {"services": {"munin": "tailnet"}}
-        assert s.level("storytime") == Exposure.OWNER  # immutable
+        s = ExposureSettings.from_dict({"services": {"storyapp": "owner", "notes-app": "tailnet"}})
+        assert s.level("storyapp") == Exposure.OWNER and s.level("unknown") == Exposure.LOCAL
+        s2 = s.with_level("storyapp", Exposure.LOCAL)
+        assert s2.to_dict() == {"services": {"notes-app": "tailnet"}}
+        assert s.level("storyapp") == Exposure.OWNER  # immutable
 
     def test_invalid_entries_dropped_and_reported(self):
         s = ExposureSettings.from_dict({"services": {"a": "public", "b": "funnel", "c": 5, "d": "tailnet"}})
@@ -145,7 +145,7 @@ class TestServeConfig:
 
     def test_reconcile_removes_hand_made_routes_to_service_ports(self):
         # The dashboard is the only authority over a service's reachability: a root
-        # route to a service's port set up by hand (Munin: 443 -> :8000) goes away,
+        # route to a service's port set up by hand (Notes-App: 443 -> :8000) goes away,
         # even on a Funnel port. Path mounts (/public on 8443) and routes to ports
         # that belong to no service (19999 -> :1234) are not touched.
         actual = parse_serve_status(SERVE_STATUS)
@@ -204,7 +204,7 @@ class TestForeignRoutes:
     exposes a service -- the card must say so instead of showing 'local'."""
 
     def test_route_to_service_port_on_unmanaged_port_reported(self, tmp_path):
-        m = _manifest(tmp_path, port=8000, id="munin", match=["munin.app"])
+        m = _manifest(tmp_path, port=8000, id="notes-app", match=["notes-app.app"])
         actual = {443: "http://127.0.0.1:8000", 18000: "http://127.0.0.1:8000", 19999: "http://127.0.0.1:1"}
         assert foreign_routes(m, actual) == [443]
 

@@ -16,13 +16,13 @@ def test_default_has_every_widget_once():
 def test_valid_layout_round_trips():
     data = {"widgets": [{"id": "events", "size": "full", "hidden": False},
                         {"id": "stats", "size": "half", "hidden": True}],
-            "pinned": ["storytime", "munin"]}
+            "pinned": ["storyapp", "notes-app"]}
     layout = parse_layout(data)
     assert [w["id"] for w in layout["widgets"]][:2] == ["events", "stats"]
     # widgets missing from a stored layout (e.g. added later) are appended
     assert {w["id"] for w in layout["widgets"]} == set(WIDGETS)
     assert layout["widgets"][1] == {"id": "stats", "size": "half", "hidden": True}
-    assert layout["pinned"] == ["storytime", "munin"]
+    assert layout["pinned"] == ["storyapp", "notes-app"]
 
 
 @pytest.mark.parametrize("bad", [
@@ -35,7 +35,7 @@ def test_valid_layout_round_trips():
     {"pinned": ["<script>"]},
     {"pinned": ["a", "a"]},
     {"pinned": [f"s{i}" for i in range(31)]},
-    {"pinned": "storytime"},
+    {"pinned": "storyapp"},
     {"other": 1},
     [],
 ])

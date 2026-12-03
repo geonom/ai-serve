@@ -149,7 +149,7 @@ class TestAnthropicKeyHeader:
 
 
 class TestDnsRebindingAndCrossSite:
-    """Found 2026-10-23 while building V-Noveller's MCP endpoint: this machine and the owner's devices need no
+    """Found 2026-10-23 while building Novel-App's MCP endpoint: this machine and the owner's devices need no
     credential, so a web page could act as them –
     - DNS rebinding: evil.example re-points its name at 127.0.0.1 (or this machine's tailnet IP). The browser treats
       the requests as same-origin: GETs then carry no Origin, only Host = evil.example – it could read logs and

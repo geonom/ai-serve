@@ -30,17 +30,19 @@ The installer fetches the right llama.cpp build for this machine and offers a ba
 It looks at the GPU memory (on a Mac: the part of the RAM the GPU may use), the RAM and the free disk space and
 suggests what fits; the suggestions are the defaults when it asks. `./ai-serve offers` shows them with the reasons,
 `./install.sh --recommended --yes` takes them without asking.
-llama.cpp, Gemma, Iris and the ComfyUI models are pinned and checked by sha256; Chatterbox and Whisper are fetched by
+Every plugin offer is cloned from its own repository (`github.com/geonom/ai-serve-<kind>`). llama.cpp, Gemma, Iris,
+the ComfyUI models and the vision models are pinned and checked by sha256; Chatterbox and Whisper are fetched by
 their own libraries from Hugging Face (current version, not pinned). Sizes are estimates:
 
 | Offer | What | Approx. size |
 |---|---|---|
 | Gemma 4 12B, E4B or E2B (quantization-aware 4-bit) | Language model that also understands images (12B from ~12 GB on the GPU, on a Mac from 24 GB RAM) | 6.9 / 5.2 / 3.6 GB |
 | Chatterbox Multilingual | Text-to-speech with voice cloning (through MLX on a Mac) | 3–7 GB |
-| Piper ([ai-serve-piper](https://github.com/geonom/ai-serve-piper), cloned by the installer) | Fast text-to-speech on the CPU, fixed voices (German, English; more in *Downloads*) – suggested instead of Chatterbox without a GPU and on Macs with 16 GB | 0.3 GB |
+| Piper ([ai-serve-piper](https://github.com/geonom/ai-serve-piper)) | Fast text-to-speech on the CPU, fixed voices (German, English; more in *Downloads*) – suggested instead of Chatterbox without a GPU and on Macs with 16 GB | 0.3 GB |
 | Whisper (WhisperX small) | Speech-to-text; telling speakers apart with pyannote needs a free Hugging Face token (below) | 2–8 GB |
 | Iris-3B Turbo | Images from text descriptions (stable-diffusion.cpp) | 5.5 GB |
-| ComfyUI (image-serve) | Editing images by instruction, style transfer (Qwen-Image-Edit 2511), FLUX.2 [klein] 4B, Z-Image Turbo; MOSS-Image (text in images, placing things in boxes) as a later download. With 8–12 GB on the GPU and on a Mac only Z-Image + klein (Qwen-Image-Edit's fp8 text encoder doesn't run on Metal) | ~35 GB (8–12 GB GPU, Mac: ~18.5 GB) |
+| ComfyUI ([ai-serve-image](https://github.com/geonom/ai-serve-image)) | Editing images by instruction, style transfer (Qwen-Image-Edit 2511), FLUX.2 [klein] 4B, Z-Image Turbo; MOSS-Image (text in images, placing things in boxes) as a later download. With 8–12 GB on the GPU and on a Mac only Z-Image + klein (Qwen-Image-Edit's fp8 text encoder doesn't run on Metal) | ~35 GB (8–12 GB GPU, Mac: ~18.5 GB) |
+| Faces and objects in photos ([ai-serve-vision](https://github.com/geonom/ai-serve-vision)) | YuNet + AuraFace, `/v1/vision/analyze` -- offered, not suggested | 0.5 GB |
 
 Telling speakers apart: with Whisper it uses pyannote's model, which is gated on Hugging Face – accept its terms on
 <https://huggingface.co/pyannote/speaker-diarization-community-1> and put `HF_TOKEN=<your token>` into
@@ -120,13 +122,14 @@ What has actually been run, as of this release (one NVIDIA Linux machine, one Ap
 |---|---|---|---|
 | `./install.sh` on a clean copy, Gemma 4, chat with images | ✅ | ✅ Gemma 4 12B and E4B, chat with an image (M5 Pro, 24 GB) | AMD / Vulkan / CPU: not tried |
 | Chatterbox (TTS), Whisper (STT) offers in `./ai-serve setup` | engines run here; the offers themselves not run on a clean machine | Whisper ✅ (first call ~100 s, then ~1 s); Chatterbox (MLX) ✅ ~3 s for 5 s of speech (first load ~30 s) | – |
-| Iris (sd-serve) | ✅ clean setup, Vulkan build | ✅ 1024×1024 in ~24 s (first ~50 s), ~6.4 GB | – |
-| ComfyUI (image-serve): Z-Image, Qwen-Image-Edit, style transfer, MOSS | ✅ clean setup | not tried (int8/fp8 weights are made for CUDA; may be slow or fail) | – |
-| Video (image-serve): LTX-2.5 text/picture → video with sound, Wan 2.2 picture → video, prompt writer | ✅ through the gateway (`/v1/video/jobs`, Playground); not on a clean setup | not tried | – |
-| Faces in photos (vision-serve: YuNet + AuraFace) | ✅ through the gateway, CUDA and CPU | not tried (CPU should work) | – |
-| Downloads from the Playground / dashboard | ✅ ComfyUI model bundle; TTS/STT/Iris items unit-tested only | – | – |
+| Iris (ai-serve-sd) | ✅ clean setup, Vulkan build | ✅ 1024×1024 in ~24 s (first ~50 s), ~6.4 GB | – |
+| ComfyUI (ai-serve-image): Z-Image, Qwen-Image-Edit, style transfer, MOSS | ✅ clean setup | not tried (int8/fp8 weights are made for CUDA; may be slow or fail) | – |
+| Video (ai-serve-image): LTX-2.5 text/picture → video with sound, Wan 2.2 picture → video, prompt writer | ✅ through the gateway (`/v1/video/jobs`, Playground); not on a clean setup | not tried | – |
+| Faces in photos (ai-serve-vision: YuNet + AuraFace) | ✅ through the gateway, CUDA and CPU; ✅ fresh clone through the setup offer `vision-faces` (faces found in test photos) | not tried (CPU should work) | – |
+| Downloads from the Playground / dashboard | ✅ ComfyUI model bundle; ✅ a Piper voice (TTS item) through the dashboard API, then spoken; STT/Iris items unit-tested only | – | – |
 | More machines (Tailscale) | ✅ | ✅ (as a device: Metal llama.cpp, model sent, chat through the coordinator) | Raspberry Pi, Android/Termux, WireGuard etc.: not tried |
 | `./ai-serve plugin add <git-url>` | ✅ with [ai-serve-strata](https://github.com/geonom/ai-serve-strata) and [ai-serve-piper](https://github.com/geonom/ai-serve-piper) (cloned, manifest checked, setup.sh) | – | – |
+| Plugins in repositories of their own (2026-12-03) | ✅ fresh clone: `plugin add` of ai-serve-tts, -stt, -image, -sd, -vision (cloned, manifest checked); ✅ `plugin adopt` of a bundled folder after a pull (code back, venv and models kept); install by a click: unit- and contract-tested | – | – |
 | Piper (CPU speech) through ai-serve-piper | ✅ fresh copy: plugin add, voice downloaded from the dashboard API, speech via `/v1/audio/speech` | ✅ through the setup offer, ~1 s per sentence | Raspberry Pi: not tried |
 | Strata through the ai-serve-strata plugin | ✅ (two NVIDIA cards, 96 GB RAM) | not tried | – |
 

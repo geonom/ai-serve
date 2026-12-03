@@ -1,14 +1,14 @@
 """When a gateway request finds its model already running (model_manager._load_locked's reuse loop).
 
-Found live 2026-11-01: V-Noveller's gateway chats (no ctx_size given, so the gateway's default 32000) found
-llm-benchy's Qwen3.8 on port 8092, started by benchy through /api/start with ctx 8192 and driven on its own port.
+Found live 2026-11-01: Novel-App's gateway chats (no ctx_size given, so the gateway's default 32000) found
+model-bench's Qwen3.8 on port 8092, started by model-bench through /api/start with ctx 8192 and driven on its own port.
 The reuse loop counted it idle (no gateway requests in flight) and restarted it with the larger context -- twice, the
-second time while it was still loading -- and benchy's trials failed. Rules now:
+second time while it was still loading -- and model-bench's trials failed. Rules now:
 - no ctx_size given -> any running context is fine (the default is only for new loads);
 - an instance someone started through /api/start, or one adopted after a restart, is never restarted by the gateway;
 - an instance that is busy (its own /slots, not only gateway requests) or still loading is never restarted.
 If such an instance can't hold an explicitly asked ctx_size, the request gets an instance of its own (or the usual
-507 when there is no room) -- never squeezed into it (V-Noveller: it would overflow and skew benchy's timings).
+507 when there is no room) -- never squeezed into it (Novel-App: it would overflow and skew model-bench's timings).
 Asking only for more slots is served by the running instance as it is."""
 import asyncio
 
@@ -99,8 +99,8 @@ def test_a_smaller_or_equal_context_reuses(instance):
 
 
 def test_a_loading_instance_counts_as_busy_for_manual_stops_too():
-    """2026-11-01: benchy's unload_all?gpu_id=0 stopped the gateway's Qwen3.8 load halfway (its /slots don't answer
-    while loading, so it looked idle) -- "crashed during startup" for V-Noveller's request."""
+    """2026-11-01: model-bench's unload_all?gpu_id=0 stopped the gateway's Qwen3.8 load halfway (its /slots don't answer
+    while loading, so it looked idle) -- "crashed during startup" for Novel-App's request."""
     assert asyncio.run(mm.is_port_busy(1, {"loading": True, "active_requests": 0})) is True
 
 

@@ -13,7 +13,7 @@ from backend.services.domain import ServiceManifest
 D = "apps.example.org"
 
 
-def manifest(id="pv-calc", identity="multi", ui=True, port=5180, **over):
+def manifest(id="solar-calc", identity="multi", ui=True, port=5180, **over):
     d = {"id": id, "name": "Sonnenrechner", "description": "Häuser durchrechnen", "command": ["./serve.sh"],
          "port": port, "bind": "127.0.0.1", "match": ["vite"], "identity": identity, "ui": ui}
     d.update(over)
@@ -23,7 +23,7 @@ def manifest(id="pv-calc", identity="multi", ui=True, port=5180, **over):
 
 
 def share(**over):
-    s = {"app": "pv-calc", "name": "sonne", "groups": ("apps",), "users": ()}
+    s = {"app": "solar-calc", "name": "sonne", "groups": ("apps",), "users": ()}
     s.update(over)
     return Share(**s)
 
@@ -54,8 +54,8 @@ def test_names_and_principals():
         with pytest.raises(DoorError):
             check_share(manifest(), share(name=bad), owner="alex", taken={})
     with pytest.raises(DoorError, match="already belongs"):
-        check_share(manifest(), share(), owner="alex", taken={"sonne": "storytime"})
-    check_share(manifest(), share(), owner="alex", taken={"sonne": "pv-calc"})  # its own name
+        check_share(manifest(), share(), owner="alex", taken={"sonne": "storyapp"})
+    check_share(manifest(), share(), owner="alex", taken={"sonne": "solar-calc"})  # its own name
     for bad in [share(groups=(), users=()), share(groups=("a b",)), share(users=("x;y",))]:
         with pytest.raises(DoorError):
             check_share(manifest(), bad, owner="alex", taken={})
@@ -67,19 +67,19 @@ def test_never_the_dashboard():
 
 
 def test_parse_shares():
-    shares, errors = parse_shares({"pv-calc": {"name": "sonne", "groups": ["apps"]},
+    shares, errors = parse_shares({"solar-calc": {"name": "sonne", "groups": ["apps"]},
                                    "x": {"name": 3}, "y": "nope"})
-    assert list(shares) == ["pv-calc"] and shares["pv-calc"].users == ()
+    assert list(shares) == ["solar-calc"] and shares["solar-calc"].users == ()
     assert len(errors) == 2
 
 
 def test_routes_doc_rechecks():
-    ms = {"pv-calc": manifest(), "story": manifest(id="story", identity="single", port=8008)}
-    shares = {"pv-calc": share(), "story": share(app="story", name="story", groups=("apps",)),
+    ms = {"solar-calc": manifest(), "story": manifest(id="story", identity="single", port=8008)}
+    shares = {"solar-calc": share(), "story": share(app="story", name="story", groups=("apps",)),
               "gone": share(app="gone", name="gone")}
     doc, errors = routes_doc(shares, ms, owner="alex")
     assert doc == {"routes": [{"name": "sonne", "upstream": "http://127.0.0.1:5180", "groups": ["apps"], "users": [],
-                               "app": "pv-calc", "title": "Sonnenrechner", "description": "Häuser durchrechnen"}]}
+                               "app": "solar-calc", "title": "Sonnenrechner", "description": "Häuser durchrechnen"}]}
     assert set(errors) == {"story", "gone"}
 
 
@@ -90,9 +90,9 @@ def test_identity_env():
 
 
 def test_routes_carry_maturity():
-    m = ServiceManifest(id="pv-calc", name="S", description="d", project_dir=Path("/x"), command=("./s",), env={},
+    m = ServiceManifest(id="solar-calc", name="S", description="d", project_dir=Path("/x"), command=("./s",), env={},
                         port=5180, bind="127.0.0.1", match=("v",), identity="multi", maturity="beta")
-    doc, _ = routes_doc({"pv-calc": share()}, {"pv-calc": m}, owner="alex")
+    doc, _ = routes_doc({"solar-calc": share()}, {"solar-calc": m}, owner="alex")
     assert doc["routes"][0]["maturity"] == "beta"
 
 
@@ -105,7 +105,7 @@ def test_a_renamed_share_keeps_its_old_address_as_a_redirect():
     assert errors == {} and doc["routes"][0]["previous"] == ["spielwiese"]
     assert s.to_dict()["previous"] == ["spielwiese"]
     # no previous names: the route stays as before (the door compares the routes)
-    doc, _ = routes_doc({"pv-calc": share()}, {"pv-calc": manifest()}, owner="alex")
+    doc, _ = routes_doc({"solar-calc": share()}, {"solar-calc": manifest()}, owner="alex")
     assert "previous" not in doc["routes"][0] and "previous" not in share().to_dict()
 
 
@@ -117,6 +117,6 @@ def test_previous_names_follow_the_rules_and_are_never_someone_elses():
     m = manifest(id="playground")
     with pytest.raises(DoorError):   # an old name that is another share's address
         check_share(m, share(app="playground", name="playground", previous=("sonne",)), owner="alex",
-                    taken={"sonne": "pv-calc"})
+                    taken={"sonne": "solar-calc"})
     with pytest.raises(DoorError):   # or its own
         check_share(m, share(app="playground", name="playground", previous=("playground",)), owner="alex", taken={})

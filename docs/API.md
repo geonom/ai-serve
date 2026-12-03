@@ -1,7 +1,8 @@
 # 🦙 AI-Serve Dashboard API Guide
 
 > Engines named below (OmniVoice, CosyVoice, Qwen3-TTS, VoxCPM, Nemotron, MOSS …) are only there once their plugin
-> provider is set up; the installer offers Chatterbox and Whisper. Everything here was exercised on the developer's
+> provider is set up; the installer offers some of them (see the README's offers).
+> Errors on `/v1` carry `detail` and OpenAI's `error` object; what is promised is in `docs/contracts/v1.md`. Everything here was exercised on the developer's
 > NVIDIA Linux machine – see the README's *Status* for what has been tried elsewhere.
 
 The AI-Serve Dashboard provides a RESTful API to manage multiple `llama-server` instances programmatically.
@@ -227,7 +228,7 @@ starts by itself when the copy is done. It stays until stopped (`DELETE /api/clu
 
 ### 8.1. Model servers from plugins (e.g. Strata)
 Other OpenAI-compatible servers come from `llm` plugins (`docs/plugins.md`) — e.g. **Strata** through its adapter
-(the separate `strata-plugin` app). The gateway knows none of them by name:
+(the plugin [ai-serve-strata](https://github.com/geonom/ai-serve-strata)). The gateway knows none of them by name:
 
 * `GET /v1/llm/models` lists their models with `where: [{"place": "plugin", "plugin", "name", "state": stopped |
   loading | ready}]` and `exclusive: true` for a plugin that owns every GPU while it runs.
@@ -283,7 +284,7 @@ Generates speech. Engine-agnostic — `engine` selects the backend; a caller tha
 | `"chatterbox"` | **Chatterbox-Multilingual** — clone + expressiveness knobs (`exaggeration` / `cfg_weight`). 23 languages incl. German. Output carries an inaudible Perth watermark. | tts-serve | MIT |
 | `"voxcpm"` | **VoxCPM2** on Nano-vLLM — clone (`variant` `reference` / `prompt`), batches concurrent requests, fastest per word. | tts-serve | Apache-2.0 |
 
-Every engine runs in **tts-serve** (`~/projects/tts-serve`, port 8050), a separate service this gateway forwards to and starts on demand; aliases (e.g. `cosy`, `chatter`, `qwen3tts`) come from its provider manifests. If tts-serve is unavailable, TTS answers **503**. Engine-specific validation errors from tts-serve come back as 400 with its message. Setting up an engine: `providers/<id>/setup.sh` in tts-serve.
+Every engine runs in the plugin **ai-serve-tts** (`plugins/ai-serve-tts`, port 8050), a separate service this gateway forwards to and starts on demand; aliases (e.g. `cosy`, `chatter`, `qwen3tts`) come from its provider manifests. If tts-serve is unavailable, TTS answers **503**. Engine-specific validation errors from tts-serve come back as 400 with its message. Setting up an engine: `providers/<id>/setup.sh` in tts-serve.
 
 * Common body fields: `text` (str), `language` (str, e.g. `"en"`, `"de"` — mapped to the full name for `engine="qwen3"`; passed as-is otherwise; **ignored by CosyVoice**, which infers it), `engine` (omit for the default), `response_format` (`"json"` or `"binary"`), `keep_alive` (int, default 300).
 * `engine="cosyvoice"` `variant`: `"zero_shot"` (default, clone; uses `ref_text` — a `voices/` preset's `.txt` sidecar or `DEFAULT_TTS_VOICE`'s automatically — but **transparently switches to `cross_lingual`** when there's no substantial `ref_text`, and the worker also retries via `cross_lingual` if `inference_zero_shot` hits its short-input crash), `"instruct"` (clone **+** free-form `instruct`; the one to use for "clone this voice but slower/angrier"), `"cross_lingual"` (clone from the reference **audio alone**, no `ref_text`; robust to any input length). With no reference at all, the default voice is cloned.
@@ -306,7 +307,7 @@ Recent TTS log lines, engine-agnostic: the TTS-related tail of `backend.log` (fo
 
 **POST** `/api/tts/unload` (legacy path for OmniVoice) · **POST** `/api/tts/{engine}/unload` (a tts-serve engine, e.g. `/api/tts/cosyvoice/unload`; `?force=true` to unload while busy, otherwise 409) → `{"status": "unloaded" | "already unloaded"}`.
 
-**POST** `/api/coordination/gpu-preflight` — body `{purpose, gpu, need_mb}` → `{"free_mb"}`. Asked by tts-serve and stt-serve before a model loads: 507 while Strata holds the GPUs; for a non-TTS purpose short on room, idle tts-serve engines on that GPU are unloaded first; otherwise reports the GPU's free VRAM.
+**POST** `/api/coordination/gpu-preflight` — asked by every GPU plugin before it loads a model; body, answer and rules in `docs/plugins.md` ("GPU: asking before loading").
 
 **GET** `/api/stt/diarize/backends`
 Reports which `diarize_backend` values are actually usable right now — `{backends: {whisperx: {available, loaded, description}, nemotron: {available, loaded, description}}}`. `nemotron.available` is `false` (with a setup hint in `description`) until `scripts/setup_nemotron_diarize.sh` has been run.
@@ -314,9 +315,9 @@ Reports which `diarize_backend` values are actually usable right now — `{backe
 ---
 
 **POST** `/api/stt/transcribe`
-Transcribes audio using WhisperX. **All STT runs in stt-serve** (`~/projects/stt-serve`, port 8060), which this gateway forwards to and starts on demand (503 if unavailable); `audio_path` is resolved here (inside `voices/` only) and sent on as base64. `audio_base64`, `audio_base64_list`, or `audio_path`, plus optional `diarize`.
+Transcribes audio using WhisperX. **All STT runs in the plugin ai-serve-stt** (`plugins/ai-serve-stt`, port 8060), which this gateway forwards to and starts on demand (503 if unavailable); `audio_path` is resolved here (inside `voices/` only) and sent on as base64. `audio_base64`, `audio_base64_list`, or `audio_path`, plus optional `diarize`.
 * Request body: `audio_base64`, `audio_base64_list` (list of str — several independently-encoded containers, each decoded on its own then concatenated as PCM before processing; useful for assembling one clip out of several short chunks, e.g. enough combined duration for a reliable speaker embedding), or `audio_path`; `keep_alive` (int, default 300); `diarize` (bool, default `false`) — label each turn with a speaker; `diarize_backend` (`"whisperx"` default, or `"nemotron"`) — which model does the diarizing, see below; `num_speakers` (exact count, most accurate if known), `min_speakers` / `max_speakers` (bounds, ignored if `num_speakers` is set); `language` (ISO 639-1, e.g. `"de"`) — pin the transcription language instead of WhisperX's own first-30s auto-detect, which is unreliable right after a cold model load (confirmed live: same German clip translated to fluent English on the first call after load, correct German on the next). `task="transcribe"` is always forced server-side regardless, so auto-detect drift can never silently turn into a translation.
-* `diarize_backend="whisperx"` (default): pyannote.audio via `whisperx.diarize`. `diarize_backend="nemotron"`: [nvidia/Nemotron-3-Diarization](https://huggingface.co/nvidia/Nemotron-3-Diarization) via an isolated-venv subprocess worker (`NEMOTRON_DIARIZE_PYTHON_BIN`, `scripts/setup_nemotron_diarize.sh`) -- needed because its transformers support is git-main-only as of integration, incompatible with pinning it alongside OmniVoice's own transformers requirement in this project's main `venv/`. Word-level alignment (for per-word speaker labels, not just per-segment) always runs via WhisperX regardless of which backend diarizes. **Does not support** `return_embeddings`/`known_speakers` (Nemotron doesn't produce comparable speaker embeddings -- a 400 if combined); `num_speakers`/`min_speakers`/`max_speakers` are honored only approximately (the model has no native "expect exactly N speakers" input -- detected speakers are ranked by total speaking duration and top-N kept, not a real clustering constraint the way pyannote's own `num_speakers` is). Verified live end-to-end (real two-speaker audio): correct speaker split at the true boundary, both cold-load (~36s, includes the ~100M-param HF download) and warm (~0.2s) calls.
+* `diarize_backend="whisperx"` (default): pyannote.audio via `whisperx.diarize`. `diarize_backend="nemotron"`: [nvidia/Nemotron-3-Diarization](https://huggingface.co/nvidia/Nemotron-3-Diarization) in a venv of its own (`nemotron/setup.sh` in ai-serve-stt) -- its transformers support is git-main-only. Word-level alignment (for per-word speaker labels, not just per-segment) always runs via WhisperX regardless of which backend diarizes. **Does not support** `return_embeddings`/`known_speakers` (Nemotron doesn't produce comparable speaker embeddings -- a 400 if combined); `num_speakers`/`min_speakers`/`max_speakers` are honored only approximately (the model has no native "expect exactly N speakers" input -- detected speakers are ranked by total speaking duration and top-N kept, not a real clustering constraint the way pyannote's own `num_speakers` is). Verified live end-to-end (real two-speaker audio): correct speaker split at the true boundary, both cold-load (~36s, includes the ~100M-param HF download) and warm (~0.2s) calls.
 * `diarize=true` speaker-identity fields: `return_embeddings` (bool, default `false`) — include a `speaker_embeddings: {label: [floats]}` dict in the response, one pyannote embedding (256 floats) per detected speaker, persistable and reusable across separate calls (diarization's own `SPEAKER_00`-style labels are only stable *within* one call); `known_speakers` (list of `{label, embedding}` — a roster to cosine-match detected speakers against, embeddings from a prior call's `return_embeddings` response); `match_threshold` (float, default `0.7`) — minimum cosine similarity to count as a match. A match **replaces** the generic label everywhere in the response (segments and `transcript`); every segment also gets explicit `similarity` (best score, populated even below threshold) and `matched`/`matched_label` fields, so a caller never has to infer a match from the label string alone.
 * Response: `transcript` (str — plain text normally; `"SPEAKER_00: ...\nSPEAKER_01: ..."` per turn when `diarize=true`, using matched labels where applicable) and `segments` (list of `{start, end, text}`, plus `speaker`/`similarity`/`matched`/`matched_label` per entry when diarized). `duration_s` (float) is always included when computable. When `diarize=true`, `segments` are **speaker turns**, not raw whisper segments — WhisperX's own segmentation routinely spans a speaker change (confirmed live: two speakers back-to-back with no silence gap came back as one segment), so diarization runs WhisperX's word-alignment step first and regroups by per-word speaker; the `.txt` sidecar written for `audio_path` (used elsewhere as a TTS reference's `ref_text`) always gets the plain unlabeled transcript, never speaker prefixes.
 * `warning` (str, only present) when `return_embeddings`/`known_speakers` was requested on audio under ~8s — speaker embeddings are unreliable that short (confirmed: a real speaker can be missed entirely at 4s, clean separation only from ~8s on); the transcript itself is unaffected, only speaker-identity fields are suspect.
@@ -414,7 +415,7 @@ Dashboard-only (blocked through tunnels). Every direct child of `SERVICE_ROOTS` 
 
 ### 15. Model advice (which model for what)
 
-From an `advice` plugin (llm-benchy; contract in [`docs/plugins.md`](plugins.md#advice----which-language-model-for-what)).
+From an `advice` plugin (model-bench; contract in [`docs/plugins.md`](plugins.md#advice----which-language-model-for-what)).
 Scores, speed and GPU memory are measurements from the benchmark, not estimates.
 
 * **GET** `/v1/llm/advice/domains` → `{"data": [{id, kind: use_case|dimension, label, dimensions, languages, provider}]}`.
@@ -459,9 +460,9 @@ the model and starts it on demand. Not on `/public/v1` yet.
 curl -s localhost:8030/v1/video/jobs -H 'Content-Type: application/json' -d "{
   \"model\": \"ltx-2.5\", \"prompt\": \"The woman turns to the window and smiles\", \"seconds\": 4,
   \"image_base64\": \"$(base64 -w0 start.png)\"}"
-# -> {"id": "image-serve.ab12…", "status": "queued", "model": "ltx-2.5"}
-curl -s localhost:8030/v1/video/jobs/image-serve.ab12…            # until "status": "done"
-curl -so out.mp4 localhost:8030/v1/video/jobs/image-serve.ab12…/files/<name>
+# -> {"id": "comfyui.ab12…", "status": "queued", "model": "ltx-2.5"}
+curl -s localhost:8030/v1/video/jobs/comfyui.ab12…            # until "status": "done"
+curl -so out.mp4 localhost:8030/v1/video/jobs/comfyui.ab12…/files/<name>
 ```
 
 **Prompt writer** -- video models need long, concrete prompts; a chat model writes one from a short idea:

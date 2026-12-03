@@ -1,5 +1,5 @@
 """Stopping a non-streamed chat completion while it runs (2026-10-26, owner: "ai-serve should be able to cancel a
-non-streamed chat"). Found with V-Noveller: a json_schema chat looped, its client was stopped, but the gateway kept
+non-streamed chat"). Found with Novel-App: a json_schema chat looped, its client was stopped, but the gateway kept
 waiting for llama-server, which generated until max_tokens and held GPU 0 for minutes (every other model: 507).
 
 The handler's work runs as its own task. It ends early when

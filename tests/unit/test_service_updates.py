@@ -9,7 +9,7 @@ def test_only_apps_and_plugins_of_this_installation(tmp_path):
     root = tmp_path / "ai-serve"
     for d in ("apps/playground", "plugins/image-serve"):
         (root / d).mkdir(parents=True)
-    other = tmp_path / "Projekte" / "storytime"
+    other = tmp_path / "Projekte" / "storyapp"
     other.mkdir(parents=True)
     assert updates.part_of_installation(str(root / "apps/playground"), str(root))
     assert updates.part_of_installation(str(root / "plugins/image-serve"), str(root))

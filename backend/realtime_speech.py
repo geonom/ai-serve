@@ -1,4 +1,4 @@
-"""Speaking a realtime conversation in another language than English (2026-11-03, owner via V-Noveller).
+"""Speaking a realtime conversation in another language than English (2026-11-03, owner via Novel-App).
 
 LFM3-Omni's conversation voice has an English accent in German ("Leitschirmwörterin"); its own TTS template, which
 names the language, speaks clean German (Whisper: word-perfect). With `session.audio.output.language` (our extension

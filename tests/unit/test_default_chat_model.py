@@ -69,7 +69,7 @@ def test_without_the_configured_file_tiny_quants_are_avoided(running, monkeypatc
 
 def test_default_skips_files_on_a_drive_that_is_not_mounted(running, monkeypatch, tmp_path):
     # 2026-10-24: after a reboot the external SSD wasn't mounted; the configured default (a symlink onto it) was
-    # still picked, and every "default" chat failed -- V-Noveller found it. A real file of the family is used instead.
+    # still picked, and every "default" chat failed -- Novel-App found it. A real file of the family is used instead.
     gone = tmp_path / "unplugged"
     (tmp_path / "gemma-4-12b-it-qat-q4_0.gguf").symlink_to(gone / "gemma-4-12b-it-qat-q4_0.gguf")
     (tmp_path / "gemma-4-12B-it-qat-UD-Q4_K_XL.gguf").symlink_to(gone / "gemma-4-12B-it-qat-UD-Q4_K_XL.gguf")

@@ -1098,7 +1098,7 @@ _OPENAI_IMAGE_NAMES = frozenset({"default", "auto", "dall-e-2", "dall-e-3", "gpt
 
 
 def _with_model(answer: Any, entry: Dict[str, Any]) -> Any:
-    """Which model made the picture (2026-10-30, V-Noveller: an answer must say it -- a name the gateway didn't know
+    """Which model made the picture (2026-10-30, Novel-App: an answer must say it -- a name the gateway didn't know
     gets the default model, as OpenAI clients expect)."""
     if isinstance(answer, dict):
         answer.setdefault("model", entry["id"])
@@ -1117,7 +1117,7 @@ async def _image_target(model: Optional[str], task: str):
         return found
     entries, errors = await image_plugins.catalog()
     if model and model.strip().lower() not in _OPENAI_IMAGE_NAMES:
-        # Only OpenAI's own names (and "default") mean "the default model". 2026-10-30, V-Noveller: image-serve's
+        # Only OpenAI's own names (and "default") mean "the default model". 2026-10-30, Novel-App: image-serve's
         # manifest was refused for a while, so z-image-turbo and moss-* were unknown -- and silently became Iris,
         # byte for byte the same picture for both. A name we don't know is an error now: 503 while some image
         # plugin doesn't answer (it may be the one listing it), else 400.
@@ -1188,7 +1188,7 @@ async def openai_image_edit(
     image_list: Optional[List[UploadFile]] = File(None, alias="image[]"),
     prompt: Optional[str] = Form(None),  # required for edit and style
     model: Optional[str] = Form(None),
-    seed: Optional[int] = Form(None),   # extension: same seed + image + prompt = same result (Figurenwerkstatt)
+    seed: Optional[int] = Form(None),   # extension: same seed + image + prompt = same result (Figure-Workshop)
     # extension: edit | style (style: `reference` = the style image) | remove_background (no prompt; the image back
     # as a PNG with alpha -- cut-out figures) | upscale (no prompt; `scale` 2 or 4, the plugin's default otherwise)
     task: str = Form("edit"),

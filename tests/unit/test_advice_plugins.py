@@ -52,12 +52,12 @@ class FakeAdvice:
                                                               "weights": {"tools": 1.0, "robustness": 0.3}},
                 "language": body.get("language"), "ctx": 8192, "models": [MODEL, other, {"id": "x", "score": 7}],
                 "excluded": [{"id": "lucky.gguf", "score": 1.0, "reason": "too little data"}],
-                "notes": ["n"], "source": "llm-benchy", "data_as_of": "2026-10-25 10:00:00"})
+                "notes": ["n"], "source": "model-bench", "data_as_of": "2026-10-25 10:00:00"})
         return httpx.Response(404, json={"detail": path})
 
 
 def _manifest():
-    return ServiceManifest(id="llm-benchy", name="llm-benchy", description="d", project_dir=Path("/x"),
+    return ServiceManifest(id="model-bench", name="model-bench", description="d", project_dir=Path("/x"),
                            command=("./run.sh",), env={}, port=PORT, bind="127.0.0.1", match=("x",), identity="none",
                            ui=True, provides=parse_provides({"advice": {"catalog": "/v1/advice/catalog",
                                                                         "recommend": "/v1/advice/recommend"}}))
@@ -112,7 +112,7 @@ def test_recommendation_rows_are_checked_and_bad_ones_dropped():
 
 def test_domains_list_every_plugins_domains(fake):
     d = client.get("/v1/llm/advice/domains").json()
-    assert [r["id"] for r in d["data"]] == ["agentic", "tools"] and d["data"][0]["provider"] == "llm-benchy"
+    assert [r["id"] for r in d["data"]] == ["agentic", "tools"] and d["data"][0]["provider"] == "model-bench"
     assert "errors" in d
 
 

@@ -36,6 +36,8 @@ stop it in the dashboard (or set `STRATA_KEEP_ALIVE`).
    ./ai-serve plugin add https://github.com/geonom/ai-serve-strata   # clones into plugins/, runs its setup.sh after you confirm
    ```
 
+   (or in the dashboard: *Compute & models → Plugins → Strata → Install*)
+
 3. **Point it at Strata** in `plugins/ai-serve-strata/.env`:
 
    ```bash

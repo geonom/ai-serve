@@ -97,7 +97,7 @@ def _comfyui(m: Machine) -> Offer:
         size = 35.0 if m.nvidia else 32.0
     return Offer(id="image-comfyui", label="Image editing + more image models (ComfyUI)",
                  what=what,
-                 size_gb=size, license="Apache-2.0 (Modelle), GPL-3.0 (ComfyUI)",
+                 size_gb=size, license="Apache-2.0 (models), GPL-3.0 (ComfyUI)",
                  plugin="ai-serve-image", git="https://github.com/geonom/ai-serve-image", setup=("setup.sh", "--models", models))
 
 

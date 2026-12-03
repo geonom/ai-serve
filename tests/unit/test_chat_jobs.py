@@ -1,5 +1,5 @@
 """Stopping a non-streamed chat (2026-10-26, owner: "ai-serve should be able to cancel a non-streamed chat"):
-V-Noveller stopped a client whose json_schema chat had looped, but llama-server kept generating until max_tokens and
+Novel-App stopped a client whose json_schema chat had looped, but llama-server kept generating until max_tokens and
 held GPU 0 for minutes -- every other model got 507. Now the gateway stops the upstream call when the client goes away
 or when POST /v1/chat/cancel names the request's X-Request-Id."""
 import asyncio

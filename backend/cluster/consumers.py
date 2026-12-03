@@ -76,7 +76,7 @@ def attribute_vram(procs: Iterable[Tuple[int, int, int]], parents: Mapping[int, 
     return out
 
 
-# Used this recently = still working, never unloaded (2026-11-25, V-Noveller: a story run sends one Gemma call right
+# Used this recently = still working, never unloaded (2026-11-25, Novel-App: a story run sends one Gemma call right
 # after the other; a picture's make_room found Gemma idle in the milliseconds between two calls and stopped it while
 # the next call came in -- twice in one morning). The one asking for room gets the usual fast no and retries.
 # Not for the asker's own models: a plugin stamps its last use as a call starts, so its idle model would never give
@@ -349,7 +349,7 @@ class NeedBook:
 
     def on_gpu(self, purpose: str, declared: int, gpu: str) -> int:
         """The last resort when even the peak doesn't fit: what was seen on THIS GPU -- or, if nothing was, the
-        declared need. Found 2026-10-28 (V-Noveller): Qwen-Image-Edit peaked at 16754 MB on the 3090, where ComfyUI
+        declared need. Found 2026-10-28 (Novel-App): Qwen-Image-Edit peaked at 16754 MB on the 3090, where ComfyUI
         keeps every model cached; on the 16 GB 4060 Ti, where it offloads, that peak can never fit, and every edit
         got a 507 forever. A peak from a roomier card says what it uses when it can, not what it needs; a try here
         teaches this GPU's own peak (a plugin that runs out of memory retries elsewhere, docs/plugins.md)."""

@@ -8,12 +8,12 @@ Any local app can show up in the dashboard's **Apps & Services** page (status, s
 
 The dashboard scans every **direct child** of its service roots (`SERVICE_ROOTS`, default `./apps` and `./plugins` in the ai-serve folder) for a `llama-serve.service.json`. Hidden and symlinked directories are skipped.
 
-A project elsewhere can be added in ai-serve-ui's optional `services.json`; the same file can hide projects:
+A project elsewhere can be added in ai-serve's optional `services.json`; the same file can hide projects:
 
 ```json
 {
   "include": ["/opt/some-app"],
-  "exclude": ["storytime", "~/projects/old-project"]
+  "exclude": ["storyapp", "~/projects/old-project"]
 }
 ```
 
@@ -24,11 +24,11 @@ A project elsewhere can be added in ai-serve-ui's optional `services.json`; the 
 ```json
 {
   "$schema": "http://localhost:8030/api/services/manifest-schema",
-  "id": "storytime",
-  "name": "StoryTime",
-  "description": "Interactive stories with chat, images and TTS via the ai-serve-ui gateway.",
+  "id": "storyapp",
+  "name": "StoryApp",
+  "description": "Interactive stories with chat, images and TTS via the ai-serve gateway.",
   "command": ["./run.sh"],
-  "env": {"STORYTIME_PORT": "{port}"},
+  "env": {"STORYAPP_PORT": "{port}"},
   "port": 8008,
   "bind": "127.0.0.1",
   "match": ["main.py"],
@@ -45,7 +45,7 @@ A project elsewhere can be added in ai-serve-ui's optional `services.json`; the 
 | `env` | no | Extra environment for the start (`{port}` substituted). `PATH`, `LD_*`, `BASH_ENV`, `ENV`, `PYTHONSTARTUP`, `PYTHONHOME`, `NODE_OPTIONS`, `PERL5OPT`, … are refused. |
 | `port` | yes | Port the app listens on when started from the dashboard (1024–65535; not 8030 or ComfyUI's). Unique across services. |
 | `bind` | no | `127.0.0.1` (default), `localhost` or `::1` — **loopback only**. Who else may reach the app is chosen in the dashboard (section 4), never by the app; a manifest with `0.0.0.0`/`::` is refused. Make the app's host configurable (env var) and set it here via `env`. |
-| `match` | yes | Command-line fragments that identify the app's own processes (e.g. `main.py`, `benchy serve`, `munin.app`). Used to find running copies — also ones started in a terminal — and to make sure a stop only hits the app. Be specific: helper scripts in the same directory must **not** match. |
+| `match` | yes | Command-line fragments that identify the app's own processes (e.g. `main.py`, `model-bench serve`, `notes-app.app`). Used to find running copies — also ones started in a terminal — and to make sure a stop only hits the app. Be specific: helper scripts in the same directory must **not** match. |
 | `open_path` | no | Path the "Open" link and the tailnet URL point to (default `/`). |
 | `health_path` | no | If set, a GET there must answer < 500 for the instance to count as healthy. |
 | `tailnet_port` | no | HTTPS port on the tailnet when exposed (default `port + 10000`). 443, 8443 and 10000 are refused: Funnel could publish those. |
@@ -59,7 +59,7 @@ A project elsewhere can be added in ai-serve-ui's optional `services.json`; the 
 
 Unknown fields are an **error** (typos like `comand` would otherwise be silently ignored); keys starting with `_` or `$` are allowed for comments and `$schema`.
 
-What the start does: runs `command` in the project directory, in its own session (it survives a dashboard restart), output to ai-serve-ui's `logs/service-<id>.log`. The environment is the dashboard's minus its own secrets and Python environment (`PYTHONPATH`, `VIRTUAL_ENV`, its venv in `PATH`) — your script sets up its own interpreter. A start is refused while anything listens on `port`.
+What the start does: runs `command` in the project directory, in its own session (it survives a dashboard restart), output to ai-serve's `logs/service-<id>.log`. The environment is the dashboard's minus its own secrets and Python environment (`PYTHONPATH`, `VIRTUAL_ENV`, its venv in `PATH`) — your script sets up its own interpreter. A start is refused while anything listens on `port`.
 
 ## 3. Check it
 
@@ -101,8 +101,8 @@ There is no public level; publishing to the internet is only possible for the da
 
 An app that other people reach (through the door, `docs/identity.md`) must not run on a development server. Vite's
 dev server hands out **any file under the project root** -- people's data, `.env` files, the server code -- and its
-`fs.deny` guard was bypassed several times in 2025 (CVE-2025-30208 and after). The pattern (Liruna, Sonnenrechner,
-Kristallhelden, Dynasty since 2026-10-25):
+`fs.deny` guard was bypassed several times in 2025 (CVE-2025-30208 and after). The pattern (Reader-App, Sonnenrechner,
+Crystal-Game, Family-Game since 2026-10-25):
 
 - `serve.sh` builds the app (`vite build`, or for a plain-JS app a fresh copy of its pages/js/css/assets into
   `dist/`) and starts a small server of its own -- e.g. `server/prod.js` with `sdk/serve/prodServer.js` (copy it

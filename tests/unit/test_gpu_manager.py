@@ -156,8 +156,8 @@ def test_loading_llama_server_counts_as_busy(tmp_path, monkeypatch):
 
 
 def test_llama_server_used_directly_on_its_port_counts_as_busy(tmp_path, monkeypatch):
-    """llm-benchy talks to an /api/start-ed instance on its own port: no active_requests here, but /slots says it
-    is generating (2026-10-31: both GPUs at 95 % from benchy runs, the manager listed them as idle = evictable)."""
+    """model-bench talks to an /api/start-ed instance on its own port: no active_requests here, but /slots says it
+    is generating (2026-10-31: both GPUs at 95 % from model-bench runs, the manager listed them as idle = evictable)."""
     import types
     from backend.state import state
     import backend.model_manager as mm
@@ -344,7 +344,7 @@ def test_without_room_for_the_headroom_the_learned_peak_is_reserved(tmp_path, mo
 
 
 def test_a_peak_learned_on_a_roomier_gpu_does_not_refuse_forever(tmp_path, monkeypatch):
-    """2026-10-28 (V-Noveller): Qwen-Image-Edit learned 16754 MB on the 3090; on the 4060 Ti (15.3 GB at most) every
+    """2026-10-28 (Novel-App): Qwen-Image-Edit learned 16754 MB on the 3090; on the 4060 Ti (15.3 GB at most) every
     edit got a 507 forever. Without a peak of its own there, the declared need is tried; once this GPU has its own
     peak, that one counts."""
     import json
@@ -386,7 +386,7 @@ def test_confirm_measures_the_baseline_and_release_learns_the_peak(tmp_path, mon
 
 
 def _residue_case(tmp_path, monkeypatch, busy_after_release=False):
-    """2026-10-28, llm-benchy: Sketch-Cydonia-24B needed 15208 MB on the 4060 Ti, 14973 free; unloading stt-serve and
+    """2026-10-28, model-bench: Sketch-Cydonia-24B needed 15208 MB on the 4060 Ti, 14973 free; unloading stt-serve and
     ComfyUI freed nothing -- both processes kept their CUDA context (158 + 244 MB) -- and the load got a 507 that
     called them "pinned" (nobody had pinned them). Owner: stop such idle processes in a last round."""
     m = local.LocalGpuManager(str(tmp_path / "pins.json"))

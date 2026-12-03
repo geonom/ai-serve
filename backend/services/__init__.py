@@ -1,1 +1,1 @@
-"""Managing sibling apps (StoryTime, llm-benchy, ...): domain rules + runtime adapter."""
+"""Managing sibling apps (StoryApp, model-bench, ...): domain rules + runtime adapter."""

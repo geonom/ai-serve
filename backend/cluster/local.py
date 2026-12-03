@@ -205,7 +205,7 @@ class LocalGpuManager:
         out: List[Consumer] = []
         live = [(port, info) for port, info in list(state.managed_processes.items())
                 if info.get("process") and info["process"].poll() is None]
-        # active_requests counts only calls through this gateway; a client on the instance's own port (llm-benchy
+        # active_requests counts only calls through this gateway; a client on the instance's own port (model-bench
         # after /api/start) shows up only in its /slots -- asked in parallel, 0.5 s each at most
         working = await asyncio.gather(*(model_manager.is_port_busy(port, info) for port, info in live))
         for (port, info), generating in zip(live, working):

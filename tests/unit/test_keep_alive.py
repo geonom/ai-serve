@@ -1,6 +1,6 @@
 """Idle stops and adoption (model_manager.reset_keep_alive, remember_origin, scan_existing_llama_servers).
 
-Found live 2026-11-01: after a gateway restart, llm-benchy's /api/start-ed Qwen3.8 (port 8092, driven on its own port)
+Found live 2026-11-01: after a gateway restart, model-bench's /api/start-ed Qwen3.8 (port 8092, driven on its own port)
 was adopted -- and adoption gives every instance a 300 s idle timer, which /api/start never does. The timer waited
 while /slots said busy and then stopped it at the first instant between two trials; 34 trials failed. Rules now:
 - an idle stop needs the instance idle for the whole keep-alive time (busy seen at any poll starts it over);

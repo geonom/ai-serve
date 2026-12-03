@@ -1,5 +1,5 @@
-"""Dashboard "Services" tab: overview, start, stop and open sibling apps (StoryTime,
-llm-benchy, ...). Rules in backend/services/domain.py, OS access in runtime.py.
+"""Dashboard "Services" tab: overview, start, stop and open sibling apps (StoryApp,
+model-bench, ...). Rules in backend/services/domain.py, OS access in runtime.py.
 
 GET  /api/services                 registered services, status, running instances
 POST /api/services/{id}/start      start on the manifest's port (409 if occupied)

@@ -82,7 +82,7 @@ class TestPlanRoom:
         assert not plan_room(0, 15000, gpus, fresh, att, requester="comfyui").ok   # Gemma stays protected
 
     def test_used_in_the_last_20_s_is_never_unloaded(self):
-        """2026-11-25 (V-Noveller): a story run sends Gemma calls back to back; a picture's make_room caught Gemma
+        """2026-11-25 (Novel-App): a story run sends Gemma calls back to back; a picture's make_room caught Gemma
         idle between two calls and stopped it while the next one arrived. Used < RECENT_USE_S ago = busy."""
         import time
         from backend.cluster.consumers import RECENT_USE_S
@@ -276,7 +276,7 @@ class TestNeedBook:
         assert b.minimum("never-seen", 1500) == 1500
 
     def test_peaks_are_also_kept_per_gpu(self):
-        """2026-10-28 (V-Noveller): Qwen-Image-Edit peaked at 16754 MB on the 3090 (ComfyUI caches when it can); on
+        """2026-10-28 (Novel-App): Qwen-Image-Edit peaked at 16754 MB on the 3090 (ComfyUI caches when it can); on
         the 4060 Ti that could never fit. A GPU without a peak of its own falls back to the declared need."""
         b = NeedBook()
         b.observe("image:qwen-image-edit", 16754, gpu="GPU-3090")

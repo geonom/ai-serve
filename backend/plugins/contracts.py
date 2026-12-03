@@ -56,7 +56,7 @@ CAPABILITIES: Dict[str, Dict[str, Any]] = {
     "realtime": {"required": ("catalog", "realtime"), "optional": (), "list": "data"},
     # access for other people (the door): the gateway pushes the owner's shares, reads status
     "access": {"required": ("shares",), "optional": ("status", "security", "people"), "list": None, "no_gpu": True},
-    # model advice (2026-10-25, first plugin: llm-benchy): which language models suit a domain under speed / memory
+    # model advice (2026-10-25, first plugin: model-bench): which language models suit a domain under speed / memory
     # limits, from measurements; catalog = the domains it can rank for, `recommend` ranks (normalize_recommendation)
     "advice": {"required": ("catalog", "recommend"), "optional": (), "list": "data", "no_gpu": True},
 }

@@ -3,7 +3,7 @@ import { exportJWK, generateKeyPair, SignJWT, type JSONWebKeySet } from "jose";
 import { beforeAll, describe, expect, it } from "vitest";
 import { identify, isLoopback, Unauthenticated } from "./llamaServeIdentity";
 
-const APP = "pv-calc";
+const APP = "solar-calc";
 const ISS = "https://apps.example";
 let key: CryptoKey, other: CryptoKey, jwks: JSONWebKeySet;
 
@@ -51,7 +51,7 @@ describe("identify", () => {
 
   const bad: Record<string, () => Promise<string>> = {
     "other key": () => token({}, other),
-    "other app": () => token({ aud: "storytime" }),
+    "other app": () => token({ aud: "storyapp" }),
     expired: () => token({ exp: Math.floor(Date.now() / 1000) - 120 }),
     "wrong issuer": () => token({ iss: "https://evil.example" }),
     "no sub": () => token({ sub: undefined }),

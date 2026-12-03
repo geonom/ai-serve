@@ -7,6 +7,9 @@
     ./ai-serve offers                     what setup can install, with sizes and what is suggested here
     ./ai-serve plugin add <git-url> [--name N]   another app or plugin from a git repository
     ./ai-serve plugin list
+    ./ai-serve plugin adopt [<folder> | --all]   a plugins/<x>-serve folder from the time plugins came bundled becomes a
+                                          clone of its own repository (its venv, models and data stay)
+    ./ai-serve model add <address> [--file F] [--mmproj auto|none|<path>]   a GGUF model from Hugging Face
     ./ai-serve start [-d [--open]]        the gateway (http://localhost:8030); -d: in the background, --open: then the dashboard
     ./ai-serve stop [--all]               stop it (--all: also the apps it started and every loaded model)
     ./ai-serve restart | status

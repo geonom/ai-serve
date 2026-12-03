@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { createDoorSession } = require('./door-session.js');
 
-const ORIGIN = 'https://storytime.apps.example.org';
+const ORIGIN = 'https://storyapp.apps.example.org';
 const ok = (body = 'ok') => ({ status: 200, type: 'basic', ok: true, body });
 const redirected = () => ({ status: 0, type: 'opaqueredirect', ok: false });
 

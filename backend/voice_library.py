@@ -1,4 +1,4 @@
-"""Each person's own TTS voices (2026-10-24, owner via V-Noveller: voices per person belong in ai-serve, not in every
+"""Each person's own TTS voices (2026-10-24, owner via Novel-App: voices per person belong in ai-serve, not in every
 app). A person = the `X-AI-Serve-Person` header an app sends (the door's `sub` of whoever uses it); without it, the
 owner -- like every gateway call from this machine. A voice = an uploaded clip (normalised to 24 kHz mono WAV) +
 transcript + label, stored in VOICE_LIBRARY_DIR/<sha256(person)[:32]>/<id>.{wav,txt,json}; its id `my:<hex>` only

@@ -1,4 +1,4 @@
-# Identity standard for ai-serve-ui apps (v1)
+# Identity standard for ai-serve apps (v1)
 
 How an app learns **who** is using it, and how it keeps every person's data separate —
 so the owner can let people they know use selected apps from anywhere, without any app
@@ -76,7 +76,7 @@ Both SDKs do this (`_this_machine` / `thisMachine`).
 
 Until an app has moved behind the door, apps reached via the dashboard's Tailscale levels
 receive `Tailscale-User-Login` (set by Tailscale Serve, which strips client-supplied
-copies). Apps may keep using it in the meantime, as Munin does — but link it to an internal
+copies). Apps may keep using it in the meantime, as Notes-App does — but link it to an internal
 user, never store data under the login string itself, so switching to `sub` later is a
 one-line mapping.
 
@@ -108,8 +108,8 @@ are for logging and display only.
    page is never reloaded. It checks the login on `/.door-probe` (no app serves it; 404 from
    the app = signed in, redirect/401 from the door = not). A service worker must leave
    `/.door-*` alone. Not covered: XMLHttpRequest, EventSource, WebSocket. Tests:
-   `node --test sdk/door/door-session.test.mjs`. Used by Playground, StoryTime, Sonnenrechner,
-   Liruna, Detektiv, Kristallhelden; after changing the SDK, copy it into each again.
+   `node --test sdk/door/door-session.test.mjs`. Used by Playground, StoryApp, Sonnenrechner,
+   Reader-App, Detektiv, Crystal-Game; after changing the SDK, copy it into each again.
 
 ## 4. The manifest field `identity`
 
@@ -142,8 +142,8 @@ someone other than the owner.
 - [ ] **uvicorn apps:** start without proxy headers (`--no-proxy-headers` / `uvicorn.run(..., proxy_headers=False)`).
       uvicorn trusts `X-Forwarded-For` from 127.0.0.1 by default, and Tailscale Serve and the owner gate connect
       from 127.0.0.1 and send it -- the SDK then sees the tailnet address instead of loopback and refuses the owner
-      (found 2026-10-23: StoryTime answered 401 over Serve). The door is unaffected (its signed token decides).
+      (found 2026-10-23: StoryApp answered 401 over Serve). The door is unaffected (its signed token decides).
 - [ ] **Vite apps:** put `sdk/vite/servePolicy.js` first in `plugins` (`servePolicyPlugin({...})`). Vite's dev
-      server hands out *any* file under the project root -- found 2026-10-17: TrioLingo served
+      server hands out *any* file under the project root -- found 2026-10-17: Language-App served
       `data/users/*/state.json` and `scripts/deploy.env` (FTP credentials). Keep per-person data out of
       what the server can reach in any case.

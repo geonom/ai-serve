@@ -25,7 +25,7 @@ OTHER = ec.generate_private_key(ec.SECP256R1())
 JWK = json.loads(jwt.algorithms.ECAlgorithm.to_jwk(KEY.public_key()))
 JWK.update(kid="k1", alg="ES256", use="sig")
 JWKS = {"keys": [JWK]}
-APP = "pv-calc"
+APP = "solar-calc"
 ISS = "https://apps.example"
 
 
@@ -79,7 +79,7 @@ def test_no_header_from_elsewhere_is_nobody():
 
 @pytest.mark.parametrize("bad", [
     lambda: token(key=OTHER),                       # signed by someone else
-    lambda: token(aud="storytime"),                 # meant for another app
+    lambda: token(aud="storyapp"),                 # meant for another app
     lambda: token(exp=int(time.time()) - 120),      # expired (beyond the 30 s clock-skew leeway)
     lambda: token(iss="https://evil.example"),      # wrong issuer
     lambda: token(sub=None),                        # no person

@@ -60,7 +60,7 @@ So:
   `/v1/images/…`) and treat ai-serve's additions (`/v1/llm/models`, `/v1/audio/models`, `/v1/images/models`,
   `/api/…`) as optional: when one answers 404, fall back to the standard call or show that page as "needs ai-serve"
   instead of failing. Make the server URL configurable and send an optional Bearer key. Reference: the Playground
-  (`playground/backends.py`, `/sw/backend`).
+  (`apps/playground/playground/backends.py`, `/sw/backend`).
 - **Plugins** speak standard APIs wherever one exists (`llm` = OpenAI; `moderation` = OpenAI moderations), so a
   standard server can be one without an adapter -- see "A standard server without an app" below.
 
@@ -118,7 +118,7 @@ next to its own llama.cpp models and forwards `/v1/chat/completions` (streamed o
 e.g. bge-m3's, which llama.cpp doesn't return).
 
 **A standard server without an app** (Ollama, LM Studio, llama-server, vLLM … that the owner already runs): no
-manifest needed -- the dashboard ("Rechner & Modelle" → "Weitere Modellserver") adds it by **port** (loopback only,
+manifest needed -- the dashboard (*Compute & models → More model servers*) adds it by **port** (loopback only,
 never a host; `GET/PUT/DELETE /api/model-servers[/{id}]`, stored in gitignored `model_servers.json`, rules in
 `backend/plugins/external.py`). Ollama (11434) and LM Studio (1234) are offered when something answers on their
 usual ports. It becomes an `llm` plugin with `openai` only: its `/v1/models` is the catalog (ids as the server names
@@ -241,7 +241,7 @@ tools models may call; nothing is enabled just because a plugin offers it.
 
 ### advice -- which language model for what
 
-`{"advice": {"catalog": "/v1/advice/catalog", "recommend": "/v1/advice/recommend"}}` (first plugin: llm-benchy,
+`{"advice": {"catalog": "/v1/advice/catalog", "recommend": "/v1/advice/recommend"}}` (first plugin: model-bench,
 which ranks from its own benchmark measurements). `catalog` entries are the **domains** it can rank for and add
 `kind` (`use_case` | `dimension`), `dimensions` and `languages` (prompt languages with data). `recommend`:
 `POST {"domain" | "weights": {dimension: weight}, "language"?, "ctx"?, "gpus"?: [name parts], "min_gen_tps"?,
@@ -337,12 +337,16 @@ missing model should be downloadable from the Playground and the dashboard inste
 
 ## Which plugins exist
 
-Bundled with this release: tts-serve (`tts`), stt-serve (`stt`), sd-serve and image-serve (`image`; image-serve also
-carries MOSS-Image, and is the `video` plugin -- LTX-2.5, Wan 2.2 -- and the `audio` plugin for sound
-effects and music). In repositories of their own, added with `./ai-serve plugin add <url>`:
-[ai-serve-piper](https://github.com/geonom/ai-serve-piper) (`tts`, CPU, MIT -- also the template for new plugins) and
-[ai-serve-strata](https://github.com/geonom/ai-serve-strata) (`llm`, `gpu: exclusive`). Built and used on the developer's machine but **not part of this release**: an `access` plugin
-(the "door" for letting other people in, see `docs/identity.md`) and an `llm` adapter for Strata. Document reading
+Each in a repository of its own, installed from *Compute & models → Plugins*, the Playground page that needs it, or
+`./ai-serve plugin add <url>`: [ai-serve-tts](https://github.com/geonom/ai-serve-tts) (`tts`),
+[ai-serve-piper](https://github.com/geonom/ai-serve-piper) (`tts`, CPU, MIT -- also the template for new plugins),
+[ai-serve-stt](https://github.com/geonom/ai-serve-stt) (`stt`), [ai-serve-sd](https://github.com/geonom/ai-serve-sd)
+(`image`), [ai-serve-image](https://github.com/geonom/ai-serve-image) (`image` with MOSS-Image, also the `video` plugin
+-- LTX-2.5, Wan 2.2 -- and the `audio` plugin for sound effects and music),
+[ai-serve-vision](https://github.com/geonom/ai-serve-vision) (`vision`) and
+[ai-serve-strata](https://github.com/geonom/ai-serve-strata) (`llm`, `gpu: exclusive`). Built and used on the
+developer's machine but **not part of this release**: an `access` plugin (the "door" for letting other people in, see
+`docs/identity.md`). Document reading
 (NuExtract3) still lives in the gateway; it could become a `documents` plugin. No plugin exists yet for 3D, translation, moderation,
 tools or realtime -- the contracts are there so the first ones fit.
 

@@ -3,7 +3,7 @@
  * ai-serve-ui, the TypeScript twin of sdk/identity/python/llama_serve_identity.py.
  * Copy this single file into an app; it needs `jose`.
  *
- *   const person = await identify(req.headers, req.socket.remoteAddress, { appId: "pv-calc" });
+ *   const person = await identify(req.headers, req.socket.remoteAddress, { appId: "solar-calc" });
  *   person.sub       // the key for everything this person owns
  *   person.isOwner   // the owner of this machine
  *

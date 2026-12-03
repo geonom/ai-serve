@@ -718,7 +718,7 @@ async def unified_chat_completion(req: UnifiedChatRequest, request: Request):
                     last_error = str(val_err)
                     logger.warning(f"Validation attempt {attempt + 1} failed: {val_err}")
                     # Cut off by max_tokens: the model looped or ran long, and a retry nearly always does the
-                    # same again (V-Noveller 2026-10-25: three more ~100 s tries, then the 422 anyway).
+                    # same again (Novel-App 2026-10-25: three more ~100 s tries, then the 422 anyway).
                     if attempt < retries_left and upstream_finish_reason != "length":
                         continue
                     raise HTTPException(status_code=422, detail=_validation_failure(
@@ -851,7 +851,7 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
         )
 
     # stoppable: client gone, or POST /v1/chat/cancel with its X-Request-Id (backend/chat_jobs.py) -- a looping
-    # json_schema chat used to hold its GPU until max_tokens after its client was stopped (V-Noveller 2026-10-26)
+    # json_schema chat used to hold its GPU until max_tokens after its client was stopped (Novel-App 2026-10-26)
     async def _complete():
         final_messages = _inject_thinking_instruction(processed_messages,
                                                       req.thinking if _prompt_line_needed(up) else None)
@@ -933,7 +933,7 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
                     last_error = str(val_err)
                     logger.warning(f"Validation attempt {attempt + 1} failed: {val_err}")
                     # Cut off by max_tokens: the model looped or ran long, and a retry nearly always does the
-                    # same again (V-Noveller 2026-10-25: three more ~100 s tries, then the 422 anyway).
+                    # same again (Novel-App 2026-10-25: three more ~100 s tries, then the 422 anyway).
                     if attempt < retries_left and upstream_finish_reason != "length":
                         continue
                     raise HTTPException(status_code=422, detail=_validation_failure(
@@ -1327,7 +1327,7 @@ _realtime_sessions: Dict[int, int] = {}   # llama-server port -> open conversati
 @router.websocket("/v1/realtime")
 async def realtime(ws: WebSocket, model: Optional[str] = None, intent: Optional[str] = None,
                    keep_alive: Optional[int] = None):
-    """A voice conversation (2026-11-03, owner via V-Noveller: LFM3-Omni): the WebSocket goes through to the loaded
+    """A voice conversation (2026-11-03, owner via Novel-App: LFM3-Omni): the WebSocket goes through to the loaded
     llama-server's own /v1/realtime (OpenAI-Realtime-like events; PCM16 mono in at session.created's input rate, audio
     + text deltas out). The model loads on demand like a chat; the instance counts as busy for the whole session.
     Only models on this machine -- a device's agent proxies inference paths over HTTP only."""

@@ -1,4 +1,4 @@
-"""Speech-to-speech models on /v1/realtime (2026-11-03, owner via V-Noveller: LFM3-Omni for voice conversations):
+"""Speech-to-speech models on /v1/realtime (2026-11-03, owner via Novel-App: LFM3-Omni for voice conversations):
 recognised from the GGUF header, loaded with --reasoning off, the WebSocket passed through to llama-server's own
 /v1/realtime."""
 import asyncio

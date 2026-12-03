@@ -51,7 +51,7 @@ class QuickHTTPServer(ThreadingHTTPServer):
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = str(self.server_address[0]), self.server_address[1]
 
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 
 
 def _own_sha256() -> Optional[str]:
@@ -388,7 +388,9 @@ def proxy_path_allowed(path: str) -> bool:
 # installed. An older build or the same one again is never installed from afar: only with a yes on the device.
 
 RUNTIME_UPDATE_MODES = ("off", "ask", "on")
-_ALLOW_HINT = "python3 llama_serve_node.py --runtime-updates ask (or on), then restart the agent"
+# the agent's own file name -- on a device it is agent.py (the enrollment command saves it so), not this repo's name
+_SELF = os.path.basename(os.path.abspath(__file__))
+_ALLOW_HINT = f"python3 {_SELF} --runtime-updates ask (or on), then restart the agent"
 
 
 def build_number(version_text: Optional[str]) -> Optional[int]:
@@ -412,7 +414,7 @@ def runtime_decision(mode: str, current: Optional[int], requested: int, can_ask:
     if can_ask:
         return "ask", ""
     return "refuse", f"this device can't ask (no screen to show a dialog) -- to allow updates without asking, run " \
-                     f"on the device: python3 llama_serve_node.py --runtime-updates on, then restart the agent"
+                     f"on the device: python3 {_SELF} --runtime-updates on, then restart the agent"
 
 
 def can_ask_on_device() -> bool:

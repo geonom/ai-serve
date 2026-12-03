@@ -22,7 +22,7 @@ const TalkRules = (() => {
         return ((catalog && catalog.models) || []).filter(m => m.speech);
     }
     // Gemma 4 12B first, other Gemmas, the rest. Not "a loaded model first": a loaded model is usually someone's
-    // running job (2026-11-03 it picked V-Noveller's gemma-4-31B mid-run and queued behind it). Loaded ones are
+    // running job (2026-11-03 it picked Novel-App's gemma-4-31B mid-run and queued behind it). Loaded ones are
     // marked in the list, the person may pick one.
     function writerModels(catalog) {
         const rows = ((catalog && catalog.models) || []).filter(m => m.kind === 'chat' && !m.speech && !m.exclusive);

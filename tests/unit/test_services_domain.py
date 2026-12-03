@@ -33,7 +33,7 @@ from backend.services.domain import (
 RESERVED = frozenset({8030, 8189})
 
 
-def _project(tmp_path, name="StoryTime", script="run.sh", executable=True):
+def _project(tmp_path, name="StoryApp", script="run.sh", executable=True):
     d = tmp_path / name
     d.mkdir()
     s = d / script
@@ -45,11 +45,11 @@ def _project(tmp_path, name="StoryTime", script="run.sh", executable=True):
 
 def _manifest_dict(**over):
     d = {
-        "id": "storytime",
-        "name": "StoryTime",
+        "id": "storyapp",
+        "name": "StoryApp",
         "description": "Interactive stories",
         "command": ["./run.sh"],
-        "env": {"STORYTIME_PORT": "{port}"},
+        "env": {"STORYAPP_PORT": "{port}"},
         "port": 8008,
         "match": ["main.py"],
     }
@@ -72,9 +72,9 @@ def _proc(pid, cwd, cmdline, ports=(), ppid=1, started=1000.0, addrs=None):
 class TestManifest:
     def test_valid_manifest(self, tmp_path):
         m = _manifest(tmp_path)
-        assert (m.id, m.name, m.port, m.bind, m.open_path) == ("storytime", "StoryTime", 8008, "127.0.0.1", "/")
-        assert m.argv() == [str(tmp_path / "StoryTime" / "run.sh")]
-        assert m.environment() == {"STORYTIME_PORT": "8008"}
+        assert (m.id, m.name, m.port, m.bind, m.open_path) == ("storyapp", "StoryApp", 8008, "127.0.0.1", "/")
+        assert m.argv() == [str(tmp_path / "StoryApp" / "run.sh")]
+        assert m.environment() == {"STORYAPP_PORT": "8008"}
 
     def test_port_placeholder_in_args(self, tmp_path):
         m = _manifest(tmp_path, command=["./run.sh", "--port", "{port}"], env={})
@@ -151,8 +151,8 @@ class TestServicesConfig:
         assert cfg.include == () and cfg.exclude == ()
 
     def test_include_exclude(self, tmp_path):
-        cfg = ServicesConfig.from_dict({"include": [str(tmp_path / "a")], "exclude": ["storytime", str(tmp_path / "b")]})
-        assert cfg.include == (str(tmp_path / "a"),) and cfg.exclude == ("storytime", str(tmp_path / "b"))
+        cfg = ServicesConfig.from_dict({"include": [str(tmp_path / "a")], "exclude": ["storyapp", str(tmp_path / "b")]})
+        assert cfg.include == (str(tmp_path / "a"),) and cfg.exclude == ("storyapp", str(tmp_path / "b"))
 
     def test_legacy_services_list_counts_as_include(self, tmp_path):
         cfg = ServicesConfig.from_dict({"services": [{"dir": str(tmp_path / "a")}]})
@@ -219,8 +219,8 @@ class TestRegistry:
         d = _project(tmp_path)
         _write_manifest(d, _manifest_dict())
         reg = ServiceRegistry.load(self._refs(d), reserved_ports=RESERVED)
-        assert [s.id for s in reg.services] == ["storytime"] and reg.errors == []
-        assert reg.get("storytime").project_dir == d and reg.source("storytime") == "test"
+        assert [s.id for s in reg.services] == ["storyapp"] and reg.errors == []
+        assert reg.get("storyapp").project_dir == d and reg.source("storyapp") == "test"
 
     def test_broken_manifest_reported_not_fatal(self, tmp_path):
         good = _project(tmp_path, "Good")
@@ -238,17 +238,17 @@ class TestRegistry:
         _write_manifest(b, _manifest_dict())  # same id
         _write_manifest(c, _manifest_dict(id="other"))  # same port
         reg = ServiceRegistry.load(self._refs(a, b, c), reserved_ports=RESERVED)
-        assert [s.id for s in reg.services] == ["storytime"] and len(reg.errors) == 2
+        assert [s.id for s in reg.services] == ["storyapp"] and len(reg.errors) == 2
 
     def test_exclude_by_id(self, tmp_path):
         d = _project(tmp_path)
         _write_manifest(d, _manifest_dict())
-        reg = ServiceRegistry.load(self._refs(d), reserved_ports=RESERVED, exclude_ids=("storytime",))
+        reg = ServiceRegistry.load(self._refs(d), reserved_ports=RESERVED, exclude_ids=("storyapp",))
         assert reg.services == [] and reg.errors == []
 
     def test_unknown_service(self):
         with pytest.raises(UnknownService):
-            ServiceRegistry.load([], reserved_ports=RESERVED).get("storytime")
+            ServiceRegistry.load([], reserved_ports=RESERVED).get("storyapp")
 
 
 class TestManifestSpec:
@@ -297,7 +297,7 @@ class TestDiscovery:
             [(100, [8008], [100, 101]), (200, [8018], [200])]
 
     def test_helper_processes_in_project_dir_are_not_instances(self, tmp_path):
-        m = _manifest(tmp_path, id="llm-benchy", match=["benchy serve"])
+        m = _manifest(tmp_path, id="model-bench", match=["model-bench serve"])
         procs = [_proc(5, m.project_dir, [".venv/bin/python", "scripts/label_images.py", "--port", "8765"], ports=[8765])]
         assert discover_instances(m, procs) == []
 
@@ -340,7 +340,7 @@ class TestDiscovery:
         assert discover_instances(m, procs)[0].exposed == ()
 
     def test_instance_nested_in_another_instance_tree_is_merged(self, tmp_path):
-        # dynasty: serve.sh -> npx -> `sh -c vite` -> node vite. The `sh -c` wrapper
+        # family-game: serve.sh -> npx -> `sh -c vite` -> node vite. The `sh -c` wrapper
         # stops the climb, but node is still inside serve.sh's tree: one instance.
         m = _manifest(tmp_path, match=["vite", "image_studio/server.py"])
         d = m.project_dir
@@ -373,7 +373,7 @@ class TestPlanStart:
         m = _manifest(tmp_path)
         plan = plan_start(m, processes=[])
         assert plan.argv == [str(m.project_dir / "run.sh")] and plan.cwd == m.project_dir
-        assert plan.env == {"STORYTIME_PORT": "8008"}
+        assert plan.env == {"STORYAPP_PORT": "8008"}
 
     def test_port_taken_by_anything_refused(self, tmp_path):
         m = _manifest(tmp_path)
@@ -453,8 +453,8 @@ class TestChildEnvironment:
         assert env["PATH"] == "/usr/local/bin:/usr/bin"
 
     def test_ordinary_variables_kept_and_manifest_env_wins(self):
-        env = child_environment(self.BASE, {"LANG": "C", "STORYTIME_PORT": "8008"})
-        assert env["HOME"] == "/home/me" and env["LANG"] == "C" and env["STORYTIME_PORT"] == "8008"
+        env = child_environment(self.BASE, {"LANG": "C", "STORYAPP_PORT": "8008"})
+        assert env["HOME"] == "/home/me" and env["LANG"] == "C" and env["STORYAPP_PORT"] == "8008"
         assert env["HF_TOKEN"] == "hf_x"  # not ours -- services may need it
 
     def test_gpu_numbers_mean_nvidia_smis_order(self):
@@ -503,10 +503,10 @@ class TestBuiltinService:
         d = _project(tmp_path)
         _write_manifest(d, _manifest_dict(id="comfyui", port=8100))
         other = _project(tmp_path, "Other")
-        _write_manifest(other, _manifest_dict(id="storytime"))
+        _write_manifest(other, _manifest_dict(id="storyapp"))
         refs = [ProjectRef(dir=d, source="t"), ProjectRef(dir=other, source="t")]
         reg = ServiceRegistry.load(refs, reserved_ports=RESERVED, builtins=[_comfy(tmp_path)])
-        assert [s.id for s in reg.services] == ["comfyui", "storytime"]
+        assert [s.id for s in reg.services] == ["comfyui", "storyapp"]
         assert reg.source("comfyui") == "built-in" and len(reg.errors) == 1
 
 

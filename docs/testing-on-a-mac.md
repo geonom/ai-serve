@@ -12,7 +12,11 @@ Done on an M5 Pro with 24 GB (2026-12-01, README Status): install with `--recomm
 picture, Whisper, Piper, Iris, and Chatterbox through MLX (after a fix: it now gets ai-serve's default voice when no
 clip is given, and `"model": "chatterbox"` means the MLX one on a Mac). On 2026-12-03, from a fresh copy with
 `scripts/test_on_a_mac.sh`: faces (ai-serve-vision) and cutting out with ComfyUI + BiRefNet -- that script runs both
-and writes a report to send back. Still open:
+and writes a report to send back. Sections 2 and 3 below also ran that day (README Status) -- they stay here for
+other Macs. Still open: section 1.
+
+A fresh copy still shares Hugging Face's download cache (`~/.cache/huggingface`) with other installs. For real
+cold-start times put `HF_HOME=$(mktemp -d)` in front of the setup command.
 
 ## 1. A 16 GB Mac
 

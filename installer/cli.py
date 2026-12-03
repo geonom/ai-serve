@@ -266,7 +266,7 @@ def setup(chosen: Optional[List[str]], yes: bool, skip_llamacpp: bool, recommend
     if not yes and not ask("Go?", default=True):
         raise SystemExit("cancelled")
     missing = S.install(picked, S.Report(), skip_llamacpp)
-    port = os.environ.get("AI_SERVE_PORT") or "8030"
+    port = gateway_port()   # also the settings file's AI_SERVE_PORT (Mac test 2026-12-03: said 8030 with 8031 set)
     if missing:
         print("\n" + missing)
     print(f"\n{'Partly done' if missing else 'Done'}. Settings: {ENV_FILE.name}. Start: ./ai-serve start  -> "

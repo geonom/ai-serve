@@ -173,12 +173,13 @@ app.add_middleware(AccessMiddleware, policy=AccessPolicy(ApiKey(API_KEY), is_pri
 app.add_middleware(PublicExposureMiddleware)
 
 # Routers — order matters only for duplicate paths (first registered wins)
-from backend.routers import advice, audio_jobs, cluster, comfyui_compat, dashboard, door, gpu, gateway, hf_download, media, coordination, ocr, overview, plugins, public_gateway, services, smoketest, training, video_jobs, vision  # noqa: E402
+from backend.routers import advice, audio_jobs, cluster, comfyui_compat, dashboard, door, gpu, gateway, hf_download, llm_formats, media, coordination, ocr, overview, plugins, public_gateway, services, smoketest, training, video_jobs, vision  # noqa: E402
 
 app.include_router(dashboard.router)
 app.include_router(cluster.router)
 app.include_router(gpu.router)
 app.include_router(gateway.router)
+app.include_router(llm_formats.router)
 app.include_router(audio_jobs.router)
 app.include_router(video_jobs.router)
 app.include_router(media.router)
@@ -200,8 +201,14 @@ app.include_router(advice.router)
 app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="static")
 
 
+GRACEFUL_SHUTDOWN_S = 10
+
+
 if __name__ == "__main__":
     # X-Forwarded-For is honoured only from loopback (Tailscale Serve/Funnel proxy from
     # there) -- the access policy relies on that: a rewritten peer was loopback.
+    # timeout_graceful_shutdown (2026-12-03): a restart waited without end for a dashboard tab's open connections and
+    # took no new requests meanwhile (~4 min down until SIGINT); children survive either way.
     from backend.config import GATEWAY_HOST, GATEWAY_PORT
-    uvicorn.run(app, host=GATEWAY_HOST, port=GATEWAY_PORT, proxy_headers=True, forwarded_allow_ips="127.0.0.1")
+    uvicorn.run(app, host=GATEWAY_HOST, port=GATEWAY_PORT, proxy_headers=True, forwarded_allow_ips="127.0.0.1",
+                timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_S)

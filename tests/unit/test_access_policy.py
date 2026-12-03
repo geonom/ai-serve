@@ -115,6 +115,39 @@ class TestApiKey:
         assert not ApiKey("").enabled and not ApiKey("x" * 31).enabled and ApiKey(KEY).enabled
 
 
+class TestAnthropicKeyHeader:
+    """/v1/messages (2026-12-03): Anthropic's clients send the key as `x-api-key`, not as `Authorization: Bearer`.
+    The same LLAMA_SERVE_API_KEY, in either header -- the exact key, nothing derived; never for tunnel requests;
+    a disabled key matches nothing."""
+
+    def test_the_key_in_x_api_key_is_accepted_from_the_lan(self):
+        d = decide("192.168.1.40", path="/v1/messages", headers={"x-api-key": KEY})
+        assert d.allowed and d.reason == "API key"
+
+    @pytest.mark.parametrize("value", ["", "wrong" * 8, f"Bearer {KEY}", KEY + "x", KEY[:-1], f" {KEY}"])
+    def test_anything_but_the_exact_key_is_refused(self, value):
+        assert not decide("192.168.1.40", path="/v1/messages", headers={"x-api-key": value}).allowed
+
+    def test_header_name_is_case_insensitive(self):
+        assert decide("192.168.1.40", path="/v1/messages", headers={"X-Api-Key": KEY}).allowed
+
+    def test_a_disabled_key_matches_no_header(self):
+        p = policy(key="")
+        for h in ({"x-api-key": ""}, {"x-api-key": "None"}, {"authorization": "Bearer "}):
+            assert not p.decide(peer="192.168.1.40", path="/v1/messages", headers=h, owner=OWNER,
+                                peer_login=None).allowed
+
+    def test_tunnel_requests_get_nothing_even_with_the_key(self):
+        h = {"x-api-key": KEY, "Tailscale-Funnel-Request": "?1"}
+        assert not decide("127.0.0.1", path="/v1/messages", headers=h).allowed
+
+    def test_api_key_unit(self):
+        assert ApiKey(KEY).matches_any({"x-api-key": KEY})
+        assert ApiKey(KEY).matches_any({"authorization": f"Bearer {KEY}"})
+        assert not ApiKey(KEY).matches_any({})
+        assert not ApiKey(None).matches_any({"x-api-key": "None"})
+
+
 class TestDnsRebindingAndCrossSite:
     """Found 2026-10-23 while building V-Noveller's MCP endpoint: this machine and the owner's devices need no
     credential, so a web page could act as them –

@@ -17,8 +17,9 @@ Vocabulary:
 - Bypass paths: /public/ (internet API with its own key + ExposureGuard) and
   /api/training/ (own fail-closed token). /api/training-monitor/ is NOT a bypass.
 - ApiKey: LLAMA_SERVE_API_KEY, an alternative credential for clients that are neither
-  this machine nor the owner's tailnet devices (e.g. the LAN). Shorter than 32 chars
-  = disabled. Never an extra requirement for loopback or the owner's devices.
+  this machine nor the owner's tailnet devices (e.g. the LAN), as `Authorization: Bearer`
+  or `x-api-key` (Anthropic's clients). Shorter than 32 chars = disabled. Never an extra
+  requirement for loopback or the owner's devices.
 - Tunnel-marked requests (Funnel / Cloudflare headers) get nothing but /public/,
   whatever else they carry.
 - Host and Origin (2026-10-23, DNS rebinding and cross-site requests): requests trusted
@@ -81,6 +82,16 @@ class ApiKey:
         if self._secret is None or not (authorization or "").startswith("Bearer "):
             return False
         return hmac.compare_digest(authorization[7:].encode(), self._secret)
+
+    def matches_any(self, headers: Mapping[str, str]) -> bool:
+        """`Authorization: Bearer <key>` or `x-api-key: <key>` (Anthropic's clients, /v1/messages): the exact key in
+        either. `headers` with lower-case names."""
+        if self._secret is None:
+            return False
+        if self.matches(headers.get("authorization")):
+            return True
+        x = headers.get("x-api-key")
+        return x is not None and hmac.compare_digest(x.encode(), self._secret)
 
     def __repr__(self) -> str:
         return f"ApiKey({'***' if self.enabled else 'disabled'})"
@@ -158,7 +169,7 @@ class AccessPolicy:
             return Decision(False, "internet requests only reach /public/")
         if _is_training_path(path):
             return Decision(True, "training API (own token)")
-        if self.api_key.matches(h.get("authorization")):
+        if self.api_key.matches_any(h):
             return Decision(True, "API key")
         kind = classify_peer(peer, self.is_private)
         if self.known_hosts is not None and kind is not PeerKind.OTHER:

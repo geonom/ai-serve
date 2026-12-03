@@ -1,0 +1,149 @@
+"""Anthropic /v1/messages (+ /count_tokens) and OpenAI /v1/responses (+ /input_tokens), relayed to llama-server, which
+speaks both itself (2026-12-03; until then the gateway answered 405 and LiteLLM translated). Same path as
+/v1/chat/completions: the model is resolved and loaded on demand (also on a device), the instance counts as busy,
+keep_alive, a non-streamed call stops when its client goes or on POST /v1/chat/cancel with its X-Request-Id, thinking
+off unless asked (rules backend/llm_formats.py). The body goes on as it is; answers and streamed events come back as
+llama-server sends them, errors with its status and body. Models behind an llm plugin (Strata, Ollama, LM Studio ...)
+are refused with 400: their servers may not know these formats."""
+import json
+import logging
+from typing import Any, Dict, Optional
+
+import httpx
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import Response, StreamingResponse
+from pydantic import BaseModel, ValidationError
+
+from backend import chat_jobs
+from backend import llm_formats as F
+from backend.gpu_ids import GpuRef
+from backend.routers import gateway as G
+
+logger = logging.getLogger("ai-serve-ui.llm_formats")
+router = APIRouter()
+
+NON_STREAM_TIMEOUT_S = 900.0
+STREAM_TIMEOUT_S = 300.0      # between two pieces of a stream
+
+
+class _Load(BaseModel):
+    gpu_id: GpuRef = None
+    keep_alive: Optional[int] = 300
+    ctx_size: Optional[int] = None
+    parallel: Optional[int] = None
+    mtp: Optional[bool] = None
+
+
+async def _body(request: Request) -> Dict[str, Any]:
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="the body must be JSON")
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="the body must be a JSON object")
+    if not isinstance(body.get("model"), str) or not body["model"].strip():
+        raise HTTPException(status_code=400, detail="model is required")
+    return body
+
+
+def _upstream_error(status: int, body: bytes, media_type: Optional[str]) -> Response:
+    return Response(content=body, status_code=status, media_type=media_type or "application/json")
+
+
+async def _relay(request: Request, path: str, fmt: str, counting: bool = False):
+    body = await _body(request)
+    fwd, load_raw = F.split(body)
+    try:
+        load = _Load(**load_raw)
+        fwd, thinking = (F.messages_thinking if fmt == "messages" else F.responses_thinking)(fwd)
+    except ValidationError as e:
+        raise HTTPException(status_code=422, detail=json.loads(e.json()))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    # before resolving: that would start the plugin (Strata: every GPU) only for this refusal
+    found = await G.llm_plugins.find(body["model"])
+    if found is not None:
+        raise HTTPException(status_code=400, detail=f"{found[1]['id']} is served by {found[0].name}, which only takes "
+                                                    f"/v1/chat/completions -- use that endpoint for this model")
+    up = await G._resolve_upstream(body["model"], gpu_id=load.gpu_id, keep_alive=load.keep_alive or 300,
+                                   ctx_size=load.ctx_size, parallel=load.parallel,
+                                   use_mtp=True if load.mtp is None else load.mtp)
+    if up.kind == "plugin":
+        raise HTTPException(status_code=400, detail=f"{up.label} is served by a plugin that only takes "
+                                                    f"/v1/chat/completions -- use that endpoint for this model")
+    ctk = G._build_chat_template_kwargs(thinking, fwd.get("chat_template_kwargs"),
+                                        default=G._thinking_default(up), effort_off=G._effort_off(up))
+    if ctk:
+        fwd["chat_template_kwargs"] = ctk
+    keep = load.keep_alive or 300
+    G._begin_request(up)
+
+    if fwd.get("stream") is True and not counting:
+        client = G._upstream_client(up, STREAM_TIMEOUT_S)
+        try:
+            resp = await client.send(client.build_request("POST", up.url(path), json=G._for_upstream(fwd, up),
+                                                          headers=up.headers), stream=True)
+        except httpx.HTTPError as e:
+            await client.aclose()
+            G._end_request(up, keep)
+            raise HTTPException(status_code=502, detail=f"Upstream unreachable: {type(e).__name__}")
+        if resp.status_code >= 400:     # its status and body, not a 200 stream with an error inside
+            err = await resp.aread()
+            await resp.aclose()
+            await client.aclose()
+            G._end_request(up, keep)
+            return _upstream_error(resp.status_code, err, resp.headers.get("content-type"))
+
+        async def events():
+            try:
+                async for chunk in resp.aiter_bytes():
+                    yield chunk
+            finally:
+                await resp.aclose()
+                await client.aclose()
+                G._end_request(up, keep)
+
+        return StreamingResponse(events(), media_type="text/event-stream",
+                                 headers={"X-Accel-Buffering": "no", "Cache-Control": "no-cache"})
+
+    async def call():
+        async with G._upstream_client(up, NON_STREAM_TIMEOUT_S) as client:
+            try:
+                r = await client.post(up.url(path), json=G._for_upstream(fwd, up), headers=up.headers)
+            except httpx.HTTPError as e:
+                raise HTTPException(status_code=502, detail=f"Upstream unreachable: {type(e).__name__}")
+        return Response(content=r.content, status_code=r.status_code,
+                        media_type=r.headers.get("content-type") or "application/json")
+
+    try:
+        if counting:
+            return await call()
+        return await chat_jobs.run(call(), request.headers.get("x-request-id"), request.is_disconnected)
+    finally:
+        G._end_request(up, keep)
+
+
+@router.post("/v1/messages", summary="Anthropic Messages API (relayed to llama-server)")
+async def messages(request: Request):
+    """Anthropic's Messages format, streamed or not. Extensions as on /v1/chat/completions: gpu_id, keep_alive,
+    ctx_size, parallel, mtp; thinking off unless `thinking: {"type": "enabled"}` (or `thinking: true`). The key may
+    come as `x-api-key`."""
+    return await _relay(request, "/v1/messages", "messages")
+
+
+@router.post("/v1/messages/count_tokens", summary="Anthropic token counting (relayed to llama-server)")
+async def messages_count_tokens(request: Request):
+    return await _relay(request, "/v1/messages/count_tokens", "messages", counting=True)
+
+
+@router.post("/v1/responses", summary="OpenAI Responses API (relayed to llama-server)")
+async def responses(request: Request):
+    """OpenAI's Responses format, streamed or not; stateless (no previous_response_id, nothing stored). Extensions
+    as on /v1/chat/completions; thinking off unless `reasoning: {"effort": ...}` (or `thinking: true`)."""
+    return await _relay(request, "/v1/responses", "responses")
+
+
+@router.post("/v1/responses/input_tokens", summary="OpenAI Responses token counting (relayed to llama-server)")
+async def responses_input_tokens(request: Request):
+    return await _relay(request, "/v1/responses/input_tokens", "responses", counting=True)

@@ -11,9 +11,20 @@ Do NOT bump for UI-only, ComfyUI, documentation, or other changes that
 don't touch the llama.cpp/model-serving path.
 """
 
-BACKEND_VERSION = 23
+BACKEND_VERSION = 24
 
 VERSION_LOG = [
+    {
+        "version": 24,
+        "date": "2026-12-03",
+        "change": (
+            "Anthropic /v1/messages (+ /count_tokens) and OpenAI /v1/responses (+ /input_tokens) on the gateway, "
+            "relayed to llama-server's own converters (b12818) -- until now 405, LiteLLM translated to Chat "
+            "Completions. Same load path (auto-load, devices, busy count, keep_alive, cancel); thinking off unless "
+            "asked (thinking {type: enabled} / reasoning {effort}); LLAMA_SERVE_API_KEY also as x-api-key. "
+            "Models behind an llm plugin: 400."
+        ),
+    },
     {
         "version": 23,
         "date": "2026-11-27",

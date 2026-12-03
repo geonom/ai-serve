@@ -185,6 +185,22 @@ names the other catalogs -- `llm` (`/v1/llm/models`), `images` (`/v1/images/mode
 (`/v1/audio/models`), `music_and_sound` (`/v1/audio/models?task=all`), `video` (`/v1/video/models`), `vision`
 (`/v1/vision/models`) -- and `ai_serve.docs` the interactive API docs. OpenAI clients read only `data`.
 
+**POST** `/v1/messages` (Anthropic Messages) and **POST** `/v1/responses` (OpenAI Responses), plus
+`/v1/messages/count_tokens` and `/v1/responses/input_tokens`: llama-server speaks both formats itself, the gateway
+passes the body on and returns llama-server's answer, its streamed events and its errors unchanged. Like
+`/v1/chat/completions`: the model loads on demand (also on a device), `gpu_id`, `keep_alive`, `ctx_size`, `parallel`,
+`mtp` are taken out and used for loading, a non-streamed call stops when its client goes or on `POST /v1/chat/cancel`
+with its `X-Request-Id`. **Thinking is off** unless asked: `thinking: {"type": "enabled"[, "budget_tokens": N]}` for
+Messages, `reasoning: {"effort": "low"|"medium"|"high"}` for Responses (`"none"` = off), `thinking: true` in both;
+an explicit `chat_template_kwargs.enable_thinking` wins. Responses are stateless (`previous_response_id` → 400,
+nothing stored). Models behind an `llm` plugin → **400** (use `/v1/chat/completions`). From other networks the API
+key works as `Authorization: Bearer` or `x-api-key`.
+
+```bash
+curl http://localhost:8030/v1/messages -H 'content-type: application/json' -d '{"model": "gemma-4-12b-it-qat-q4_0.gguf",
+  "max_tokens": 200, "messages": [{"role": "user", "content": "Capital of Bulgaria?"}]}'
+```
+
 ---
 
 ### 8.1. Model servers from plugins (e.g. Strata)

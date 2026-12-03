@@ -121,11 +121,11 @@ What has actually been run, as of this release (one NVIDIA Linux machine, one Ap
 | Part | Linux + NVIDIA | Mac (Apple Silicon) | Other |
 |---|---|---|---|
 | `./install.sh` on a clean copy, Gemma 4, chat with images | ✅ | ✅ Gemma 4 12B and E4B, chat with an image (M5 Pro, 24 GB) | AMD / Vulkan / CPU: not tried |
-| Chatterbox (TTS), Whisper (STT) offers in `./ai-serve setup` | engines run here; the offers themselves not run on a clean machine | Whisper ✅ (first call ~100 s, then ~1 s); Chatterbox (MLX) ✅ ~3 s for 5 s of speech (first load ~30 s) | – |
+| Chatterbox (TTS), Whisper (STT) offers in `./ai-serve setup` | ✅ fresh clone, no Hugging Face token: both offers, then a German sentence spoken by Chatterbox (first call ~43 s with loading, then ~2 s) and transcribed by Whisper | Whisper ✅ (first call ~100 s, then ~1 s); Chatterbox (MLX) ✅ ~3 s for 5 s of speech (first load ~30 s) | – |
 | Iris (ai-serve-sd) | ✅ clean setup, Vulkan build | ✅ 1024×1024 in ~24 s (first ~50 s), ~6.4 GB | – |
-| ComfyUI (ai-serve-image): Z-Image, Qwen-Image-Edit, style transfer, MOSS | ✅ clean setup | not tried (int8/fp8 weights are made for CUDA; may be slow or fail) | – |
+| ComfyUI (ai-serve-image): Z-Image, Qwen-Image-Edit, style transfer, MOSS | ✅ clean setup | ✅ fresh copy with BiRefNet: cut-out 52 s for the first call (ComfyUI starting), then 12 s (M5 Pro); Z-Image, Qwen-Image-Edit, MOSS not tried (int8/fp8 weights are made for CUDA) | – |
 | Video (ai-serve-image): LTX-2.5 text/picture → video with sound, Wan 2.2 picture → video, prompt writer | ✅ through the gateway (`/v1/video/jobs`, Playground); not on a clean setup | not tried | – |
-| Faces in photos (ai-serve-vision: YuNet + AuraFace) | ✅ through the gateway, CUDA and CPU; ✅ fresh clone through the setup offer `vision-faces` (faces found in test photos) | not tried (CPU should work) | – |
+| Faces in photos (ai-serve-vision: YuNet + AuraFace) | ✅ through the gateway, CUDA and CPU; ✅ fresh clone through the setup offer `vision-faces` (faces found in test photos) | ✅ fresh copy through the setup offer: 6 / 1 / 0 faces in the test photos, as on Linux | – |
 | Downloads from the Playground / dashboard | ✅ ComfyUI model bundle; ✅ a Piper voice (TTS item) through the dashboard API, then spoken; STT/Iris items unit-tested only | – | – |
 | More machines (Tailscale) | ✅ | ✅ (as a device: Metal llama.cpp, model sent, chat through the coordinator) | Raspberry Pi, Android/Termux, WireGuard etc.: not tried |
 | `./ai-serve plugin add <git-url>` | ✅ with [ai-serve-strata](https://github.com/geonom/ai-serve-strata) and [ai-serve-piper](https://github.com/geonom/ai-serve-piper) (cloned, manifest checked, setup.sh) | – | – |

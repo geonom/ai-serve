@@ -10,7 +10,9 @@ gateway's in `logs/`.
 
 Done on an M5 Pro with 24 GB (2026-12-01, README Status): install with `--recommended`, Gemma 4 12B and E4B with a
 picture, Whisper, Piper, Iris, and Chatterbox through MLX (after a fix: it now gets ai-serve's default voice when no
-clip is given, and `"model": "chatterbox"` means the MLX one on a Mac). Still open:
+clip is given, and `"model": "chatterbox"` means the MLX one on a Mac). On 2026-12-03, from a fresh copy with
+`scripts/test_on_a_mac.sh`: faces (ai-serve-vision) and cutting out with ComfyUI + BiRefNet -- that script runs both
+and writes a report to send back. Still open:
 
 ## 1. A 16 GB Mac
 

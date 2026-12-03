@@ -173,6 +173,8 @@ class ChatCompletionRequest(BaseModel):
     chat_template_kwargs: Optional[Dict[str, Any]] = None
     adapter: Optional[str] = Field(None, description="a LoRA adapter for this model (GET /v1/llm/models lists them); "
                                                      "same as the model name <model>+<adapter>")
+    device: Optional[str] = Field(None, description="run on this enrolled device (GET /api/cluster/nodes) and nowhere "
+                                                    "else; same as the model name <model>@<device>")
 
 
 class EmbeddingRequest(BaseModel):
@@ -433,6 +435,48 @@ def _split_adapter(model_name: Optional[str], adapter: Optional[str]):
 SLOW_RESOLVE_S = 2.0      # a request that waited longer than this for its model gets a line in backend.log
 
 
+def _split_device(model_name: Optional[str], device: Optional[str]):
+    """(model, device id) from `<model>@<device>` and/or the `device` field. The suffix counts only when it names an
+    enrolled device and the whole name isn't a model file; the field must name one (400 otherwise)."""
+    from backend.routers.cluster import REGISTRY
+    ids = {r.id.lower(): r.id for r in REGISTRY.all()}
+    from_name = None
+    if model_name and "@" in model_name and not _is_model_file(model_name):
+        head, _, tail = model_name.rpartition("@")
+        if head and tail.lower() in ids:
+            model_name, from_name = head, ids[tail.lower()]
+    field = None
+    if device:
+        if not isinstance(device, str) or device.lower() not in ids:
+            raise HTTPException(status_code=400, detail=f"no device named {device!r} -- enrolled: "
+                                                        f"{', '.join(sorted(ids.values())) or 'none'}")
+        field = ids[device.lower()]
+    if from_name and field and from_name != field:
+        raise HTTPException(status_code=400, detail=f"two devices asked: {from_name!r} (model name) and {field!r}")
+    return model_name, from_name or field
+
+
+async def _resolve_on_device(model_name: Optional[str], node: str, **load_kwargs) -> Upstream:
+    if is_auto(model_name):
+        raise HTTPException(status_code=400, detail=f"name the model to run on {node}")
+    path = resolve_model_path(model_name)
+    local = os.path.isfile(path)
+    mode = "reranking" if load_kwargs.get("reranking") else "embedding" if load_kwargs.get("embedding") else "chat"
+    return await CLUSTER.upstream_for(
+        os.path.basename(path), path if local else None,
+        ctx_size=load_kwargs.get("ctx_size") or 32000, keep_alive=load_kwargs.get("keep_alive") or 300,
+        local_size_mb=(os.path.getsize(path) >> 20) if local else None,
+        mode=mode, pooling=load_kwargs.get("pooling"), only_node=node)
+
+
+def _runs_here(path: str) -> bool:
+    for info in list(state.managed_processes.items()):
+        proc = info[1].get("process")
+        if info[1].get("model") == path and (proc is None or proc.poll() is None):
+            return True
+    return False
+
+
 async def _resolve_upstream(model_name: Optional[str], adapter: Optional[str] = None, **load_kwargs) -> Upstream:
     """Where a request goes: an llm plugin that lists the model, a local llama-server, or -- when this machine
     can't serve the model (507: no VRAM / an exclusive plugin owns the GPUs, or the file isn't here) -- an enrolled
@@ -457,8 +501,15 @@ async def _local_upstream(path: str, **load_kwargs) -> Upstream:
                     lora=llm_adapters.lora_field(info.get("adapters") or [], None))   # its adapters off
 
 
-async def _resolve(model_name: Optional[str], adapter: Optional[str] = None, **load_kwargs) -> Upstream:
-    model_name, adapter = _split_adapter(model_name, adapter)
+async def _resolve(model_name: Optional[str], adapter: Optional[str] = None, device: Optional[str] = None,
+                   **load_kwargs) -> Upstream:
+    model_name, adapter = _split_adapter(model_name, adapter)     # <model>@<device>+<adapter>: the adapter is last
+    model_name, device = _split_device(model_name, device)
+    if device:
+        if adapter:
+            raise HTTPException(status_code=400, detail="adapters work only with this machine's own models, not on "
+                                                        "a device")
+        return await _resolve_on_device(model_name, device, **load_kwargs)
     if adapter:
         return await _resolve_with_adapter(model_name, adapter, **load_kwargs)
     found = await llm_plugins.find(model_name)
@@ -490,6 +541,12 @@ async def _resolve(model_name: Optional[str], adapter: Optional[str] = None, **l
     path = path or resolve_model_path(model_name)
     local = os.path.isfile(path)
     devices = CLUSTER.has_nodes()
+    if devices and not is_auto(model_name) and not _runs_here(path) \
+            and not (load_kwargs.get("embedding") or load_kwargs.get("reranking")):
+        # started by hand on a device (dashboard, /api/start with `device`) and not running here: it goes there
+        up = await CLUSTER.manual_upstream(path, load_kwargs.get("keep_alive") or 300)
+        if up is not None:
+            return up
     local_error = None
     if local or not devices:
         try:
@@ -718,7 +775,7 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
             processed_messages.append(msg)
 
     up = await _resolve_upstream(
-        req.model, adapter=req.adapter, gpu_id=req.gpu_id, keep_alive=req.keep_alive or 300,
+        req.model, adapter=req.adapter, device=req.device, gpu_id=req.gpu_id, keep_alive=req.keep_alive or 300,
         ctx_size=req.ctx_size, parallel=req.parallel,
         use_mtp=True if req.mtp is None else req.mtp,
     )

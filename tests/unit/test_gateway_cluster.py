@@ -141,3 +141,60 @@ def test_a_file_on_an_unmounted_drive_says_so_when_no_device_has_it(tmp_path, mo
         resolve()
     assert e.value.status_code == 400
     assert "symlink" in e.value.detail and "mounted" in e.value.detail and "no device" in e.value.detail
+
+
+# --- one device by name (owner 2026-12-03): `<model>@<device>` or `device` -> that device only, never here ---------
+
+class _Rec:
+    def __init__(self, i):
+        self.id = i
+
+
+@pytest.fixture
+def mac(monkeypatch):
+    from backend.routers import cluster
+    monkeypatch.setattr(cluster.REGISTRY, "all", lambda: [_Rec("Mac")])
+    calls = []
+
+    async def upstream_for(name, local_path, ctx_size, keep_alive, local_size_mb=None, mode="chat", pooling=None,
+                           only_node=None):
+        calls.append((name, only_node))
+        return Upstream(kind="node", base="http://100.1.1.1:8040/v1/instances/i/proxy", label=f"{name} @ {only_node}")
+    monkeypatch.setattr(gateway.CLUSTER, "has_nodes", lambda: True)
+    monkeypatch.setattr(gateway.CLUSTER, "upstream_for", upstream_for)
+
+    async def no_local(**kw):
+        raise AssertionError("loaded here")
+    monkeypatch.setattr(gateway, "get_or_load_model", no_local)
+    return calls
+
+
+@pytest.mark.parametrize("model,device", [("m.gguf@Mac", None), ("m.gguf@mac", None), ("m.gguf", "mac")])
+def test_named_device_only(local_model, mac, model, device):
+    up = asyncio.run(gateway._resolve_upstream(model, device=device, ctx_size=8192, keep_alive=300))
+    assert up.kind == "node" and mac == [("m.gguf", "Mac")]
+
+
+def test_unknown_suffix_is_part_of_the_name(local_model, mac, monkeypatch):
+    assert gateway._split_device("user@example.gguf", None) == ("user@example.gguf", None)
+
+
+@pytest.mark.parametrize("model,device", [("m.gguf", "laptop"), ("m.gguf@Mac+super", None), ("default@Mac", None)])
+def test_device_refusals(local_model, mac, model, device):
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(gateway._resolve_upstream(model, device=device, ctx_size=8192, keep_alive=300))
+    assert e.value.status_code == 400
+
+
+def test_a_model_started_by_hand_on_a_device_gets_the_requests(local_model, monkeypatch):
+    devices(monkeypatch)
+    hand = Upstream(kind="node", base="http://100.1.1.1:8040/v1/instances/h/proxy", label="m.gguf @ Mac")
+
+    async def manual(path, keep_alive):
+        return hand
+    monkeypatch.setattr(gateway.CLUSTER, "manual_upstream", manual)
+
+    async def no_local(**kw):
+        raise AssertionError("loaded here")
+    monkeypatch.setattr(gateway, "get_or_load_model", no_local)
+    assert resolve() is hand

@@ -11,9 +11,20 @@ Do NOT bump for UI-only, ComfyUI, documentation, or other changes that
 don't touch the llama.cpp/model-serving path.
 """
 
-BACKEND_VERSION = 26
+BACKEND_VERSION = 27
 
 VERSION_LOG = [
+    {
+        "version": 27,
+        "date": "2026-12-03",
+        "change": (
+            "Models on an enrolled device by choice: /api/start `device` (dashboard: the device in the target "
+            "list) starts a model there -- copied first if the device lacks it -- and it stays until stopped "
+            "(DELETE /api/cluster/nodes/{id}/instances/{instance}); requests for its model go there while this "
+            "machine doesn't run it. Per request: `<model>@<device>` or `device` = that device only. /api/status "
+            "lists device instances under `devices`."
+        ),
+    },
     {
         "version": 26,
         "date": "2026-12-03",

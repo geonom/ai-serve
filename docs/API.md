@@ -214,6 +214,15 @@ context more slots or one adapter per run). Adapters only for this machine's own
 unknown adapter → **400**; a running instance started without it is reloaded when it is an idle gateway instance,
 else **409**. Measured on Qwen3.8-27B: about 13 % slower decoding with an adapter on.
 
+**Running a model on an enrolled device** (a Mac, a Linux box with the node agent): `POST /api/start` with
+`{"model_path": "<file>", "device": "<id>", "ctx_size": N}` starts it there (the dashboard: "Device: <id>" in the
+target list). A file the device lacks is copied there first; the answer is then `{"status": "copying"}` and the model
+starts by itself when the copy is done. It stays until stopped (`DELETE /api/cluster/nodes/{id}/instances/{instance}`,
+409 while it answers unless `?force=true`), and requests naming that model go there while this machine doesn't run it.
+`GET /api/status` lists them under `devices`. Per request, `<model>@<device>` as the model name or the field `device`
+(chat, `/v1/messages`, `/v1/responses`) uses that device and no other: its running instance, else started there
+(stopped after `keep_alive`); no room there → **507**, an unknown device → **400**.
+
 ---
 
 ### 8.1. Model servers from plugins (e.g. Strata)

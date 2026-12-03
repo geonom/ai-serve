@@ -55,11 +55,19 @@ On the device's card, under **Manage: llama.cpp, models, files**:
 
 - **Install llama.cpp** – the coordinator picks the right prebuilt release for the device (Metal on Apple Silicon,
   CUDA/ROCm/Vulkan on Linux, CPU otherwise); the agent downloads it from GitHub and checks its SHA-256.
+  **The device decides** whether it installs one: by default it shows a dialog there and installs only on a yes
+  (no answer in 10 minutes = no). A device without a screen refuses until you allow it there. On the device:
+  `python3 llama_serve_node.py --runtime-updates off|ask|on`, then restart the agent. An older or the same version
+  is never installed from afar, only with a yes on the device.
 - **Send model** – a model from the coordinator or a Hugging Face repo + file. The device downloads from whichever
   source is faster, checked against one SHA-256. Nothing is ever deleted automatically: if a model doesn't fit, the
   device says so and lists its downloads; delete them yourself with **Delete**.
 - **Budget** – how much memory ai-serve may use there. Default: all of a dedicated GPU, **half of the RAM** on
   machines where GPU and system share it (Apple Silicon, CPU-only). Change it any time.
+
+- **Start a model there** – in **Start a model**, pick **Device: <name>** as the target. A model the device lacks is
+  copied first and starts when the copy is done; it runs until you stop it on its card, and requests for that model
+  go there. Per request: `<model>@<device>` as the model name, or the field `device`.
 
 You don't have to send models by hand: if a request needs a model the coordinator can't run, it copies it to the
 best-fitting device in the background and answers `503` with `Retry-After` meanwhile.

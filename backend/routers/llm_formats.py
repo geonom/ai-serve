@@ -55,6 +55,7 @@ async def _relay(request: Request, path: str, fmt: str, counting: bool = False):
     adapter = fwd.pop("adapter", None)
     if adapter is not None and not isinstance(adapter, str):
         raise HTTPException(status_code=400, detail="adapter must be a name")
+    device = fwd.pop("device", None)
     try:
         load = _Load(**load_raw)
         fwd, thinking = (F.messages_thinking if fmt == "messages" else F.responses_thinking)(fwd)
@@ -69,7 +70,7 @@ async def _relay(request: Request, path: str, fmt: str, counting: bool = False):
     if found is not None:
         raise HTTPException(status_code=400, detail=f"{found[1]['id']} is served by {found[0].name}, which only takes "
                                                     f"/v1/chat/completions -- use that endpoint for this model")
-    up = await G._resolve_upstream(model, adapter=adapter, gpu_id=load.gpu_id, keep_alive=load.keep_alive or 300,
+    up = await G._resolve_upstream(model, adapter=adapter, device=device, gpu_id=load.gpu_id, keep_alive=load.keep_alive or 300,
                                    ctx_size=load.ctx_size, parallel=load.parallel,
                                    use_mtp=True if load.mtp is None else load.mtp)
     if up.kind == "plugin":

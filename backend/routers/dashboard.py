@@ -53,6 +53,8 @@ from backend.plugins import registry as plugin_registry
 from backend.state import state
 from backend.version import BACKEND_VERSION, VERSION_LOG
 from backend import httpclient
+from backend import events
+from backend.cluster.service import SERVICE as CLUSTER
 
 logger = logging.getLogger("ai-serve-ui.dashboard")
 router = APIRouter()
@@ -93,6 +95,14 @@ class StartRequest(BaseModel):
                      "a number >= the layer count keeps all of them there. Attention and shared experts stay on "
                      "the GPU -- the usual fast way to run an A3B-style model on a card smaller than the file. The "
                      "GPU manager reserves only what lands in VRAM (counted from the GGUF's tensor table).",
+    )
+    device: Optional[str] = Field(
+        None,
+        description="Run on this enrolled device (GET /api/cluster/nodes, e.g. a Mac) instead of this machine. Only "
+                     "model_path and ctx_size apply; a file the device lacks is copied there first and started when "
+                     "the copy is done (answer {state: copying}). The instance stays until stopped "
+                     "(DELETE /api/cluster/nodes/{device}/instances/{instance}); requests for its model go there "
+                     "while this machine doesn't run it itself.",
     )
     gpu_id: GpuRef = Field(
         None,
@@ -233,8 +243,21 @@ class InstanceStatus(BaseModel):
     plugin: Optional[str] = None   # the plugin (docs/plugins.md) this entry belongs to
 
 
+class DeviceInstance(BaseModel):
+    node: str
+    instance: str
+    model: str
+    state: str                       # loading | ready
+    ctx_size: Optional[int] = None
+    gpu: Optional[int] = None
+    mode: str = "chat"
+    active_requests: int = 0
+    started_by: str = "device"       # hand (dashboard / /api/start device) | gateway (no room here) | device
+
+
 class StatusResponse(BaseModel):
     instances: List[InstanceStatus]
+    devices: List[DeviceInstance] = []   # models running on enrolled devices (backend/cluster)
 
 
 class IndividualResponse(BaseModel):
@@ -428,6 +451,18 @@ async def _start_plugin_via_api(req: "StartRequest", found) -> Dict[str, Any]:
             "model": entry["id"], "max_context": ctx, "requested_port": req.port}
 
 
+async def _start_on_device(req: "StartRequest"):
+    """Started by hand on an enrolled device (owner 2026-12-03: choose the Mac next to the GPUs)."""
+    path = resolve_model_path(req.model_path)
+    local = os.path.isfile(path)
+    out = await CLUSTER.start_on(req.device, os.path.basename(path), path if local else None, req.ctx_size,
+                                 local_size_mb=(os.path.getsize(path) >> 20) if local else None)
+    events.record("device", "{model} started on {node} by hand" if out["state"] == "ready"
+                  else "{model} is being copied to {node}; it starts when the copy is done",
+                  model=out["model"], node=out["node"])
+    return {"status": "started" if out["state"] == "ready" else "copying", **out}
+
+
 @router.post("/api/start", summary="Start a new llama-server instance")
 async def start_server(req: StartRequest):
     # Validate before touching any port so a bad request never leaves a
@@ -435,6 +470,8 @@ async def start_server(req: StartRequest):
     # get_or_load_model()'s own preflight (see check_model_file_exists's own docstring
     # for why a dangling symlink -- e.g. a model relocated onto an external drive that
     # isn't currently mounted -- needs a distinct message from a plain missing path.
+    if req.device:
+        return await _start_on_device(req)
     found = await llm_plugins.find(req.model_path)
     if found is not None:
         return await _start_plugin_via_api(req, found)
@@ -870,7 +907,13 @@ async def get_status():
                 "unload_endpoint": f"/api/plugins/{_p.id}/release?worker={_w['id']}",
             })
 
-    return {"instances": results}
+    devices = []
+    if CLUSTER.has_nodes():
+        try:
+            devices = await CLUSTER.device_instances()
+        except Exception as e:      # a device's answer must never break this machine's status
+            logger.warning(f"device instances: {e}")
+    return {"instances": results, "devices": devices}
 
 
 _TOKENIZE_COUNT_RE = re.compile(r"Total number of tokens:\s*(\d+)")

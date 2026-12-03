@@ -117,3 +117,29 @@ class TestModes:
     def test_reranking(self):
         plan = plan_route("bge-reranker.gguf", 600, 8192, [snap(models=["bge-reranker.gguf"])], mode="reranking")
         assert plan.action == "start" and plan.mode == "reranking"
+
+
+class TestOneDevice:
+    """A model started by hand on one device, or asked for there (`device`, `<model>@<device>`; owner 2026-12-03:
+    "auf welchem Gerät ich die starten möchte"): only that device is considered -- its running instance, its file,
+    a copy to it; never another device."""
+
+    def test_another_device_running_it_is_not_used(self):
+        pi = snap("pi", models=["gemma-12b.gguf"], instances=[
+            {"id": "i1", "model": "gemma-12b.gguf", "state": "ready", "gpu": 0, "ctx_size": 8192}])
+        plan = plan_route(MODEL, 7000, 8192, [pi, snap("mac", models=["gemma-12b.gguf"])], only_node="mac")
+        assert plan.action == "start" and plan.node == "mac"
+
+    def test_copy_only_to_that_device(self):
+        plan = plan_route(MODEL, 7000, 8192, [snap("pi", priority=9), snap("mac")], only_node="mac")
+        assert plan.action == "copy" and plan.candidates == ["mac"]
+
+    def test_no_room_there_says_so(self):
+        small = snap("mac", accels=[{"index": 0, "kind": "metal", "name": "M1", "total_mb": 8000, "budget_mb": 4000,
+                                     "free_mb": None}], models=["gemma-12b.gguf"])
+        plan = plan_route(MODEL, 7000, 8192, [small, snap("pi", models=["gemma-12b.gguf"])], only_node="mac")
+        assert plan.action == "none" and "mac" in plan.reason
+
+    def test_offline_device(self):
+        plan = plan_route(MODEL, 7000, 8192, [snap("mac", online=False)], only_node="mac")
+        assert plan.action == "none" and "mac" in plan.reason

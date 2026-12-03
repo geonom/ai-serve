@@ -442,7 +442,7 @@ def test_install_end_to_end(setup, tmp_path, monkeypatch):
     monkeypatch.setattr(agent, "detect_accelerators", lambda: [
         {"index": 0, "kind": "cpu", "name": "cpu", "total_mb": 8000, "free_mb": 4000}])
     cfg_path = tmp_path / "config.json"
-    c = {**cfg, "llama_server": None, "data_dir": str(tmp_path / "data")}
+    c = {**cfg, "llama_server": None, "data_dir": str(tmp_path / "data"), "runtime_updates": "on"}
     cfg_path.write_text(json.dumps(c))
     a = agent.Agent(conf(c), config_path=str(cfg_path))
     try:
@@ -937,3 +937,117 @@ def test_the_agent_server_does_not_resolve_its_own_name(monkeypatch, setup):
     monkeypatch.setattr(socket, "getfqdn", lambda *a: pytest.fail("getfqdn called"))
     server = agent.make_server(conf(cfg))
     server.server_close()
+
+
+
+# --------------------------------------------------------------------------- who decides about a new runtime
+# Owner 2026-12-03: that any coordinator holding the token could make a device install software was a problem --
+# "the device decides". runtime_updates in the device's own config: off (refused), ask (a dialog on the device,
+# default), on (installed). Never back to an older or the same build from afar: only with a yes on the device.
+
+class TestRuntimeDecision:
+    @pytest.mark.parametrize("mode,current,requested,can_ask,want", [
+        ("off", 11687, 12818, True, "refuse"),
+        ("ask", 11687, 12818, True, "ask"),
+        ("ask", 11687, 12818, False, "refuse"),      # nobody to ask (no screen): refused, says how to allow
+        ("on", 11687, 12818, False, "install"),
+        ("on", None, 12818, False, "install"),       # no runtime yet
+        ("on", 12818, 11687, False, "refuse"),       # older: never from afar
+        ("on", 12818, 12818, False, "refuse"),       # the same again: nothing to do
+        ("on", 12818, 11687, True, "ask"),           # older with a screen: only with a yes there
+        ("ask", 12818, 11687, True, "ask"),
+        ("off", 12818, 11687, True, "refuse"),
+    ])
+    def test_table(self, mode, current, requested, can_ask, want):
+        action, why = agent.runtime_decision(mode, current, requested, can_ask)
+        assert action == want and (why or action in ("install", "ask"))
+
+    def test_refusals_say_how_to_allow_at_the_device(self):
+        assert "--runtime-updates" in agent.runtime_decision("off", 1, 2, True)[1]
+        assert "--runtime-updates" in agent.runtime_decision("ask", 1, 2, False)[1]
+
+    @pytest.mark.parametrize("text,n", [("version: 0.7.0-dev (build 11687, commit c80475452)", 11687),
+                                        ("version: 9999 (fake)", 9999), ("unknown", None), (None, None)])
+    def test_build_number(self, text, n):
+        assert agent.build_number(text) == n
+
+
+class TestRuntimeUpdatesConfig:
+    def test_default_is_ask(self, setup):
+        cfg, _ = setup
+        assert conf(cfg).runtime_updates == "ask"
+
+    @pytest.mark.parametrize("v", ["yes", True, "", None])
+    def test_only_off_ask_on(self, setup, v):
+        cfg, _ = setup
+        if v is None:
+            return
+        with pytest.raises(agent.ConfigError):
+            conf(cfg, runtime_updates=v)
+
+    def test_set_at_the_device(self, setup, tmp_path):
+        cfg, _ = setup
+        path = tmp_path / "c.json"
+        path.write_text(json.dumps(cfg))
+        os.chmod(path, 0o600)
+        agent.set_runtime_updates(str(path), "off")
+        assert json.loads(path.read_text())["runtime_updates"] == "off"
+        assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+        with pytest.raises(agent.ConfigError):
+            agent.set_runtime_updates(str(path), "always")
+
+
+def _install_req(tag="b12818"):
+    name = f"llama-{tag}-bin-macos-arm64.tar.gz"
+    return agent.InstallRequest.from_dict({"tag": tag, "variant": "metal", "files": [
+        {"name": name, "url": f"{agent.DOWNLOAD_PREFIX}{tag}/{name}", "sha256": "a" * 64, "size": 10}]})
+
+
+class TestInstallAsks:
+    def agent_with(self, setup, monkeypatch, mode, answer, current="version: 0.7.0-dev (build 11687, commit x)"):
+        cfg, _ = setup
+        a = agent.Agent(conf(cfg, runtime_updates=mode))
+        a._runtime = current
+        asked, installed = [], []
+        monkeypatch.setattr(agent, "can_ask_on_device", lambda: answer is not None)
+
+        def ask(text):
+            asked.append(text)
+            return answer
+        monkeypatch.setattr(agent, "ask_on_device", ask)
+        monkeypatch.setattr(a, "_install", lambda req: installed.append(req.tag))
+        return a, asked, installed
+
+    def test_off_is_refused(self, setup, monkeypatch):
+        a, asked, installed = self.agent_with(setup, monkeypatch, "off", True)
+        with pytest.raises(agent.RequestError) as e:
+            a.install_runtime(_install_req(), wait=True)
+        assert "--runtime-updates" in str(e.value) and not asked and not installed
+
+    def test_ask_yes_installs(self, setup, monkeypatch):
+        a, asked, installed = self.agent_with(setup, monkeypatch, "ask", True)
+        out = a.install_runtime(_install_req(), wait=True)
+        assert out["state"] == "awaiting_confirmation" and installed == ["b12818"]
+        assert "b12818" in asked[0] and "b11687" in asked[0]
+
+    def test_ask_no_declines(self, setup, monkeypatch):
+        a, asked, installed = self.agent_with(setup, monkeypatch, "ask", False)
+        a.install_runtime(_install_req(), wait=True)
+        assert a.install_state["state"] == "declined" and not installed
+
+    def test_older_from_afar_refused_without_a_screen(self, setup, monkeypatch):
+        a, asked, installed = self.agent_with(setup, monkeypatch, "on", None)
+        with pytest.raises(agent.RequestError) as e:
+            a.install_runtime(_install_req("b11000"), wait=True)
+        assert "not newer" in str(e.value) and not installed
+
+    def test_older_with_a_screen_asks_and_says_so(self, setup, monkeypatch):
+        a, asked, installed = self.agent_with(setup, monkeypatch, "on", True)
+        a.install_runtime(_install_req("b11000"), wait=True)
+        assert "older" in asked[0].lower() and installed == ["b11000"]
+
+    def test_one_question_at_a_time(self, setup, monkeypatch):
+        a, asked, installed = self.agent_with(setup, monkeypatch, "ask", True)
+        a.install_state = {"state": "awaiting_confirmation"}
+        with pytest.raises(agent.RequestError):
+            a.install_runtime(_install_req())

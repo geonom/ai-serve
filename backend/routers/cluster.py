@@ -130,6 +130,15 @@ async def node_info(node_id: str):
     return {"id": rec.id, "url": rec.url, "online": True, **info, "runtimes": runtimes, "downloads": downloads}
 
 
+@router.delete("/api/cluster/nodes/{node_id}/instances/{instance_id}",
+               summary="Stop a model running on a device (409 while it answers, unless force)")
+async def stop_device_instance(node_id: str, instance_id: str, force: bool = False):
+    from backend.cluster.service import SERVICE
+    rec = _node(node_id)
+    await SERVICE.stop_on(rec.id, instance_id, force=force)
+    return {"status": "stopped", "node": rec.id, "instance": instance_id}
+
+
 class RuntimeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     variant: Optional[str] = None
@@ -159,7 +168,8 @@ async def install_runtime(node_id: str, req: RuntimeRequest):
     try:
         state = await agent_call(rec, "POST", "/v1/runtimes", body)
     except NodeUnreachable as e:
-        raise HTTPException(status_code=502, detail=str(e))
+        # the device said no (runtime_updates off, an older build, nobody to ask): its reason, as 409
+        raise HTTPException(status_code=409 if " answered 400" in str(e) else 502, detail=str(e))
     logger.info(f"Node {rec.id}: installing llama.cpp {spec.tag} {spec.variant} "
                 f"({', '.join(a.name for a in spec.files)})")
     return {"node": rec.id, "tag": spec.tag, "variant": spec.variant,

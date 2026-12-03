@@ -244,3 +244,84 @@ def test_an_expired_but_recent_snapshot_is_answered_at_once_and_refreshed_behind
         await asyncio.sleep(0)
         return agent.tries["pi"]
     assert run(scenario()) == 4                          # 2 calls first, 2 for the background refresh
+
+
+# --- started by hand on one device (dashboard / /api/start `device`, owner 2026-12-03) -------------------------------
+
+def nodes(mac_models=("m.gguf",)):
+    return FakeAgent({"mac": {"models": list(mac_models), "instances": [], "accelerators": GPU, "runtime_kinds": ["metal"]},
+                      "pi": {"models": ["m.gguf"], "instances": [], "accelerators": GPU, "runtime_kinds": ["metal"]}})
+
+
+def test_start_on_a_named_device_stays_until_stopped(svc, monkeypatch):
+    fake = nodes()
+    monkeypatch.setattr(service, "agent_call", fake)
+    out = run(svc.start_on("mac", "m.gguf", None, 8192))
+    assert out == {"state": "ready", "node": "mac", "instance": "new1", "model": "m.gguf"}
+    assert ("pi", "POST", "/v1/instances") not in fake.calls
+    svc.sessions[("mac", "new1")]["last_used"] -= 10_000
+    run(svc.reap_idle())                                  # no idle stop for one started by hand
+    assert [i["id"] for i in fake.nodes["mac"]["instances"]] == ["new1"]
+    rows = run(svc.device_instances())
+    assert rows[0]["node"] == "mac" and rows[0]["started_by"] == "hand"
+    run(svc.stop_on("mac", "new1"))
+    assert fake.nodes["mac"]["instances"] == []
+
+
+def test_a_request_for_its_model_goes_there(svc, monkeypatch):
+    monkeypatch.setattr(service, "agent_call", nodes())
+    assert run(svc.manual_upstream("m.gguf", 300)) is None
+    run(svc.start_on("mac", "m.gguf", None, 8192))
+    up = run(svc.manual_upstream("/models/m.gguf", 300))
+    assert up.label == "m.gguf @ mac" and up.base.endswith("/v1/instances/new1/proxy")
+
+
+def test_busy_instance_is_not_stopped_without_force(svc, monkeypatch):
+    monkeypatch.setattr(service, "agent_call", nodes())
+    run(svc.start_on("mac", "m.gguf", None, 8192))
+    svc.sessions[("mac", "new1")]["active"] = 1
+    with pytest.raises(HTTPException) as e:
+        run(svc.stop_on("mac", "new1"))
+    assert e.value.status_code == 409
+    run(svc.stop_on("mac", "new1", force=True))
+
+
+def test_missing_file_is_copied_to_that_device_and_then_started(svc, monkeypatch):
+    fake = nodes(mac_models=())
+    monkeypatch.setattr(service, "agent_call", fake)
+    sent = []
+
+    async def send(rec, name, local_path):
+        sent.append(rec.id)
+        fake.nodes[rec.id]["models"].append(name)
+        return {"state": "downloading"}
+
+    async def wait_download(rec, name, timeout_s):
+        return "done"
+    monkeypatch.setattr(service, "send_model_to", send)
+    monkeypatch.setattr(service, "wait_download", wait_download)
+
+    async def scenario():
+        out = await svc.start_on("mac", "m.gguf", "/models/m.gguf", 8192, local_size_mb=7000)
+        assert out["state"] == "copying"
+        await svc.copies["m.gguf"]["task"]
+    run(scenario())
+    assert sent == ["mac"] and [i["id"] for i in fake.nodes["mac"]["instances"]] == ["new1"]
+
+
+def test_unknown_device_and_no_room(svc, monkeypatch):
+    monkeypatch.setattr(service, "agent_call", nodes())
+    with pytest.raises(HTTPException) as e:
+        run(svc.start_on("laptop", "m.gguf", None, 8192))
+    assert e.value.status_code == 404
+    with pytest.raises(HTTPException) as e:
+        run(svc.start_on("mac", "m.gguf", None, 400_000))     # context far beyond the 16 GB budget
+    assert e.value.status_code == 507 and "mac" in e.value.detail
+
+
+def test_upstream_for_one_device_only(svc, monkeypatch):
+    fake = nodes(mac_models=())
+    monkeypatch.setattr(service, "agent_call", fake)
+    with pytest.raises(HTTPException) as e:          # pi has the file, but the caller asked for the mac
+        run(svc.upstream_for("m.gguf", local_path=None, ctx_size=8192, keep_alive=300, only_node="mac"))
+    assert e.value.status_code in (503, 507) and ("pi", "POST", "/v1/instances") not in fake.calls

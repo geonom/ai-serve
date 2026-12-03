@@ -507,6 +507,15 @@ UI.startBtn.addEventListener('click', async () => {
             payload.mtp = UI.enableMtp.checked;
         }
 
+        if (UI.gpuSelect.value.startsWith('device:')) {
+            const device = UI.gpuSelect.value.slice(7);
+            addLog(tx('Starting {model} on {device}…', { model: modelPath.split('/').pop(), device }), 'system');
+            const r = await api('/api/start', 'POST', { model_path: modelPath, ctx_size: payload.ctx_size, device });
+            addLog(r.status === 'copying'
+                ? tx('{model} is being copied to {device}; it starts by itself when the copy is done.', { model: r.model, device })
+                : tx('{model} runs on {device}. Requests for it go there.', { model: r.model, device }), 'info');
+            return;
+        }
         await api('/api/start', 'POST', payload);
         addLog(`Launch request successful on port ${UI.serverPort.value}. Waiting for socket.`, 'info');
         // increment default port
@@ -518,6 +527,51 @@ UI.startBtn.addEventListener('click', async () => {
         pollSystemStatus();
     }
 });
+
+// Models running on enrolled devices, as cards after this machine's (built with textContent: names come from devices)
+function renderDeviceInstances(devices) {
+    UI.instancesList.querySelectorAll('.device-instance').forEach(n => n.remove());
+    if (!devices.length) return;
+    UI.instancesList.querySelector('.empty-state')?.remove();
+    for (const d of devices) {
+        const card = document.createElement('div');
+        card.className = `instance-card device-instance ${d.state === 'ready' ? 'ready' : ''}`;
+        const chip = document.createElement('span');
+        chip.className = `badge ${d.state !== 'ready' ? 'omitted' : (d.active_requests ? 'badge-generating' : 'success')} status-chip`;
+        chip.textContent = d.state !== 'ready' ? tx('Starting') : (d.active_requests ? tx('Generating') : tx('Ready'));
+        const name = document.createElement('div');
+        name.className = 'model-name';
+        name.textContent = d.model;
+        const det = document.createElement('div');
+        det.className = 'details';
+        const by = { hand: tx('started by hand'), gateway: tx('started by the gateway (no room here)'), device: tx('started on the device') }[d.started_by] || '';
+        for (const line of [tx('Device: {name}', { name: d.node }), d.ctx_size ? tx('Context: {n} tokens', { n: d.ctx_size.toLocaleString() }) : '', by]) {
+            if (!line) continue;
+            const l = document.createElement('div');
+            l.textContent = line;
+            det.appendChild(l);
+        }
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-danger btn-full';
+        btn.style.cssText = 'margin-top: 1rem; padding: 0.4rem 0.8rem; font-size: 0.8rem;';
+        btn.textContent = tx('Stop on {name}', { name: d.node });
+        btn.addEventListener('click', () => stopDeviceInstance(d.node, d.instance, d.model));
+        card.append(chip, name, det, btn);
+        UI.instancesList.appendChild(card);
+    }
+}
+
+async function stopDeviceInstance(node, instance, model) {
+    addLog(tx('Stopping {model} on {device}…', { model, device: node }), 'system');
+    try {
+        await api(`/api/cluster/nodes/${encodeURIComponent(node)}/instances/${encodeURIComponent(instance)}`, 'DELETE');
+        addLog(tx('{model} on {device} stopped.', { model, device: node }), 'info');
+    } catch (err) {
+        addLog(tx('Could not stop it: {err}', { err: err.message }), 'error');
+    } finally {
+        pollSystemStatus();
+    }
+}
 
 // Unload Model instance
 async function stopInstance(port) {
@@ -617,6 +671,15 @@ UI.stopComfyuiBtn.addEventListener('click', async () => {
     }
 });
 
+// Enrolled devices for the start form's target list, refreshed now and then (the list itself is cheap).
+let startDevices = [];
+let startDevicesAt = 0;
+async function refreshStartDevices() {
+    if (Date.now() - startDevicesAt < 30000) return;
+    startDevicesAt = Date.now();
+    try { startDevices = (await api('/api/cluster/nodes')).nodes || []; } catch { /* keep the last list */ }
+}
+
 // Render dynamic GPU Resources
 function renderGPUContainer(gpus) {
     if (!gpus.length) {
@@ -654,6 +717,13 @@ function renderGPUContainer(gpus) {
     // "all": one model spread over every card (gpu_id "all", backend/gpu_split.py) -- for a model no single card holds
     const spreadHtml = gpus.length > 1 ? `<option value="all">${tx('All GPUs together (one model spread over them)')}</option>` : '';
     UI.gpuSelect.innerHTML = `<option value="">Auto (All)</option>${optionsHtml}${spreadHtml}`;
+    // enrolled devices (a Mac, ...): the model runs there instead (/api/start `device`, owner 2026-12-03)
+    for (const d of startDevices) {
+        const o = document.createElement('option');
+        o.value = `device:${d.id}`;
+        o.textContent = tx('Device: {name}', { name: d.id });
+        UI.gpuSelect.appendChild(o);
+    }
     UI.smoketestGpuSelect.innerHTML = optionsHtml;
     UI.comfyuiGpuSelect.innerHTML = `<option value="">Auto (All)</option>${optionsHtml}`;
 
@@ -1879,6 +1949,8 @@ async function pollSystemStatus() {
         const statusData = await api('/api/status');
         lastApiData.status = statusData;
         renderInstancesList(statusData.instances || []);
+        renderDeviceInstances(statusData.devices || []);
+        refreshStartDevices();
 
         // Update indicators
         UI.statusBackend.className = 'status-indicator online';

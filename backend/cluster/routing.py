@@ -80,9 +80,12 @@ def _same_kind(inst: Dict[str, Any], mode: str, pooling: Optional[str]) -> bool:
 
 
 def plan_route(model_name: str, size_mb: int, ctx_size: int, snaps: Sequence[NodeSnapshot],
-               mode: str = "chat", pooling: Optional[str] = None) -> RoutePlan:
+               mode: str = "chat", pooling: Optional[str] = None, only_node: Optional[str] = None) -> RoutePlan:
+    """only_node: this device and no other (a start by hand there, or `device` / `<model>@<device>`)."""
     base = os.path.basename(model_name)
-    usable = [s for s in snaps if s.online and s.runtime_kinds]
+    usable = [s for s in snaps if s.online and s.runtime_kinds and (only_node is None or s.id == only_node)]
+    if only_node is not None and not usable:
+        return RoutePlan("none", reason=f"device {only_node} is offline or has no llama.cpp runtime")
     for s in usable:
         for i in s.instances:
             if i.get("state") == "ready" and os.path.basename(str(i.get("model"))) == base \
@@ -112,4 +115,6 @@ def plan_route(model_name: str, size_mb: int, ctx_size: int, snaps: Sequence[Nod
                          gpu=gpu if kind != AccelKind.CPU else None, mode=mode, pooling=pooling)
     if copy_targets:
         return RoutePlan("copy", candidates=[n for _, n in sorted(copy_targets)])
+    if only_node is not None:
+        return RoutePlan("none", reason=f"{only_node} has no room for {base} (~{mb} MB within its memory budget)")
     return RoutePlan("none", reason=f"no node has room for {base} (~{mb} MB)" if usable else "no node available")

@@ -182,6 +182,10 @@ function renderDeviceCard(d) {
     if (inst.state === 'installing') {
         const pct = inst.total_bytes ? Math.round(100 * inst.done_bytes / inst.total_bytes) : 0;
         rtText = tx('installing {tag} {variant}: {pct} %', { tag: inst.tag, variant: inst.variant, pct });
+    } else if (inst.state === 'awaiting_confirmation') {
+        rtText = tx('{tag} waits for a yes on the device', { tag: inst.tag });
+    } else if (inst.state === 'declined') {
+        extra.push(el('div', { class: 'service-hint', text: tx('llama.cpp {tag} was declined on the device.', { tag: inst.tag }) }));
     } else if (inst.state === 'failed') {
         extra.push(el('div', { class: 'service-hint service-error', text: tx('llama.cpp installation failed: {err}', { err: inst.error }) }));
     }
@@ -231,7 +235,11 @@ function renderRuntimeControls(d) {
     for (const v of ['auto', 'cpu', 'vulkan', 'cuda-12.8', 'cuda-13.4', 'rocm-10.0', 'metal']) {
         select.append(el('option', { value: v, text: v === 'auto' ? tx('Best for the device') : v }));
     }
-    const busy = (d.runtimes && d.runtimes.install && d.runtimes.install.state === 'installing');
+    const busy = (d.runtimes && d.runtimes.install && ['installing', 'awaiting_confirmation'].includes(d.runtimes.install.state));
+    // the device decides (agent 0.2.0, runtime_updates): off / ask (a dialog there) / on; older agents report nothing
+    const mode = d.runtime_updates;
+    const modeText = { off: tx('updates switched off on the device'), ask: tx('the device asks before installing'),
+                       on: tx('the device installs without asking') }[mode];
     const btn = el('button', {
         class: 'btn btn-secondary btn-sm', text: tx('Install llama.cpp'), disabled: busy,
         onclick: async () => {
@@ -239,14 +247,17 @@ function renderRuntimeControls(d) {
             try {
                 const body = select.value === 'auto' ? {} : { variant: select.value };
                 const r = await api(`/api/cluster/nodes/${encodeURIComponent(d.id)}/runtime`, 'POST', body);
-                addLog(tx('{id}: installing llama.cpp {tag} {variant} ({mb})', { id: d.id, tag: r.tag, variant: r.variant, mb: fmtMb(r.size_mb) }), 'system');
+                addLog(r.agent && r.agent.state === 'awaiting_confirmation'
+                    ? tx('{id}: llama.cpp {tag} -- confirm it on the device', { id: d.id, tag: r.tag })
+                    : tx('{id}: installing llama.cpp {tag} {variant} ({mb})', { id: d.id, tag: r.tag, variant: r.variant, mb: fmtMb(r.size_mb) }), 'system');
             } catch (err) {
                 deviceHint(tx('llama.cpp installation on {id} failed: {err}', { id: d.id, err: err.message }));
             }
             fetchDevices();
         },
     });
-    return el('div', { class: 'service-exposure-row' }, el('span', { text: 'llama.cpp' }), select, btn);
+    const row = el('div', { class: 'service-exposure-row' }, el('span', { text: 'llama.cpp' }), select, btn);
+    return modeText ? el('div', {}, row, el('div', { class: 'service-hint', text: modeText })) : row;
 }
 
 function renderModelControls(d) {

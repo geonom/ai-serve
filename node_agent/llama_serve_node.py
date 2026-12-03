@@ -41,7 +41,7 @@ from dataclasses import dataclass
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import socketserver
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 
 class QuickHTTPServer(ThreadingHTTPServer):
@@ -51,13 +51,13 @@ class QuickHTTPServer(ThreadingHTTPServer):
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = str(self.server_address[0]), self.server_address[1]
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 MIN_TOKEN = 32
 _TAILNET_V4 = ipaddress.ip_network("100.64.0.0/10")
 _TAILNET_V6 = ipaddress.ip_network("fd7a:115c:a1e0::/48")
 _CONFIG_FIELDS = {"node_name", "listen", "port", "token", "coordinator_login", "llama_server",
                   "model_dirs", "log_dir", "max_instances", "budget_mb", "tailscale_cli", "network", "data_dir",
-                  "coordinator_url", "model_quota_mb"}
+                  "coordinator_url", "model_quota_mb", "runtime_updates"}
 # Runtimes come only from llama.cpp's own GitHub release downloads (+ the sha256 the
 # coordinator read from GitHub's API).
 DOWNLOAD_PREFIX = "https://github.com/ggml-org/llama.cpp/releases/download/"
@@ -180,6 +180,7 @@ class AgentConfig:
     data_dir: str = ""
     coordinator_url: Optional[str] = None
     model_quota_mb: Optional[int] = None
+    runtime_updates: str = "ask"     # off | ask | on -- see runtime_decision()
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "AgentConfig":
@@ -244,11 +245,14 @@ class AgentConfig:
         quota = d.get("model_quota_mb")
         if quota is not None and (not isinstance(quota, int) or isinstance(quota, bool) or quota < 100):
             raise ConfigError("model_quota_mb must be at least 100")
+        updates = d.get("runtime_updates", "ask")
+        if updates not in RUNTIME_UPDATE_MODES:
+            raise ConfigError("runtime_updates must be off, ask or on")
         return cls(node_name=name, listen=listen, port=port, token=token, coordinator_login=login,
                    llama_server=real, model_dirs=[os.path.realpath(m) for m in dirs], log_dir=log_dir,
                    max_instances=max_inst, budget_mb={str(k): v for k, v in budget.items()} if budget else None,
                    tailscale_cli=d.get("tailscale_cli"), network=network, data_dir=data_dir,
-                   coordinator_url=coord_url, model_quota_mb=quota)
+                   coordinator_url=coord_url, model_quota_mb=quota, runtime_updates=updates)
 
 
 def refusal_reason(peer: Optional[str], authorization: Optional[str], peer_login: Optional[str],
@@ -362,6 +366,80 @@ class StartRequest:
 def proxy_path_allowed(path: str) -> bool:
     path = path.split("?", 1)[0]
     return bool(_PROXY_RE.match(path)) and ".." not in path.split("/")
+
+
+# --- who decides about a new llama.cpp runtime: this device (owner 2026-12-03) ---------------------------------------
+# A coordinator holding the token could otherwise make the device install software whenever it likes. The device's own
+# config says what it allows: off = refused; ask (default) = a dialog on this device, installed only on a yes; on =
+# installed. An older build or the same one again is never installed from afar: only with a yes on the device.
+
+RUNTIME_UPDATE_MODES = ("off", "ask", "on")
+_ALLOW_HINT = "python3 llama_serve_node.py --runtime-updates ask (or on), then restart the agent"
+
+
+def build_number(version_text: Optional[str]) -> Optional[int]:
+    """'version: 0.7.0-dev (build 11687, commit ...)' -> 11687; older builds print 'version: 11687 (...)'."""
+    m = re.search(r"build (\d+)", version_text or "") or re.search(r"version:\s*(\d+)\b", version_text or "")
+    return int(m.group(1)) if m else None
+
+
+def runtime_decision(mode: str, current: Optional[int], requested: int, can_ask: bool) -> Tuple[str, str]:
+    """('install' | 'ask' | 'refuse', why) for a runtime install asked for from afar."""
+    if mode == "off":
+        return "refuse", f"runtime updates are switched off on this device -- to allow them, run on the device: " \
+                         f"{_ALLOW_HINT}"
+    if current is not None and requested <= current:
+        why = f"b{requested} is not newer than the installed b{current}"
+        if can_ask:
+            return "ask", why
+        return "refuse", why + " -- going back is only possible with a yes on the device itself"
+    if mode == "on":
+        return "install", ""
+    if can_ask:
+        return "ask", ""
+    return "refuse", f"this device can't ask (no screen to show a dialog) -- to allow updates without asking, run " \
+                     f"on the device: python3 llama_serve_node.py --runtime-updates on, then restart the agent"
+
+
+def can_ask_on_device() -> bool:
+    if sys.platform == "darwin":
+        return shutil.which("osascript") is not None
+    if sys.platform.startswith("linux"):
+        return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")) and shutil.which("zenity") is not None
+    return False
+
+
+def ask_on_device(text: str, timeout_s: int = 600) -> Optional[bool]:
+    """A yes/no dialog on this device; None when it can't be shown. No answer within timeout_s = no."""
+    try:
+        if sys.platform == "darwin":
+            quoted = text.replace("\\", "\\\\").replace('"', '\\"')
+            script = (f'display dialog "{quoted}" with title "llama-serve node" buttons {{"Decline", "Install"}} '
+                      f'default button "Decline" giving up after {int(timeout_s)}')
+            r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=timeout_s + 30)
+            return r.returncode == 0 and "button returned:Install" in r.stdout and "gave up:true" not in r.stdout
+        if sys.platform.startswith("linux"):
+            r = subprocess.run(["zenity", "--question", "--title=llama-serve node", f"--text={text}",
+                                "--ok-label=Install", "--cancel-label=Decline", f"--timeout={int(timeout_s)}"],
+                               capture_output=True, timeout=timeout_s + 30)
+            return r.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return None
+
+
+def set_runtime_updates(config_path: str, mode: str) -> None:
+    """--runtime-updates at the device: writes the choice into its config (kept 0600)."""
+    if mode not in RUNTIME_UPDATE_MODES:
+        raise ConfigError("runtime_updates must be off, ask or on")
+    with open(config_path) as f:
+        data = json.load(f)
+    data["runtime_updates"] = mode
+    tmp = config_path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(data, f, indent=2)
+    os.replace(tmp, config_path)
 
 
 _FILE_RE = re.compile(r"^(cudart-)?llama-b\d{1,7}-bin-[a-z0-9.-]{1,60}\.(tar\.gz|zip)$")
@@ -797,6 +875,7 @@ class Agent:
         return {"name": self.cfg.node_name, "agent_version": VERSION, "platform": sys.platform,
                 "machine": platform.machine(), "facts": detect_facts(), "accelerators": self.accelerators(),
                 "runtime": {"llama_server": self.runtime_version()}, "runtime_kinds": self.runtime_kinds(),
+                "runtime_updates": self.cfg.runtime_updates,
                 "instances": [self.public(i) for i in self.instances.values()]}
 
     @staticmethod
@@ -863,16 +942,44 @@ class Agent:
             inst["state"] = "failed"
 
     def install_runtime(self, req: InstallRequest, wait: bool = False) -> Dict[str, Any]:
+        """Asked for from afar: what happens is this device's choice (runtime_decision)."""
+        requested = int(req.tag[1:])
+        current = build_number(self.runtime_version()) if self.cfg.llama_server else None
+        action, why = runtime_decision(self.cfg.runtime_updates, current, requested, can_ask_on_device())
+        if action == "refuse":
+            raise RequestError(why)
         with self.lock:
-            if self.install_state.get("state") == "installing":
-                raise RequestError("an installation is already running")
-            self.install_state = {"state": "installing", "tag": req.tag, "variant": req.variant,
-                                  "done_bytes": 0, "total_bytes": sum(f.size for f in req.files)}
-        t = threading.Thread(target=self._install, args=(req,), daemon=True)
+            if self.install_state.get("state") in ("installing", "awaiting_confirmation"):
+                raise RequestError("an installation is already running or waiting for an answer on the device")
+            if action == "ask":
+                self.install_state = {"state": "awaiting_confirmation", "tag": req.tag, "variant": req.variant}
+            else:
+                self.install_state = {"state": "installing", "tag": req.tag, "variant": req.variant,
+                                      "done_bytes": 0, "total_bytes": sum(f.size for f in req.files)}
+            state = dict(self.install_state)
+        if action == "ask":
+            now = f"b{current}" if current is not None else "none"
+            text = (f"The coordinator asks to install llama.cpp {req.tag} ({req.variant}) on this device. "
+                    f"Installed now: {now}." + (f" Note: {why} -- this is an older or the same version." if why else "")
+                    + " Install it?")
+            t = threading.Thread(target=self._ask_then_install, args=(req, text), daemon=True)
+        else:
+            t = threading.Thread(target=self._install, args=(req,), daemon=True)
         t.start()
         if wait:
             t.join()
-        return dict(self.install_state)
+        return state
+
+    def _ask_then_install(self, req: InstallRequest, text: str) -> None:
+        if ask_on_device(text) is True:
+            with self.lock:
+                self.install_state = {"state": "installing", "tag": req.tag, "variant": req.variant,
+                                      "done_bytes": 0, "total_bytes": sum(f.size for f in req.files)}
+            self._install(req)
+        else:
+            with self.lock:
+                self.install_state = {"state": "declined", "tag": req.tag, "variant": req.variant,
+                                      "error": "declined on the device (or no answer)"}
 
     def _install(self, req: InstallRequest) -> None:
         import hashlib
@@ -1403,7 +1510,16 @@ def main() -> None:
     p.add_argument("--install-service", action="store_true",
                    help="start the agent with this device and restart it if it stops (per user, no root)")
     p.add_argument("--uninstall-service", action="store_true", help="undo --install-service")
+    p.add_argument("--runtime-updates", choices=RUNTIME_UPDATE_MODES,
+                   help="may the coordinator install a new llama.cpp here? off | ask (a dialog here, the default) | "
+                        "on; an older version is only ever installed with a yes here")
     args = p.parse_args()
+    if args.runtime_updates:
+        set_runtime_updates(args.config, args.runtime_updates)
+        print(f"runtime_updates = {args.runtime_updates}. Restart the agent so it applies: macOS "
+              f"'launchctl kickstart -k gui/$(id -u)/{SERVICE_LABEL}', Linux "
+              f"'systemctl --user restart {SYSTEMD_UNIT}' (or stop and start it in its terminal).")
+        return
     if args.install_service or args.uninstall_service:
         plat = detect_facts()["platform"]
         plan = service_plan(plat, sys.executable, os.path.abspath(sys.argv[0]), os.path.abspath(args.config),

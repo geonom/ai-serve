@@ -108,6 +108,8 @@ SERVICE_ROOTS = [project_path(r) for r in os.getenv(
     "SERVICE_ROOTS", os.path.join(_PROJECT_DIR, "apps") + os.pathsep + os.path.join(_PROJECT_DIR, "plugins")
 ).split(os.pathsep) if r.strip()]
 SERVICES_FILE = os.getenv("SERVICES_FILE", os.path.join(_PROJECT_DIR, "services.json"))
+# the owner's own entries for the list of installable plugins (backend/plugins/sources.py)
+PLUGIN_SOURCES_FILE = os.getenv("PLUGIN_SOURCES_FILE", os.path.join(_PROJECT_DIR, "plugin_sources.json"))
 # Standard OpenAI-compatible servers the owner runs (Ollama, LM Studio ...), added by port in the dashboard
 MODEL_SERVERS_FILE = os.getenv("MODEL_SERVERS_FILE", os.path.join(_PROJECT_DIR, "model_servers.json"))
 # Who may reach each service via Tailscale (local/tailnet/owner); written by the dashboard.

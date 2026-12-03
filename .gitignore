@@ -53,3 +53,4 @@ instance_origins.json
 /.bundle
 /.setup-done
 model_header_cache.json
+plugin_sources.json

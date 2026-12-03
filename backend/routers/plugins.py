@@ -12,6 +12,34 @@ import re
 router = APIRouter(tags=["plugins"])
 
 
+def _sources():
+    """(sources, errors): the official installable plugins plus the owner's plugin_sources.json."""
+    import json
+    from backend import config
+    from backend.plugins import sources
+    try:
+        with open(config.PLUGIN_SOURCES_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        data = None
+    except (OSError, ValueError) as e:
+        srcs, errors = sources.load(None)
+        return srcs, [f"plugin_sources.json: {e}"] + errors
+    return sources.load(data)
+
+
+@router.get("/api/plugins/available", summary="Plugins ai-serve can install, and whether each is installed")
+async def available_plugins():
+    """The list a click may install from (backend/plugins/sources.py): official plugins and the owner's own entries
+    in plugin_sources.json; state installed | missing | unsupported | unpublished. Plugins added by a git URL or
+    dropped in as a folder work without being listed here."""
+    import sys
+    from backend.plugins import sources
+    srcs, errors = _sources()
+    installed = {m.id for m in registry._manifests()}
+    return {"plugins": sources.listing(srcs, installed, sys.platform), "errors": errors}
+
+
 @router.get("/api/plugins", summary="Plugins: capabilities, GPU use, status")
 async def list_plugins():
     out = []

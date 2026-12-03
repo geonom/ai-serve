@@ -336,3 +336,19 @@ effects and music). In repositories of their own, added with `./ai-serve plugin 
 (the "door" for letting other people in, see `docs/identity.md`) and an `llm` adapter for Strata. Document reading
 (NuExtract3) still lives in the gateway; it could become a `documents` plugin. No plugin exists yet for 3D, translation, moderation,
 tools or realtime -- the contracts are there so the first ones fit.
+
+
+## Installable plugins
+
+`GET /api/plugins/available` lists the plugins ai-serve can install with a click: the official ones (repositories
+`github.com/geonom/ai-serve-<kind>`) and your own entries in `plugin_sources.json` (path: `PLUGIN_SOURCES_FILE`):
+
+```json
+{"plugins": [{"id": "my-plugin", "name": "My plugin", "repo": "https://example.org/me/my-plugin",
+              "capabilities": ["translate"], "manifest_id": "my-plugin", "description": "...", "size_gb": 1.5,
+              "license": "MIT", "platforms": ["linux", "darwin"]}]}
+```
+
+`id` is the folder it is cloned into, `manifest_id` the `id` in its `llama-serve.service.json` (how ai-serve tells it
+is installed). An entry can't replace an official one. A plugin doesn't need an entry to work: one added with
+`./ai-serve plugin add <git-url>` or put into a plugins folder is found by its manifest.

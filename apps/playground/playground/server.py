@@ -31,7 +31,7 @@ from playground import compare as compare_mod
 from playground import quota
 from playground.gallery import Gallery, GalleryError, decode_image
 from playground.llama_serve_identity import Unauthenticated, identify as sdk_identify
-from playground.policy import guest_body, MAX_BODY_BYTES, Refused, forward_headers, route, wants_websocket, websocket_headers
+from playground.policy import guest_body, install_refusal, MAX_BODY_BYTES, Refused, forward_headers, route, wants_websocket, websocket_headers
 
 
 class QuickHTTPServer(ThreadingHTTPServer):
@@ -106,6 +106,10 @@ class Handler(BaseHTTPRequestHandler):
         if length > MAX_BODY_BYTES:
             return self._error(413, "request too large")
         body = self.rfile.read(length) if length else None
+        refused = install_refusal(self.command, urlsplit(self.path).path, body, bool(person.is_owner),
+                                  getattr(person, "via", ""))
+        if refused:
+            return self._error(*refused)
         kind = quota.classify(self.command, urlsplit(self.path).path)
         if kind == "owner_only" and not person.is_owner:
             return self._error(403, "Only the owner can do this (batch runs, downloads, files saved by name).")
@@ -120,6 +124,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(429, str(e))
         started, status = time.time(), 0
         try:
+            # through the door, the gateway is told who it is (it refuses plugin installs then, too -- the Playground's
+            # own check above comes first; ai-serve docs: apps serving several people send X-AI-Serve-Person)
+            self._door_person = person.sub if getattr(person, "via", "") == "door" and target.startswith("/api/plugins/add") else None
             status = self._forward(target, body)
         finally:
             if ticket is not None:
@@ -238,6 +245,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _forward(self, target: str, body: Optional[bytes]) -> int:
         headers = self._upstream_headers(forward_headers(dict(self.headers.items()), peer=self.client_address[0]))
+        if getattr(self, "_door_person", None):
+            headers["X-AI-Serve-Person"] = self._door_person
         if body is not None:
             headers["Content-Length"] = str(len(body))
         conn = http.client.HTTPConnection(*self.gateway, timeout=UPSTREAM_TIMEOUT)
@@ -352,7 +361,9 @@ class Handler(BaseHTTPRequestHandler):
                 n = self.runner.running()
                 return self._json_out(200, {"busy": n > 0, "facts": [{"label": "Comparisons running", "value": str(n)}]})
             if path == "/sw/me" and m == "GET":
-                return self._json_out(200, {"name": person.name or "", "is_owner": bool(person.is_owner)})
+                return self._json_out(200, {"name": person.name or "", "is_owner": bool(person.is_owner),
+                                            # at home = may install plugins (not through the door)
+                                            "at_home": getattr(person, "via", "") in ("local", "tailscale")})
             if path == "/sw/quota" and m == "GET":
                 return self._json_out(200, self._quota_view(person))
             if path == "/sw/client-error" and m == "POST":

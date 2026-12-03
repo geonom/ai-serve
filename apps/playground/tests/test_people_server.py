@@ -89,6 +89,15 @@ class TestPeople(unittest.TestCase):
     def save(self, who, **meta):
         return self.req("POST", "/sw/gallery", who, {"image": base64.b64encode(PNG).decode(), "meta": meta})
 
+    def test_no_plugin_install_through_the_door(self):
+        """Everyone here comes through the door -- even the owner may not install plugins from there (ai-serve B4)."""
+        before = len(GENERATED)
+        for who in ("alex", "anna"):
+            status, out = self.req("POST", "/api/plugins/add", who, {"id": "ai-serve-piper"})
+            self.assertEqual(status, 403, who)
+            self.assertEqual(self.req("POST", "/api/plugins/add/0123abcd4567/confirm", who)[0], 403)
+        self.assertEqual(len(GENERATED), before)          # nothing reached the gateway
+
     def test_nobody_gets_nothing(self):
         for m, p in [("GET", "/sw/me"), ("GET", "/sw/gallery"), ("POST", "/sw/compare"), ("GET", "/api/models"),
                      ("POST", "/v1/images/generations")]:
@@ -96,7 +105,8 @@ class TestPeople(unittest.TestCase):
         self.assertEqual(self.req("GET", "/")[0], 200)   # the page itself is fine
 
     def test_me(self):
-        self.assertEqual(self.req("GET", "/sw/me", "alex")[1], {"name": "alex", "is_owner": True})
+        # through the door: the owner, but not at home (may not install plugins from there)
+        self.assertEqual(self.req("GET", "/sw/me", "alex")[1], {"name": "alex", "is_owner": True, "at_home": False})
 
     def test_gallery_is_per_person(self):
         st, e = self.save("anna", prompt="a fox", model="iris-turbo")

@@ -158,3 +158,27 @@ def test_an_adapter_converted_with_base_model_id_names_its_base_in_general_name(
     qat = {"general.architecture": "gemma4", "general.name": "12B_qat_it_dequant_safetensors",
            "gemma4.block_count": 48, "gemma4.embedding_length": 3840}
     assert A.fit(a, qat)[0] == "other"                  # another checkpoint (QAT): not silently given the adapter
+
+
+def test_model_headers_are_read_once_per_file_state(tmp_path, monkeypatch):
+    """2026-12-03: /v1/llm/models took 5-7 s -- offers_for read every Qwen/Gemma model's whole GGUF header (tokenizer
+    lists included) on every call. Now only the fields the fit needs, cached by (mtime, size)."""
+    import os
+    reads = []
+    model = tmp_path / "Qwen3.8-27B-UD-Q4_K_XL.gguf"
+    model.write_bytes(b"GGUF")
+
+    def header(path):
+        reads.append(path)
+        return {"metadata": {**BASE_META, "tokenizer.ggml.tokens": ["x"] * 1000}}
+    monkeypatch.setattr("backend.response_processing.read_gguf_header", header)
+    monkeypatch.setattr(A, "scan", lambda dirs: [adapter()])
+    A._meta_cache.clear()
+    for _ in range(3):
+        out = A.offers_for([(str(model), "qwen35")], ["/l"])
+        assert [a.name for a in out[str(model)][0]] == ["super"]
+    assert len(reads) == 1
+    assert "tokenizer.ggml.tokens" not in A._meta_cache[str(model)][1]       # only what the fit reads is kept
+    os.utime(model, (1, 1))                                                    # the file changed: read again
+    A.offers_for([(str(model), "qwen35")], ["/l"])
+    assert len(reads) == 2

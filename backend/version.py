@@ -11,9 +11,20 @@ Do NOT bump for UI-only, ComfyUI, documentation, or other changes that
 don't touch the llama.cpp/model-serving path.
 """
 
-BACKEND_VERSION = 28
+BACKEND_VERSION = 29
 
 VERSION_LOG = [
+    {
+        "version": 29,
+        "date": "2026-12-03",
+        "change": (
+            "Catalogs fast again: GET /v1/llm/models took 5-7 s (the LoRA fit read every Qwen/Gemma model's whole GGUF "
+            "header on each call -- now only the fields it needs, cached by file state, warmed at start: 0.1 s); "
+            "concurrent requests for a plugin catalog share one build (the Playground asks for the image catalog "
+            "seven times on load: 52 s -> 0.1 s). Installing plugins: GET /api/plugins/available also says which "
+            "capabilities are there at all (capabilities_present)."
+        ),
+    },
     {
         "version": 28,
         "date": "2026-12-03",

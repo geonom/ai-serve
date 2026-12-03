@@ -107,7 +107,8 @@ async function cmpLoadCatalog() {
     cmpCount();
     const usable = cmp.catalog.filter(m => m.available).length;
     Downloads.panel(document.getElementById('dl-compare'), 'image',
-        usable >= 2 ? '' : usable === 1 ? tx('Comparing needs at least two image models.') : tx('No image model is installed yet.'));
+        usable >= 2 ? '' : usable === 1 ? tx('Comparing needs at least two image models.') : tx('No image model is installed yet.'),
+        null, DownloadRules.PAGE_PLUGINS.image);
 }
 window.addEventListener('sw-installed', (e) => { if (e.detail.capability === 'image') cmpLoadCatalog(); });
 

@@ -95,6 +95,11 @@ async def lifespan(app: FastAPI):
             from backend.routers.dashboard import list_models
             paths = [m["path"] for m in (await list_models())["models"]]
             await asyncio.get_running_loop().run_in_executor(None, lambda: [get_model_traits(p) for p in paths])
+            # and which LoRA adapters fit which model (reads the headers of models of an adapter's architecture, ~4 s)
+            from backend import llm_adapters
+            from backend.config import LORA_DIRS
+            rows = [(p, (get_model_traits(p) or {}).get("arch")) for p in paths]
+            await asyncio.to_thread(llm_adapters.offers_for, rows, LORA_DIRS)
             from backend.model_manager import HEADER_CACHE
             await asyncio.to_thread(HEADER_CACHE.save)   # the next start begins with these answers
         except Exception as e:

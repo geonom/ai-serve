@@ -27,7 +27,25 @@ const DownloadRules = (() => {
     function downFor(down, capability) {
         return capability ? (down || []).filter(d => d.capability === capability) : [];
     }
-    return { missing, sizeText, stateText, downFor };
+    // The plugins a page may suggest when its ability is missing (ai-serve's step B4, 2026-12-03). Fixed here on
+    // purpose; the Playground's server installs nothing else (playground/policy.py INSTALLABLE).
+    const PAGE_PLUGINS = {
+        image: ['ai-serve-sd', 'ai-serve-image'],          // create images, compare
+        'image-edit': ['ai-serve-image'],                  // edit, style, layout
+        video: ['ai-serve-image'],
+        tts: ['ai-serve-piper', 'ai-serve-tts'],
+        stt: ['ai-serve-stt'],
+    };
+    // which of a page's plugins to suggest: only when the ability is missing -- the page says so (`hinted`) or no
+    // plugin at all provides the capability (`present`: also plugins added by URL count) -- and only uninstalled ones
+    function suggest(available, present, capability, plugins, hinted) {
+        if (!plugins || !plugins.length) return [];
+        const missingAbility = hinted || (capability && !(present || []).includes(capability));
+        if (!missingAbility) return [];
+        const byId = new Map((available || []).map(p => [p.id, p]));
+        return plugins.map(id => byId.get(id)).filter(p => p && p.state !== 'installed');
+    }
+    return { missing, sizeText, stateText, downFor, suggest, PAGE_PLUGINS };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = DownloadRules;
@@ -35,15 +53,22 @@ if (typeof module !== 'undefined' && module.exports) module.exports = DownloadRu
 const Downloads = (() => {
     if (typeof document === 'undefined') return null;
     let items = [], down = [], isOwner = false, loading = null, poll = null;
+    let available = [], present = [], atHome = false;   // plugins to suggest (B4); at home = may install them
+    const installs = new Map();        // plugin id -> its install job (POST /api/plugins/add)
+    let installPoll = null;
     const starting = new Set();
-    const panels = new Map();          // element -> {capability, hint}
+    const panels = new Map();          // element -> {capability, hint, only, plugins}
 
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
     async function refresh() {
         try {
-            const [list, me] = await Promise.all([api('/api/plugins/installs'),
-                swFetch('/sw/me').then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
+            const [list, me, avail] = await Promise.all([api('/api/plugins/installs'),
+                swFetch('/sw/me').then(r => r.ok ? r.json() : {}).catch(() => ({})),
+                api('/api/plugins/available').catch(() => ({}))]);
+            available = avail.plugins || [];
+            present = avail.capabilities_present || [];
+            atHome = !!me.at_home;
             const before = new Map(items.map(i => [`${i.plugin}/${i.id}`, i.state]));
             items = list.items || [];
             down = list.down || [];
@@ -82,6 +107,107 @@ const Downloads = (() => {
         refresh();
     }
 
+    // --- installing a plugin a page needs (B4): its plan, then setup.sh only after "Run setup" -------------------
+    async function install(p, btn) {
+        btn.disabled = true;
+        try {
+            const job = await api('/api/plugins/add', 'POST', { id: p.id });
+            installs.set(p.id, job);
+            addLog(tx('{name}: cloning …', { name: p.name }), 'system');
+        } catch (err) {
+            addLog(tx('{name}: not installed: {err}', { name: p.name, err: err.message }), 'error');
+        }
+        followInstalls();
+    }
+
+    async function installAction(p, action, btn) {
+        const job = installs.get(p.id);
+        if (!job) return;
+        btn.disabled = true;
+        try {
+            installs.set(p.id, await api(`/api/plugins/add/${encodeURIComponent(job.id)}/${action}`, 'POST', {}));
+        } catch (err) {
+            addLog(tx('{name}: {err}', { name: p.name, err: err.message }), 'error');
+        }
+        followInstalls();
+    }
+
+    async function followInstalls() {
+        clearTimeout(installPoll);
+        let running = false;
+        for (const [pid, job] of installs) {
+            if (['done', 'failed', 'declined', 'cancelled'].includes(job.state)) continue;
+            try {
+                const now = await api(`/api/plugins/add/${encodeURIComponent(job.id)}`);
+                installs.set(pid, now);
+                if (now.state === 'done') {
+                    const p = available.find(a => a.id === pid) || { name: pid, capabilities: [] };
+                    addLog(tx('{name} is installed.', { name: p.name }), 'success');
+                    if (typeof showToast === 'function') showToast(tx('{name} is installed.', { name: p.name }), 'success');
+                    for (const c of p.capabilities || []) window.dispatchEvent(new CustomEvent('sw-installed', { detail: { capability: c } }));
+                    loading = null;
+                    refresh();
+                }
+                running = running || !['done', 'failed', 'declined', 'cancelled'].includes(now.state);
+            } catch (err) { /* shown on the next round */ running = true; }
+        }
+        renderAll();
+        if (running) installPoll = setTimeout(followInstalls, 2000);
+    }
+
+    function installRow(p) {
+        const row = el('div', 'dl-row');
+        const text = el('div', 'dl-text');
+        text.append(el('strong', null, p.name), el('span', 'muted small', ' ' + [p.size_gb != null ? `~${p.size_gb} GB` : '', p.license].filter(Boolean).join(' · ')));
+        if (p.description) text.append(el('div', 'muted small', p.description));
+        row.append(text);
+        const job = installs.get(p.id);
+        if (job) {
+            const plan = job.plan || {};
+            const say = {
+                cloning: tx('Cloning and checking …'),
+                awaiting_confirmation: tx('Ready to set up -- please check:'),
+                setting_up: tx('Setting up … this can take a while'),
+                done: tx('Installed.'),
+                failed: tx('Failed: {err}', { err: job.error || '?' }),
+                declined: tx('Not set up.'), cancelled: tx('Stopped.'),
+            }[job.state] || job.state;
+            text.append(el('div', 'small dl-state', say));
+            if (job.state === 'awaiting_confirmation') {
+                for (const [k, v] of [[tx('From'), plan.repo], [tx('Will run'), plan.setup ? plan.setup.command.join(' ') : '']]) {
+                    if (v) { const d = el('div', 'small'); d.append(el('span', 'muted', `${k}: `), el('code', null, v)); text.append(d); }
+                }
+                text.append(el('div', 'small dl-warn', tx('setup.sh comes from this repository and runs with your rights. Nothing of it ran yet.')));
+                const yes = el('button', 'btn btn-primary btn-sm', tx('Run setup'));
+                yes.type = 'button';
+                yes.addEventListener('click', () => installAction(p, 'confirm', yes));
+                const no = el('button', 'btn btn-secondary btn-sm', tx('Not now'));
+                no.type = 'button';
+                no.addEventListener('click', () => installAction(p, 'decline', no));
+                row.append(yes, no);
+            } else if (job.state === 'setting_up') {
+                if (job.output && job.output.length) text.append(el('div', 'muted small', job.output[job.output.length - 1]));
+                const stop = el('button', 'btn btn-secondary btn-sm', tx('Stop'));
+                stop.type = 'button';
+                stop.addEventListener('click', () => installAction(p, 'cancel', stop));
+                row.append(stop);
+            }
+            return row;
+        }
+        if (p.state === 'missing' && isOwner && atHome) {
+            const btn = el('button', 'btn btn-secondary btn-sm', tx('Install {name}', { name: p.name }));
+            btn.type = 'button';
+            btn.addEventListener('click', () => install(p, btn));
+            row.append(btn);
+        } else {
+            row.append(el('span', 'muted small', p.state === 'unpublished' ? tx('Not available yet.')
+                : p.state === 'unsupported' ? tx('Not for this system.')
+                : isOwner ? tx('Not installed – it can be installed at home (on this machine or your own devices).')
+                : tx('Not installed – the owner can install it.')));
+        }
+        return row;
+    }
+
     async function startPlugin(d, btn, note) {
         btn.disabled = true;
         starting.add(d.plugin);
@@ -99,9 +225,10 @@ const Downloads = (() => {
         await refresh();
     }
 
-    function render(box, { capability, hint, only }) {
+    function render(box, { capability, hint, only, plugins }) {
         const missing = capability === false ? [] : DownloadRules.missing(items, capability, only);
         const stopped = DownloadRules.downFor(down, capability);
+        const suggested = DownloadRules.suggest(available, present, capability, plugins, !!hint);
         box.replaceChildren();
         if (hint) {   // a string, or {text, href, link}: the text plus a link to how to get it
             const h = el('div', 'dl-hint', typeof hint === 'string' ? hint : hint.text);
@@ -112,6 +239,7 @@ const Downloads = (() => {
             }
             box.append(h);
         }
+        for (const p of suggested) box.append(installRow(p));
         for (const i of missing) {
             const row = el('div', 'dl-row' + (i.state === 'failed' ? ' failed' : ''));
             const text = el('div', 'dl-text');
@@ -152,7 +280,7 @@ const Downloads = (() => {
             }
             box.append(row);
         }
-        box.hidden = !hint && !missing.length && !stopped.length;
+        box.hidden = !hint && !missing.length && !stopped.length && !suggested.length;
     }
 
     function renderAll() {
@@ -161,10 +289,11 @@ const Downloads = (() => {
 
     // Show what `capability` could still download in `box`; `hint` (optional) explains a missing ability;
     // `only` (optional) narrows the offer to these item ids.
-    function panel(box, capability, hint = '', only = null) {
+    // `plugins` (optional): the plugins this page suggests when its ability is missing (DownloadRules.PAGE_PLUGINS)
+    function panel(box, capability, hint = '', only = null, plugins = null) {
         if (!box) return;
-        panels.set(box, { capability, hint, only });
-        ready().then(() => render(box, { capability, hint, only }));
+        panels.set(box, { capability, hint, only, plugins });
+        ready().then(() => render(box, { capability, hint, only, plugins }));
     }
 
     return { panel, ready, refresh, items: () => items, down: () => down, isOwner: () => isOwner };

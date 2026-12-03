@@ -281,3 +281,5 @@ select.say-pick:focus { box-shadow: none; }
 .doc-rendered th, .doc-rendered td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; vertical-align: top; }
 .doc-rendered h3, .doc-rendered h4 { margin: 10px 0 6px; }
 .doc-rendered hr { border: none; border-top: 1px dashed var(--border-strong); margin: 16px 0; }
+.dl-warn { margin-top: 4px; color: #b36b00; }
+.dl-text code { font-size: 0.85em; word-break: break-all; }

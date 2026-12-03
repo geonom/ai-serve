@@ -50,3 +50,22 @@ test('an unavailable overview card names what could be downloaded', () => {
     assert.ok(c.speech.facts.includes('Can be downloaded: Chatterbox'));
     assert.ok(!c.gateway.facts.some(f => f.startsWith('Can be downloaded')));
 });
+
+// --- plugins a page suggests (ai-serve B4) --------------------------------------------------------------------------
+const AVAIL = [
+    { id: 'ai-serve-sd', state: 'missing' }, { id: 'ai-serve-image', state: 'unpublished' },
+    { id: 'ai-serve-piper', state: 'installed' }, { id: 'ai-serve-tts', state: 'missing' },
+];
+
+test('a page suggests its plugins only when its ability is missing', () => {
+    assert.deepEqual(D.suggest(AVAIL, [], 'image', D.PAGE_PLUGINS.image, false).map(p => p.id), ['ai-serve-sd', 'ai-serve-image']);
+    assert.deepEqual(D.suggest(AVAIL, ['image'], 'image', D.PAGE_PLUGINS.image, false), []);        // some plugin provides it
+    assert.deepEqual(D.suggest(AVAIL, ['image'], false, D.PAGE_PLUGINS['image-edit'], true).map(p => p.id), ['ai-serve-image']);
+    assert.deepEqual(D.suggest(AVAIL, [], 'tts', D.PAGE_PLUGINS.tts, false).map(p => p.id), ['ai-serve-tts']);  // piper installed
+    assert.deepEqual(D.suggest(AVAIL, [], 'stt', null, false), []);
+});
+
+test('the pages suggest only what the server lets through (playground/policy.py INSTALLABLE)', () => {
+    const all = new Set(Object.values(D.PAGE_PLUGINS).flat());
+    assert.deepEqual([...all].sort(), ['ai-serve-image', 'ai-serve-piper', 'ai-serve-sd', 'ai-serve-stt', 'ai-serve-tts']);
+});

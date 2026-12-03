@@ -20,6 +20,7 @@ import httpx
 
 from backend.plugins import registry
 from backend.plugins.contracts import ContractError, merge_catalogs, normalize_catalog, normalize_recommendation
+from backend.plugins.coalesce import coalesced
 
 CATALOG_TTL_S = 30.0
 RECOMMEND_TIMEOUT_S = 120.0          # the first ranking after a plugin start pools the whole benchmark DB (~15 s)
@@ -71,6 +72,7 @@ async def _ask_catalog(p: registry.Plugin) -> Tuple[List[Dict[str, Any]], List[s
         return [], [f"{p.id}: {type(e).__name__}"]
 
 
+@coalesced
 async def catalog(fresh: bool = False) -> Tuple[List[Dict[str, Any]], List[str]]:
     global _cache
     plugins = registry.providers("advice")

@@ -13,6 +13,7 @@ import httpx
 
 from backend.plugins import registry
 from backend.plugins.contracts import merge_catalogs, normalize_catalog
+from backend.plugins.coalesce import coalesced
 
 logger = logging.getLogger("ai-serve-ui.plugins.images")
 CATALOG_TTL_S = 10.0
@@ -32,6 +33,7 @@ async def _ask(p: registry.Plugin) -> Tuple[List[Dict[str, Any]], List[str]]:
         return [], [f"{p.id}: {type(e).__name__}"]
 
 
+@coalesced
 async def catalog(fresh: bool = False) -> Tuple[List[Dict[str, Any]], List[str]]:
     global _cache
     plugins = registry.providers("image")

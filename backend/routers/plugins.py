@@ -36,8 +36,12 @@ async def available_plugins():
     import sys
     from backend.plugins import sources
     srcs, errors = _sources()
-    installed = {m.id for m in registry._manifests()}
-    return {"plugins": sources.listing(srcs, installed, sys.platform), "errors": errors}
+    manifests = registry._manifests()
+    installed = {m.id for m in manifests}
+    # what is there at all -- also through plugins not in the list (added by URL, dropped in): a page then suggests
+    # nothing for that ability (the Playground, step B4)
+    present = sorted({c for m in manifests for c in (getattr(m, "provides", None) or {})})
+    return {"plugins": sources.listing(srcs, installed, sys.platform), "errors": errors, "capabilities_present": present}
 
 
 def _owner_at_home(request: Request) -> None:

@@ -17,12 +17,14 @@ import httpx
 
 from backend.plugins import registry
 from backend.plugins.contracts import merge_catalogs, normalize_catalog
+from backend.plugins.coalesce import coalesced
 
 CATALOG_TTL_S = 10.0
 _cache: Tuple[float, List[Dict[str, Any]], List[str]] = (0.0, [], [])
 _PART = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
+@coalesced
 async def catalog(fresh: bool = False) -> Tuple[List[Dict[str, Any]], List[str]]:
     global _cache
     plugins = registry.providers("audio")

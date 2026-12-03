@@ -60,6 +60,12 @@ _RULES = [
     ("GET", r"/api/plugins/installs"),     # what can be downloaded (missing models / engines) -- shown to everyone
     ("POST", rf"/api/plugins/{_SEG}/install"),   # start a download: the owner only (quota.classify -> owner_only)
     ("POST", rf"/api/plugins/{_SEG}/start"),     # start a plugin a page needs (only plugins, not apps): owner only
+    # installing a plugin a page needs (ai-serve's step B4, 2026-12-03): the owner at home only, only INSTALLABLE ids
+    # -- install_refusal(); the list of known plugins and one install's state are harmless to show
+    ("GET", r"/api/plugins/available"),
+    ("POST", r"/api/plugins/add"),
+    ("GET", rf"/api/plugins/add/{_SEG}"),
+    ("POST", rf"/api/plugins/add/{_SEG}/(confirm|decline|cancel)"),
     ("GET", r"/v1/realtime"),              # voice conversation (Omni): a WebSocket, see wants_websocket()
     ("POST", r"/v1/audio/speech"),         # Talk's short spoken confirmations in the speech model's voice
     ("GET", r"/v1/video/models"),          # video models (Video tab, 2026-11-13)
@@ -84,6 +90,32 @@ _DROP = frozenset({
     "origin", "referer",   # the gateway refuses foreign pages; this is a server-side call (see test_policy.py)
 })
 _LOOPBACK = frozenset({"127.0.0.1", "::1"})
+
+
+# The plugins the Playground's pages offer to install when their ability is missing (static/downloads.js PAGE_PLUGINS):
+# images (create, edit, style, layout, compare), video, speech, transcription. Never anything else from here.
+INSTALLABLE = frozenset({"ai-serve-image", "ai-serve-sd", "ai-serve-tts", "ai-serve-piper", "ai-serve-stt"})
+_INSTALL_ACTION = re.compile(rf"^/api/plugins/add/{_SEG}/(confirm|decline|cancel)$")
+
+
+def install_refusal(method: str, path: str, body, is_owner: bool, via: str):
+    """(status, message) when this request to install a plugin must not go on; None otherwise (also for any other
+    request). The owner at home only (via local / tailscale -- never the door, which the internet reaches), and only
+    {"id": <INSTALLABLE>}."""
+    if method != "POST" or not (path == "/api/plugins/add" or _INSTALL_ACTION.match(path)):
+        return None
+    if not is_owner:
+        return 403, "Only the owner can install plugins."
+    if via not in ("local", "tailscale"):
+        return 403, "Plugins can only be installed at home (on this machine or your own devices), not through the door."
+    if path == "/api/plugins/add":
+        try:
+            data = json.loads(body or b"")
+        except ValueError:
+            return 400, "send {\"id\": \"<plugin>\"}"
+        if not isinstance(data, dict) or set(data) != {"id"} or data["id"] not in INSTALLABLE:
+            return 400, "From the Playground only the plugins its pages use can be installed."
+    return None
 
 
 class Refused(Exception):

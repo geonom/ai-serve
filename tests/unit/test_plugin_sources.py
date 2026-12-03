@@ -106,11 +106,13 @@ def test_endpoint(monkeypatch, tmp_path):
     f = tmp_path / "plugin_sources.json"
     f.write_text(json.dumps({"plugins": [own(), own(id="bad id")]}))
     monkeypatch.setattr(config, "PLUGIN_SOURCES_FILE", str(f))
-    monkeypatch.setattr(registry, "_manifests", lambda: [SimpleNamespace(id="piper")])
+    monkeypatch.setattr(registry, "_manifests", lambda: [SimpleNamespace(id="piper", provides={"tts": object()}),
+                                                         SimpleNamespace(id="someones-own", provides={"translate": 1})])
     d = TestClient(app, client=("127.0.0.1", 50000)).get("/api/plugins/available").json()
     rows = {r["id"]: r for r in d["plugins"]}
     assert rows["ai-serve-piper"]["state"] == "installed" and rows["my-plugin"]["state"] == "missing"
     assert len(d["errors"]) == 1 and "bad id" in d["errors"][0]
+    assert d["capabilities_present"] == ["translate", "tts"]       # also a plugin that isn't in the list
 
 
 

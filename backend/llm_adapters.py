@@ -230,13 +230,33 @@ def scan(dirs: List[str]) -> List[Adapter]:
     return out
 
 
+_meta_cache: Dict[str, Tuple[Tuple[float, int], Dict[str, Any]]] = {}
+
+
+def _model_meta(path: str) -> Dict[str, Any]:
+    """The header fields `fit` reads (general.*, <arch>.block_count / .embedding_length), cached by (mtime, size).
+    2026-12-03: reading every model's whole header (tokenizer lists included) on each /v1/llm/models made it take
+    5-7 s. Raises OSError / ValueError / struct.error for an unreadable file."""
+    from backend.response_processing import read_gguf_header
+    st = os.stat(path)
+    key = (st.st_mtime, st.st_size)
+    hit = _meta_cache.get(path)
+    if hit and hit[0] == key:
+        return hit[1]
+    meta = read_gguf_header(path)["metadata"]
+    small = {k: v for k, v in meta.items()
+             if k.startswith("general.") and not isinstance(v, (list, tuple))
+             or k.endswith((".block_count", ".embedding_length"))}
+    _meta_cache[path] = (key, small)
+    return small
+
+
 def for_model(model_path: str, dirs: List[str]) -> Tuple[List[Adapter], List[str]]:
     """(adapters loaded with this model, warnings) -- nothing for a model whose header can't be read."""
-    from backend.response_processing import read_gguf_header
     if not dirs:
         return [], []
     try:
-        meta = read_gguf_header(model_path)["metadata"]
+        meta = _model_meta(model_path)
     except (OSError, ValueError, struct.error):
         return [], []
     return offer(scan(dirs), meta)
@@ -246,7 +266,6 @@ def offers_for(models: List[Tuple[str, Optional[str]]], dirs: List[str]) -> Dict
     """For the catalogs: {model path: (adapters, warnings)} for those of `models` ((path, architecture)) that have
     adapters or warnings. Adapters are scanned once; only models of an architecture some adapter has get their header
     read."""
-    from backend.response_processing import read_gguf_header
     adapters = scan(dirs) if dirs else []
     arches = {a.arch for a in adapters}
     out: Dict[str, Tuple[List[Adapter], List[str]]] = {}
@@ -254,7 +273,7 @@ def offers_for(models: List[Tuple[str, Optional[str]]], dirs: List[str]) -> Dict
         if arch not in arches:
             continue
         try:
-            meta = read_gguf_header(path)["metadata"]
+            meta = _model_meta(path)
         except (OSError, ValueError, struct.error):
             continue
         offered, warnings = offer(adapters, meta)

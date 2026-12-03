@@ -172,6 +172,9 @@ async function loadVideoModels() {
     if (keep && VIDEO.models.some(m => m.id === keep)) sel.value = keep;
     if (!VIDEO.models.length) sel.append(new Option(VIDEO.listFailed ? tx('the video models could not be asked for') : tx('no video model installed'), ''));
     document.getElementById('video-run-btn').disabled = !VIDEO.models.length;
+    // no video model: say so, and suggest the plugin that brings video (ai-serve B4)
+    Downloads.panel(document.getElementById('dl-video'), 'video',
+        VIDEO.models.length || VIDEO.listFailed ? '' : tx('No video model is installed yet.'), null, DownloadRules.PAGE_PLUGINS.video);
     fillVideoForm();
 }
 
@@ -337,3 +340,5 @@ document.querySelector('[data-tab="video"]').addEventListener('click', async () 
     if (!VIDEO.models.length) loadVideoModels();
     else fillVideoForm();
 });
+
+window.addEventListener('sw-installed', (e) => { if (e.detail.capability === 'video') loadVideoModels(); });

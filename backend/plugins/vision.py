@@ -14,6 +14,7 @@ import httpx
 
 from backend.plugins import registry
 from backend.plugins.contracts import VISION_TASKS, merge_catalogs, normalize_catalog
+from backend.plugins.coalesce import coalesced
 
 CATALOG_TTL_S = 10.0
 ANALYZE_TIMEOUT_S = 600.0            # a cold model load + an album page of large scans
@@ -36,6 +37,7 @@ async def _ask(p: registry.Plugin) -> Tuple[List[Dict[str, Any]], List[str]]:
         return [], [f"{p.id}: {type(e).__name__}"]
 
 
+@coalesced
 async def catalog(fresh: bool = False) -> Tuple[List[Dict[str, Any]], List[str]]:
     global _cache
     plugins = registry.providers("vision")

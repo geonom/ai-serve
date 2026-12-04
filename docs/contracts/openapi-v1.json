@@ -774,6 +774,18 @@
       ],
       "title": "Runtime Seconds"
      },
+     "timings": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Timings"
+     },
      "total_seconds": {
       "anyOf": [
        {

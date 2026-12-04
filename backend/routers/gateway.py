@@ -129,6 +129,7 @@ class ChatCompletionResponse(BaseModel):
     runtime_seconds: Optional[float] = None          # the last (successful) try only
     attempts: Optional[int] = None                    # tries incl. the successful one (structured-output retries)
     total_seconds: Optional[float] = None             # wall time of all tries
+    timings: Optional[Dict[str, Any]] = None          # llama.cpp's own (prompt/generation speed apart), last try
 
 
 class ChatCompletionRequest(BaseModel):
@@ -989,6 +990,7 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
                     runtime_seconds=round(duration, 2),
                     attempts=attempt + 1,
                     total_seconds=round(time.time() - started, 2),
+                    timings=data.get("timings") if isinstance(data.get("timings"), dict) else None,
                 )
             except httpx.HTTPError as http_err:
                 timed_out = _timeout_error(http_err)

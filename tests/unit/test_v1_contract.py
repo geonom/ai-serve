@@ -17,6 +17,7 @@ MODEL = "contract-model.gguf"
 
 class Upstream(BaseHTTPRequestHandler):
     status = 200
+    timings = None
 
     def log_message(self, *a):
         pass
@@ -49,7 +50,8 @@ class Upstream(BaseHTTPRequestHandler):
             return self._json({"id": "c1", "object": "chat.completion", "created": 1, "model": "m",
                                "choices": [{"index": 0, "finish_reason": "stop",
                                             "message": {"role": "assistant", "content": "Hello"}}],
-                               "usage": {"prompt_tokens": 3, "completion_tokens": 1, "total_tokens": 4}})
+                               "usage": {"prompt_tokens": 3, "completion_tokens": 1, "total_tokens": 4},
+                               **({"timings": Upstream.timings} if Upstream.timings is not None else {})})
         if self.path == "/v1/embeddings":
             inputs = body["input"] if isinstance(body["input"], list) else [body["input"]]
             return self._json({"object": "list", "model": "m", "usage": {"prompt_tokens": 2, "total_tokens": 2},
@@ -67,6 +69,7 @@ class Upstream(BaseHTTPRequestHandler):
 @pytest.fixture
 def gw(monkeypatch, tmp_path):
     Upstream.status = 200
+    Upstream.timings = None
     srv = ThreadingHTTPServer(("127.0.0.1", 0), Upstream)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     port = srv.server_port
@@ -104,6 +107,16 @@ def test_chat_completion_shape(gw):
     assert c["index"] == 0 and c["message"]["role"] == "assistant" and c["message"]["content"] == "Hello"
     assert c["finish_reason"] == "stop"
     assert all(isinstance(d["usage"][k], int) for k in ("prompt_tokens", "completion_tokens", "total_tokens"))
+
+
+def test_llama_cpps_own_timings_are_passed_on_when_it_sends_them(gw):
+    """An extra of ours (2026-12-04, for ai-serve-benchmark): prompt and generation speed apart, as llama.cpp
+    measured them -- `tps` is tokens over the whole request. Absent when the upstream sends none."""
+    assert gw.post("/v1/chat/completions", json=CHAT).json().get("timings") is None
+    Upstream.timings = {"prompt_n": 3, "prompt_per_second": 812.5, "predicted_n": 1, "predicted_per_second": 61.2}
+    assert gw.post("/v1/chat/completions", json=CHAT).json()["timings"] == Upstream.timings
+    Upstream.timings = "not an object"
+    assert gw.post("/v1/chat/completions", json=CHAT).json().get("timings") is None
 
 
 def test_chat_stream_is_server_sent_events_ending_with_done(gw):

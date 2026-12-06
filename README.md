@@ -76,6 +76,10 @@ for Kernweiß, a made-up vegan cheesecake bakery; prompts and times are in each 
 | [ai-serve-vision](https://github.com/geonom/ai-serve-vision) | Faces and objects in photos (`/v1/vision/analyze`) | |
 | [ai-serve-strata](https://github.com/geonom/ai-serve-strata) | Strata, a 125B mixture-of-experts model across all GPUs, for PCs with a graphics card and lots of RAM ([docs/strata.md](docs/strata.md)) | |
 
+LTX-2.5 through ai-serve-image, a 4 s video with sound from one sentence:
+
+https://github.com/user-attachments/assets/4ae6a2a0-ef7b-434a-9539-dfddaba264b7
+
 Install one from the dashboard (*Compute & models → Plugins*: you see what its setup will do before it runs), from
 the Playground page that needs it, or at the terminal -- any other plugin too, by its git URL:
 

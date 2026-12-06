@@ -3,7 +3,7 @@
 What changed between releases. What has actually been run on which machine is in the README's
 [Status](README.md#status); this list does not repeat it.
 
-## v0.2.0-alpha (draft, not released yet)
+## v0.2.0-alpha (2026-12-06)
 
 ### Upgrading from v0.1.0-alpha
 

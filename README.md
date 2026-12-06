@@ -63,17 +63,18 @@ from](#where-models-come-from)). Language models, embeddings, voices, Whisper si
 each kind, in [docs/models.md](docs/models.md).
 
 Everything except llama.cpp is a **plugin**: a separate program with a small manifest (`llama-serve.service.json`)
-that ai-serve starts when it's needed. Each one has a repository of its own:
+that ai-serve starts when it's needed. Each one has a repository of its own. The examples were made with them,
+for Kernweiß, a made-up vegan cheesecake bakery; prompts and times are in each plugin's README:
 
-| Plugin | What it does |
-|---|---|
-| [ai-serve-tts](https://github.com/geonom/ai-serve-tts) | Speech output with voice cloning (CosyVoice 3, Chatterbox, OmniVoice, Qwen3-TTS, VoxCPM2) |
-| [ai-serve-piper](https://github.com/geonom/ai-serve-piper) | Fast speech output on the CPU (Piper) -- also a template for your own plugin, MIT |
-| [ai-serve-stt](https://github.com/geonom/ai-serve-stt) | Transcription (WhisperX with speakers, Nemotron, MOSS-Transcribe) |
-| [ai-serve-image](https://github.com/geonom/ai-serve-image) | Images, video and music through ComfyUI |
-| [ai-serve-sd](https://github.com/geonom/ai-serve-sd) | Images with Iris (stable-diffusion.cpp), small and quick |
-| [ai-serve-vision](https://github.com/geonom/ai-serve-vision) | Faces and objects in photos (`/v1/vision/analyze`) |
-| [ai-serve-strata](https://github.com/geonom/ai-serve-strata) | Strata, a 125B mixture-of-experts model across all GPUs, for PCs with a graphics card and lots of RAM ([docs/strata.md](docs/strata.md)) |
+| Plugin | What it does | Example |
+|---|---|---|
+| [ai-serve-tts](https://github.com/geonom/ai-serve-tts) | Speech output with voice cloning (CosyVoice 3, Chatterbox, OmniVoice, Qwen3-TTS, VoxCPM2) | [Chatterbox, a synthetic German voice](https://github.com/geonom/ai-serve-tts/blob/main/docs/examples/tts-chatterbox.mp3) |
+| [ai-serve-piper](https://github.com/geonom/ai-serve-piper) | Fast speech output on the CPU (Piper) -- also a template for your own plugin, MIT | [Piper, Thorsten (German)](https://github.com/geonom/ai-serve-piper/blob/main/docs/examples/tts-piper.mp3) |
+| [ai-serve-stt](https://github.com/geonom/ai-serve-stt) | Transcription (WhisperX with speakers, Nemotron, MOSS-Transcribe) | [Ten German sentences, four Whisper sizes compared](https://github.com/geonom/ai-serve-stt#install-in-ai-serve) |
+| [ai-serve-image](https://github.com/geonom/ai-serve-image) | Images, video and music through ComfyUI | <img src="https://raw.githubusercontent.com/geonom/ai-serve-image/main/docs/examples/moss.webp" width="140" alt="A delivery van lettered KERNWEISS – Vegane Käsekuchen, made with MOSS-Image"><br>[video](https://github.com/geonom/ai-serve-image/blob/main/docs/examples/video.mp4) · [song](https://github.com/geonom/ai-serve-image/blob/main/docs/examples/song-excerpt.mp3) · [sound](https://github.com/geonom/ai-serve-image/blob/main/docs/examples/sfx.mp3) |
+| [ai-serve-sd](https://github.com/geonom/ai-serve-sd) | Images with Iris (stable-diffusion.cpp), small and quick | <img src="https://raw.githubusercontent.com/geonom/ai-serve-sd/main/docs/examples/iris.webp" width="140" alt="A lemon and poppy seed cheesecake as a watercolour, made with Iris"> |
+| [ai-serve-vision](https://github.com/geonom/ai-serve-vision) | Faces and objects in photos (`/v1/vision/analyze`) | |
+| [ai-serve-strata](https://github.com/geonom/ai-serve-strata) | Strata, a 125B mixture-of-experts model across all GPUs, for PCs with a graphics card and lots of RAM ([docs/strata.md](docs/strata.md)) | |
 
 Install one from the dashboard (*Compute & models → Plugins*: you see what its setup will do before it runs), from
 the Playground page that needs it, or at the terminal -- any other plugin too, by its git URL:

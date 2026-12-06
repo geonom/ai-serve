@@ -44,11 +44,11 @@ their own libraries from Hugging Face (current version, not pinned). Sizes are e
 | ComfyUI ([ai-serve-image](https://github.com/geonom/ai-serve-image)) | Editing images by instruction, style transfer (Qwen-Image-Edit 2511), FLUX.2 [klein] 4B, Z-Image Turbo; MOSS-Image (text in images, placing things in boxes) as a later download. With 8–12 GB on the GPU and on a Mac only Z-Image + klein (Qwen-Image-Edit's fp8 text encoder doesn't run on Metal) | ~35 GB (8–12 GB GPU, Mac: ~18.5 GB) |
 | Faces and objects in photos ([ai-serve-vision](https://github.com/geonom/ai-serve-vision)) | YuNet + AuraFace, `/v1/vision/analyze` -- offered, not suggested | 0.5 GB |
 
-Telling speakers apart: with Whisper it uses pyannote's model, which is gated on Hugging Face – accept its terms on
+Telling speakers apart: with Whisper it uses pyannote's model, which is gated on Hugging Face – you need an account there, and then accept its terms on
 <https://huggingface.co/pyannote/speaker-diarization-community-1> and put `HF_TOKEN=<your token>` into
 `ai-serve.local.env`; recognising the same speaker across recordings uses it too. On an NVIDIA GPU, MOSS-Transcribe
 (`engine: "moss"`) and Nemotron diarization – both downloadable from *Downloads* – need no token. Transcription itself
-works without one.
+works without having an account and without having to accept its terms.
 
 Then: `./ai-serve start` → <http://localhost:8030> (another port: `AI_SERVE_PORT=8031 ./ai-serve start`;
 in the background: `./ai-serve start -d`; also `./ai-serve stop`, `restart`, `status`). The

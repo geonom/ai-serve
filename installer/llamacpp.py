@@ -4,6 +4,9 @@ driver supports, Metal on Apple Silicon, ROCm, Vulkan, else CPU) -- the same cho
 from __future__ import annotations
 
 import os
+import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Optional
@@ -51,3 +54,46 @@ def install(runtimes_dir: Path, variant: Optional[str] = None, report=None) -> P
     os.chmod(binary, 0o755)
     say(f"  llama.cpp {spec.tag} ({spec.variant}) in {final}")
     return binary
+
+
+STALE_BUILDS = 300      # this many builds behind the newest release (a few weeks) is worth a word
+
+
+def build_number(version_text: str) -> Optional[int]:
+    """The build from `llama-server --version`: "version: 9670 (abc)" or "... (build 13004, commit ...)"."""
+    m = re.search(r"\(build\s+(\d+)", version_text) or re.search(r"version:\s*(\d+)\b", version_text)
+    return int(m.group(1)) if m else None
+
+
+def stale_note(path: str, build: Optional[int], newest: Optional[int]) -> Optional[str]:
+    """A line for the setup when the llama-server it will use is far behind the newest release, else None."""
+    if build is None or newest is None or newest - build <= STALE_BUILDS:
+        return None
+    return (f"the llama-server ai-serve will use ({path}) is build {build}, the newest release is {newest}: older "
+            f"builds may not load newer models (Gemma 4, Qwen4 ...). Run the setup without --skip-llamacpp, or set "
+            f"LLAMA_SERVER_BIN in ai-serve.local.env to a newer one.")
+
+
+def check_existing(runtimes_dir: Path, report=None) -> None:
+    """With --skip-llamacpp: say which llama-server will be used, and whether it is far behind (Mac 2026-12-06: a
+    fresh copy took Homebrew's build 9670 from PATH). Without network only the first part."""
+    say = report.log if report is not None else print
+    exe = "llama-server.exe" if sys.platform == "win32" else "llama-server"
+    own = sorted(runtimes_dir.glob(f"*/{exe}")) + sorted(runtimes_dir.glob(f"*/*/{exe}"))
+    path = os.environ.get("LLAMA_SERVER_BIN") or (str(own[-1]) if own else shutil.which(exe))
+    if not path:
+        say("  no llama-server found: language models won't load until one is set up (setup without --skip-llamacpp)")
+        return
+    try:
+        out = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=10)
+        build = build_number(out.stdout + out.stderr)
+    except (OSError, subprocess.SubprocessError):
+        build = None
+    say(f"  using llama-server {path}" + (f" (build {build})" if build else ""))
+    try:
+        newest = int(str(_release().get("tag_name", "")).lstrip("b"))
+    except (Exception, SystemExit):     # offline or GitHub refusing: nothing to compare with
+        return
+    note = stale_note(path, build, newest)
+    if note:
+        say("  !! " + note)

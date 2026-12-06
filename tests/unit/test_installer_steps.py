@@ -33,6 +33,8 @@ def setup(tmp_path, monkeypatch):
 
     monkeypatch.setattr(download, "hf_download", fake_download)
     monkeypatch.setattr(S, "setup_plugin", lambda offer, report: calls.append(offer.plugin))
+    from installer import llamacpp
+    monkeypatch.setattr(llamacpp, "check_existing", lambda runtimes, report=None: calls.append("llama.cpp checked"))
     return tmp_path, calls
 
 

@@ -116,6 +116,9 @@ def install(picked: List[O.Offer], report: Report, skip_llamacpp: bool = False,
         from installer import llamacpp
         binary = llamacpp.install(HERE / "runtimes", report=report)
         llama_server = "./" + binary.relative_to(HERE).as_posix()
+    else:
+        from installer import llamacpp
+        llamacpp.check_existing(HERE / "runtimes", report)
     done: List[O.Offer] = []
     failed: List[tuple] = []
     for o in picked:

@@ -59,16 +59,9 @@ The models are inside that folder, so this frees the disk space again.
 
 ## Measured so far (M5 Pro, 24 GB)
 
-- Gemma 4 12B: 7.3 / 7.7 / 8.3 GB at 8k / 16k / 32k context, ~22 tokens/s; E4B 4.3–4.9 GB, ~58 tokens/s.
-- Whisper: first call ~100 s, then ~1 s. Chatterbox (MLX): ~3 s for 5 s of speech (first load ~30 s); from a fresh
-  copy 23 s with loading, then 1 s. Piper: ~1 s per sentence.
-- Iris: 1024×1024 in ~24 s (first ~50 s), ~6.4 GB.
-- ComfyUI (fresh copy through the setup offer, ~18.5 GB): Z-Image Turbo 1024×1024 in 51 s (76 s with loading), peak
-  ~13.4 GB; FLUX.2 [klein] edits ~34 s, from text ~12 s (less reliable with fine structures), peak ~11.4 GB; BiRefNet
-  cut-out 9–12 s. MOSS (GGUF) turbo-4 1024×1024 in 26 s (71 s with loading), text with umlauts right, peak ~11.4 GB.
-- Sound effects (Stable Audio 3): 4 s of sound in 5 s, peak ~3.3 GB -- only with ComfyUI's `--fp32-vae` (the plugin
-  sets it on a Mac; bf16 gave only noise).
-- Video, LTX-2.5 Q3 (files by hand, `Lightricks/LTX-2.5` needs a Hugging Face account): 512×512, 4 s with sound in
-  ~4 min with `--disable-smart-memory` (the plugin sets it for video on Macs up to 24 GB); 768×768 took 14 min, past
-  Metal's 16 GB limit.
-- Faces (ai-serve-vision): 6 / 1 / 0 faces in the test photos, as on Linux.
+- Gemma 4 12B: 7.3 / 7.7 / 8.3 GB at 8k / 16k / 32k context, ~22 tokens/s; E4B 4.3–4.9 GB, ~58 tokens/s (Metal
+  llama.cpp; Gemma 4's sliding-window attention keeps the context cheap).
+- The plugins' own measurements are in their READMEs, section *Status*:
+  [ai-serve-tts](https://github.com/geonom/ai-serve-tts#status), [ai-serve-stt](https://github.com/geonom/ai-serve-stt#status),
+  [ai-serve-piper](https://github.com/geonom/ai-serve-piper#status), [ai-serve-sd](https://github.com/geonom/ai-serve-sd#status),
+  [ai-serve-image](https://github.com/geonom/ai-serve-image#status), [ai-serve-vision](https://github.com/geonom/ai-serve-vision#status).

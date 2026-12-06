@@ -39,7 +39,7 @@ their own libraries from Hugging Face (current version, not pinned). Sizes are e
 | Gemma 4 12B, E4B or E2B (quantization-aware 4-bit) | Language model that also understands images (12B from ~12 GB on the GPU, on a Mac from 24 GB RAM) | 6.9 / 5.2 / 3.6 GB |
 | Chatterbox Multilingual | Text-to-speech with voice cloning (through MLX on a Mac) | 3–7 GB |
 | Piper ([ai-serve-piper](https://github.com/geonom/ai-serve-piper)) | Fast text-to-speech on the CPU, fixed voices (German, English; more in *Downloads*) – suggested instead of Chatterbox without a GPU and on Macs with 16 GB | 0.3 GB |
-| Whisper (WhisperX small) | Speech-to-text; telling speakers apart with pyannote needs a free Hugging Face token (below) | 2–8 GB |
+| Whisper (WhisperX: large-v3-turbo with NVIDIA, else medium) | Speech-to-text; telling speakers apart with pyannote needs a free Hugging Face token (below) | 2–8 GB |
 | Iris-3B Turbo | Images from text descriptions (stable-diffusion.cpp) | 5.5 GB |
 | ComfyUI ([ai-serve-image](https://github.com/geonom/ai-serve-image)) | Pictures from text (Z-Image Turbo, FLUX.2 [klein]), editing and style transfer (Qwen-Image-Edit 2511); MOSS-Image (text in pictures) as a later download. With 8–12 GB on the GPU and on a Mac only Z-Image + klein | ~35 GB (8–12 GB GPU, Mac: ~18.5 GB) |
 | Faces and objects in photos ([ai-serve-vision](https://github.com/geonom/ai-serve-vision)) | YuNet + AuraFace, `/v1/vision/analyze` -- offered, not suggested | 0.5 GB |
@@ -149,24 +149,25 @@ What helps:
 What has actually been run, as of this release (one NVIDIA Linux machine, one Apple Silicon MacBook). "Not tried"
 means nobody has run it there yet -- not that it can't work:
 
-| Part | Linux + NVIDIA | Mac (Apple Silicon) | Other |
-|---|---|---|---|
-| `./install.sh` on a clean copy, Gemma 4, chat with images | ✅ | ✅ | AMD / Vulkan / CPU: not tried |
-| Chatterbox (TTS), Whisper (STT) | ✅ | ✅ (Chatterbox through MLX) | not tried |
-| Piper (ai-serve-piper) | ✅ | ✅ | Raspberry Pi: not tried |
-| Iris (ai-serve-sd) | ✅ | ✅ | not tried |
-| ComfyUI pictures (ai-serve-image): Z-Image, FLUX.2 [klein], Qwen-Image-Edit, MOSS, cut-out | ✅ | ✅ except Qwen-Image-Edit (its fp8 text encoder needs CUDA); MOSS as a GGUF | not tried |
-| Sound effects (ai-serve-image: Stable Audio 3) | ✅ | ✅ | not tried |
-| Video (ai-serve-image): LTX-2.5, Wan 2.2 | ✅ (not from a fresh setup) | ✅ LTX-2.5 Q3 at 512×512 (768×768 is too much for 24 GB) | not tried |
-| Faces in photos (ai-serve-vision) | ✅ | ✅ | not tried |
-| Downloads from the Playground / dashboard | ✅ (STT and Iris items only unit-tested) | ✅ | not tried |
-| Plugins: `plugin add`, install by a click, `plugin adopt` | ✅ (install by a click only on the Mac) | ✅ | not tried |
-| More machines (Tailscale) | ✅ | ✅ (as a device) | Raspberry Pi, Android/Termux, WireGuard etc.: not tried |
-| Strata (ai-serve-strata) | ✅ (two NVIDIA cards) | not tried (made for dedicated GPUs) | not tried |
+| Part | Linux + NVIDIA | Mac (Apple Silicon) | Other | Details |
+|---|---|---|---|---|
+| `./install.sh` on a clean copy, Gemma 4, chat with images | ✅ | ✅ | not tried | [Mac](docs/testing-on-a-mac.md#measured-so-far-m5-pro-24-gb) |
+| Chatterbox, other TTS engines | ✅ | ✅ Chatterbox (MLX) | not tried | [ai-serve-tts](https://github.com/geonom/ai-serve-tts#status) |
+| Whisper and other STT engines | ✅ | ✅ Whisper | not tried | [ai-serve-stt](https://github.com/geonom/ai-serve-stt#status) |
+| Piper | ✅ | ✅ | not tried | [ai-serve-piper](https://github.com/geonom/ai-serve-piper#status) |
+| Iris | ✅ | ✅ | not tried | [ai-serve-sd](https://github.com/geonom/ai-serve-sd#status) |
+| ComfyUI: pictures, sound effects, video | ✅ | ✅ except Qwen-Image-Edit | not tried | [ai-serve-image](https://github.com/geonom/ai-serve-image#status) |
+| Faces in photos | ✅ | ✅ | not tried | [ai-serve-vision](https://github.com/geonom/ai-serve-vision#status) |
+| Downloads from the Playground / dashboard | ✅ ComfyUI, Piper (STT and Iris items unit-tested only) | ✅ ComfyUI, Piper | not tried | |
+| Plugins: `plugin add`, install by a click, `plugin adopt` | ✅ (install by a click unit-tested only) | ✅ | not tried | |
+| More machines (Tailscale) | ✅ | ✅ as a device | not tried | [docs/devices.md](docs/devices.md) |
+| Strata | ✅ | not tried | not tried | [ai-serve-strata](https://github.com/geonom/ai-serve-strata) |
 
-**Macs with 16 or 24 GB.** With 24 GB the setup suggests Gemma 4 12B (7–8 GB up to 32k context), Chatterbox,
+"Other" means AMD, Vulkan-only, CPU-only, a Raspberry Pi, Android or networks other than Tailscale.
+
+**Macs with 16 or 24 GB.** With 24 GB the setup suggests Gemma 4 12B (7.3–8.3 GB up to 32k context), Chatterbox,
 Whisper and Iris; with 16 GB E4B and Piper instead, so the speech engine doesn't push the language model out of
-memory. Times and memory measured on a Mac: [docs/testing-on-a-mac.md](docs/testing-on-a-mac.md).
+memory.
 
 Everything else listed in the docs (other TTS engines, diarization, OCR, the GPU manager …) runs daily on the
 developer's NVIDIA machine, but not necessarily from a fresh install. Reports of what works elsewhere are welcome.

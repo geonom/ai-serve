@@ -54,8 +54,6 @@ CAPABILITIES: Dict[str, Dict[str, Any]] = {
     "tools": {"required": ("mcp",), "optional": (), "list": "tools", "no_gpu": True},
     # realtime speech conversation over a WebSocket (OpenAI-Realtime-like)
     "realtime": {"required": ("catalog", "realtime"), "optional": (), "list": "data"},
-    # access for other people (the door): the gateway pushes the owner's shares, reads status
-    "access": {"required": ("shares",), "optional": ("status", "security", "people"), "list": None, "no_gpu": True},
     # model advice (2026-10-25, first plugin: model-bench): which language models suit a domain under speed / memory
     # limits, from measurements; catalog = the domains it can rank for, `recommend` ranks (normalize_recommendation)
     "advice": {"required": ("catalog", "recommend"), "optional": (), "list": "data", "no_gpu": True},
@@ -458,7 +456,7 @@ _HTTPS = re.compile(r"^https://[a-z0-9.-]{1,253}(/[A-Za-z0-9._~/-]{0,200})?$")
 def normalize_status(raw: Any) -> Dict[str, Any]:
     """A plugin's status answer -> checked. Unreadable = busy (the GPU manager then touches nothing of it).
     `workers` are the plugin's processes holding models (the GPU manager attributes VRAM by them); `domain` and
-    `overview` are for access plugins (the public names the door answers on, shown to the owner)."""
+    `overview`: a plugin's own public name and page, shown to the owner."""
     if not isinstance(raw, dict):
         return {"busy": True, "ready": False, "facts": [], "workers": [], "domain": None, "overview": None}
     facts = []

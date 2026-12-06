@@ -166,11 +166,13 @@ def client():
     return TestClient(app, client=("127.0.0.1", 50000))
 
 
-def test_only_at_home(env):
+def test_only_at_home(env, monkeypatch):
+    from backend.plugins import install as I
+    monkeypatch.setattr(I, "DELEGATED_HEADERS", ["x-acting-for"])
     J.JOBS.clear()
-    r = client().post("/api/plugins/add", json=URL, headers={"X-AI-Serve-Person": "someone"})
-    assert r.status_code == 403 and "door" in r.json()["detail"] and not J.JOBS
-    r = client().post("/api/plugins/add/x/confirm", headers={"X-Llama-Serve-Identity": "jwt"})
+    r = client().post("/api/plugins/add", json=URL, headers={"X-Acting-For": "someone"})
+    assert r.status_code == 403 and "only possible for the owner" in r.json()["detail"] and not J.JOBS
+    r = client().post("/api/plugins/add/x/confirm", headers={"X-Acting-For": "someone"})
     assert r.status_code == 403
 
 

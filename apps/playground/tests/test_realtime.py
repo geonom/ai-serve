@@ -1,10 +1,9 @@
 """Voice conversations (2026-11-03, owner: Omni in the Playground): the browser's WebSocket to /v1/realtime goes
 through to the gateway as a byte tunnel after the upgrade -- same rules as every other call (only this path, the real
-client as X-Forwarded-For, no cookies/Origin), counted as speech in the person's quota."""
+client as X-Forwarded-For, no cookies/Origin)."""
 import socket
 import threading
 
-from playground import quota
 from playground.policy import Refused, route, websocket_headers, wants_websocket
 from playground.server import make_server
 
@@ -31,10 +30,6 @@ def test_upgrade_headers_keep_the_handshake_and_drop_the_rest():
     assert h["Sec-WebSocket-Extensions"] == "permessage-deflate"
     assert h["X-Forwarded-For"] == "100.64.0.7"
     assert "Cookie" not in h and "Origin" not in h
-
-
-def test_a_conversation_counts_as_speech():
-    assert quota.classify("GET", "/v1/realtime") == "speech"
 
 
 def fake_gateway():
@@ -81,14 +76,6 @@ def test_the_tunnel_carries_bytes_both_ways(tmp_path):
         while b"PING" not in echo:
             echo += c.recv(4096)
         c.close()
-        import os, time
-        owner = os.environ.get("LLAMA_SERVE_OWNER_SUB") or "owner"
-        ledger = sw.RequestHandlerClass.ledger
-        for _ in range(50):                      # the tunnel books its time once both sides closed
-            if ledger.in_flight(owner) == 0:
-                break
-            time.sleep(0.05)
-        assert ledger.in_flight(owner) == 0      # the conversation was booked and released
         head = seen["head"]
         assert head.startswith("GET /v1/realtime?model=x.gguf HTTP/1.1\r\n")
         assert "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" in head and "X-Forwarded-For: 127.0.0.1" in head
@@ -113,10 +100,9 @@ def test_an_upgrade_to_another_path_never_reaches_the_gateway(tmp_path):
         sw.shutdown()
 
 
-def test_speech_from_the_gateway_is_forwarded_and_counted():
+def test_speech_from_the_gateway_is_forwarded():
     """Talk speaks short confirmations with the speech model's own voice (POST /v1/audio/speech, 2026-11-03)."""
     assert route("POST", "/v1/audio/speech") == "/v1/audio/speech"
-    assert quota.classify("POST", "/v1/audio/speech") == "speech"
     try:
         route("GET", "/v1/audio/speech")
         raise AssertionError("only POST")

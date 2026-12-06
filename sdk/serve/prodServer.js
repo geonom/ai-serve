@@ -1,4 +1,4 @@
-// Production server for ai-serve's Vite apps (2026-10-25, owner: apps behind the door must not run on the Vite
+// Production server for ai-serve's Vite apps (2026-10-25, owner: apps reachable beyond this machine must not run on the Vite
 // dev server -- it serves any file under the project root, and its fs.deny guard was bypassed several times in
 // 2025, CVE-2025-30208 and after). This one hands out ONLY regular files inside the built `root` (dist/) --
 // realpath-checked, so a symlink can't lead out; no dotfiles, no directory listings -- plus whatever the app's

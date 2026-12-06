@@ -55,7 +55,6 @@ const HELP = {
     video: {
         title: "Create videos",
         intro: "Make a short clip with LTX-2.5 (with matching sound) or Wan 2.2: from a description alone, or bring a start picture to life – a photo or any picture made with AI.",
-        caption: "A few seconds of video; LTX adds voices and ambience.",
         steps: [
             "Choose a model: LTX works with a description alone or with a start picture, Wan always needs a start picture.",
             "Describe what happens – who does what, how the camera moves, what can be heard.",
@@ -125,17 +124,6 @@ const HELP = {
             "To transcribe, choose or upload a recording; the result is also available as subtitles (SRT).",
         ],
         tip: "Sliders (“adjust”) only apply when ticked – otherwise the engine's default applies.",
-    },
-    quota: {
-        title: "Quotas",
-        intro: "How much compute time and how many images guests may use per day. You yourself aren't limited.",
-        caption: "",
-        steps: [
-            "Enter the defaults for all guests at the top; empty = unlimited.",
-            "Below, give single people their own values.",
-            "“Save” – the counters start again every day at midnight.",
-        ],
-        tip: "",
     },
 };
 

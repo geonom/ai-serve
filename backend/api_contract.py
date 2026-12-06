@@ -83,7 +83,7 @@ def _ops(spec: Spec, prefixes: Tuple[str, ...]) -> Iterable[Tuple[str, str, Dict
                 yield path, method, op
 
 
-def breaking_changes(old: Spec, new: Spec, prefixes: Tuple[str, ...] = ("/v1", "/public/v1")) -> List[str]:
+def breaking_changes(old: Spec, new: Spec, prefixes: Tuple[str, ...] = ("/v1",)) -> List[str]:
     out: List[str] = []
     new_paths = new.get("paths") or {}
     for path, method, op in _ops(old, prefixes):
@@ -144,7 +144,7 @@ def _refs(obj: Any, found: Set[str]) -> None:
             _refs(v, found)
 
 
-def freeze(spec: Spec, prefixes: Tuple[str, ...] = ("/v1", "/public/v1")) -> Spec:
+def freeze(spec: Spec, prefixes: Tuple[str, ...] = ("/v1",)) -> Spec:
     """The part of a schema that is promised: these paths and the components they use."""
     paths = {p: copy.deepcopy(ops) for p, ops in sorted((spec.get("paths") or {}).items()) if p.startswith(prefixes)}
     schemas = (spec.get("components") or {}).get("schemas") or {}

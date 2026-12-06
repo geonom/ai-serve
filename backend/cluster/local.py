@@ -131,6 +131,9 @@ def _may_exit(ids: List[str], consumers: List[Consumer]) -> bool:
     return not any(c.busy for c in consumers if c.plugin in plugins)
 
 
+# async () -> [Consumer]: more GPU users than llama-servers and plugins, filled by an installation's own additions
+EXTRA_CONSUMERS: list = []
+
 class LocalGpuManager:
     def __init__(self, pins_file: str, needs_file: Optional[str] = None):
         self.pins_file = pins_file
@@ -220,14 +223,11 @@ class LocalGpuManager:
             out += await registry.gpu_consumers()
         except Exception as e:
             logger.warning(f"GPU manager: plugin consumers unreadable: {e}")  # their VRAM counts as "other"
-        try:
-            from backend import train_client
-            for job in await train_client.running_jobs():
-                out.append(Consumer(id=f"training:{job.get('id') or job.get('job_id')}", kind="training",
-                                    label=f"training {job.get('job_type', '')}", root_pids={int(job["pid"])},
-                                    busy=True, evictable_kind=False))
-        except Exception:
-            pass
+        for source in EXTRA_CONSUMERS:   # an installation's own additions (main.py): processes it knows to be busy
+            try:
+                out += await source()
+            except Exception:
+                pass
         return out
 
     async def snapshot(self):

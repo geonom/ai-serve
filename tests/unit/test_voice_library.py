@@ -46,6 +46,7 @@ def world(monkeypatch, tmp_path):
     for n in ("ensure_running", "engines", "generate"):
         monkeypatch.setattr(tts_client, n, getattr(fake, n))
     monkeypatch.setattr(media, "VOICE_LIBRARY_DIR", str(tmp_path / "lib"))
+    monkeypatch.setattr(media, "PERSON_HEADER", "X-Test-Person")   # an app for several people names the person
     monkeypatch.setattr(media, "_normalize_ref_audio", lambda p: (p, None))
 
     async def transcribe(wav_bytes, language):
@@ -55,7 +56,7 @@ def world(monkeypatch, tmp_path):
 
 
 def upload(person=None, **data):
-    headers = {"X-AI-Serve-Person": person} if person else {}
+    headers = {"X-Test-Person": person} if person else {}
     body = {"label": "Meine Stimme", "consent": "true", **data}
     return client.post("/v1/audio/voices", files={"file": ("me.wav", clip(), "audio/wav")}, data=body, headers=headers)
 
@@ -65,20 +66,20 @@ def test_upload_list_speak_delete(world):
     assert r.status_code == 201, r.text
     vid = r.json()["id"]
     assert vid.startswith("my:")
-    listed = client.get("/v1/audio/voices", headers={"X-AI-Serve-Person": "anna"}).json()["voices"]
+    listed = client.get("/v1/audio/voices", headers={"X-Test-Person": "anna"}).json()["voices"]
     assert [v["id"] for v in listed if v["own"]] == [vid]
     r = client.post("/v1/audio/speech", json={"model": "chatterbox", "input": "Hi", "voice": vid, "language": "de"},
-                    headers={"X-AI-Serve-Person": "anna"})
+                    headers={"X-Test-Person": "anna"})
     assert r.status_code == 200, r.text
     assert world.generated[-1]["ref_text"] == "Hallo, das bin ich." and world.generated[-1]["ref_audio_base64"]
-    assert client.delete(f"/v1/audio/voices/{vid}", headers={"X-AI-Serve-Person": "anna"}).status_code == 204
-    assert client.get("/v1/audio/voices", headers={"X-AI-Serve-Person": "anna"}).json()["voices"] == [] or \
-        all(not v["own"] for v in client.get("/v1/audio/voices", headers={"X-AI-Serve-Person": "anna"}).json()["voices"])
+    assert client.delete(f"/v1/audio/voices/{vid}", headers={"X-Test-Person": "anna"}).status_code == 204
+    assert client.get("/v1/audio/voices", headers={"X-Test-Person": "anna"}).json()["voices"] == [] or \
+        all(not v["own"] for v in client.get("/v1/audio/voices", headers={"X-Test-Person": "anna"}).json()["voices"])
 
 
 def test_a_voice_is_only_its_persons(world):
     vid = upload("anna").json()["id"]
-    bob = {"X-AI-Serve-Person": "bob"}
+    bob = {"X-Test-Person": "bob"}
     assert not [v for v in client.get("/v1/audio/voices", headers=bob).json()["voices"] if v["own"]]
     r = client.post("/v1/audio/speech", json={"model": "chatterbox", "input": "Hi", "voice": vid}, headers=bob)
     assert r.status_code == 400 and world.generated == []
@@ -89,7 +90,7 @@ def test_a_voice_is_only_its_persons(world):
 def test_missing_transcript_is_written_by_whisper(world):
     vid = upload("anna").json()["id"]
     client.post("/v1/audio/speech", json={"model": "chatterbox", "input": "Hi", "voice": vid},
-                headers={"X-AI-Serve-Person": "anna"})
+                headers={"X-Test-Person": "anna"})
     assert world.generated[-1]["ref_text"] == "automatisch abgeschrieben"
 
 

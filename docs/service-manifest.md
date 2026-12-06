@@ -52,8 +52,8 @@ A project elsewhere can be added in ai-serve's optional `services.json`; the sam
 | `category` | no | Group on the "Apps & Services" page: `ai`, `stories`, `learning`, `knowledge`, `tools` (default), `integrations`. |
 | `icon` | no | One of `speaker mic image book branch crown waves bubbles magnifier archive bars cloud chat trend code music video globe puzzle game camera pen map heart star tool sun home`. The dashboard draws it; without one, the first letter of `name` is shown. |
 | `screenshot` | no | `./path` to a PNG/JPEG/WebP inside the project (at most 5 MB). Shown on the app's card and when the app is pinned to the overview. SVG is refused (it can carry script); a path leaving the project (also via symlink) is refused, and re-checked each time it is served. |
-| `identity` | no | How the app handles people (`docs/identity.md`): `none` = keeps no per-person data, `single` = one person's data — only the owner may use it (default), `multi` = separates data per person. A `single` app can't be exposed to the whole tailnet. |
-| `maturity` | no | How far the app is: `alpha` (works, still rough), `beta` (usable, being tested), `stable` (fully tested). Shown as a pill in the dashboard and as a badge on the door's overview page for the people it is shared with. Missing = not rated. |
+| `identity` | no | How the app handles people's data: `none` = keeps no per-person data, `single` = one person's data — only the owner may use it (default), `multi` = separates data per person. A `single` app can't be exposed to the whole tailnet. |
+| `maturity` | no | How far the app is: `alpha` (works, still rough), `beta` (usable, being tested), `stable` (fully tested). Shown as a pill in the dashboard. Missing = not rated. |
 | `ui` | no | `false` for services without a page of their own (APIs such as tts-serve): the dashboard shows no Open/share button and refuses Tailscale exposure for them. Default `true`. |
 | `status_path` | no | If set, a GET on the app's own port there answers `{"facts": [{"label": "...", "value": "..."}]}`; the overview shows at most 6 of them as plain text (label ≤ 40, value ≤ 80 characters; numbers and booleans are turned into text, anything else is dropped). |
 
@@ -99,7 +99,7 @@ There is no public level; publishing to the internet is only possible for the da
 
 ## 5. Production mode, not a development server
 
-An app that other people reach (through the door, `docs/identity.md`) must not run on a development server. Vite's
+An app that is reachable beyond this machine must not run on a development server. Vite's
 dev server hands out **any file under the project root** -- people's data, `.env` files, the server code -- and its
 `fs.deny` guard was bypassed several times in 2025 (CVE-2025-30208 and after). The pattern (Reader-App, Sonnenrechner,
 Crystal-Game, Family-Game since 2026-10-25):
@@ -111,4 +111,4 @@ Crystal-Game, Family-Game since 2026-10-25):
 - People's data lives **outside the project**: `~/.local/share/<app>/`, overridable by an env var.
 - `npm run dev` stays the way to develop on this machine.
 
-Apps & Services flags a door-shared app whose running instance is a Vite dev server (red hint on its card).
+Apps & Services flags a shared app whose running instance is a Vite dev server (red hint on its card).

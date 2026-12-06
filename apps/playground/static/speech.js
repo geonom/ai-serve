@@ -55,7 +55,7 @@ const SpeechRules = (() => {
 
     // The "Recording to clone" choices (2026-11-27): the gateway's ready-made voices (synthetic, and the person's own),
     // then -- for the owner only -- the recordings in the server's voices/ folder (real people among them: never
-    // offered to guests). Values: "voice:<id>" or "path:<server path>".
+    // offered to anyone but the owner). Values: "voice:<id>" or "path:<server path>".
     function voiceChoices(mode, clips, isOwner) {
         if (!(mode.inputs || {}).reference) return [];
         const out = [];

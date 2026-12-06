@@ -120,7 +120,7 @@ def offers(m: Machine) -> List[Offer]:
               plugin="ai-serve-piper", git="https://github.com/geonom/ai-serve-piper",
               setup=("setup.sh", "--voices", "de_DE-thorsten-medium,en_US-ljspeech-medium")),
         Offer(id="stt-whisper", label="Speech recognition (Whisper)",
-              what="Transcribes recordings (WhisperX small)" + ("" if m.nvidia else " -- on the CPU")
+              what="Transcribes recordings (WhisperX " + ("large-v3-turbo)" if m.nvidia else "medium) -- on the CPU")
                    + "; telling speakers apart with pyannote needs a Hugging Face token (HF_TOKEN, see the README)"
                    + ("; without a token: MOSS-Transcribe or Nemotron from Downloads" if m.nvidia else ""),
               size_gb=stt_size, license="BSD-2 / MIT", plugin="ai-serve-stt", git="https://github.com/geonom/ai-serve-stt",
@@ -198,7 +198,7 @@ def recommend(m: Machine) -> List[Tuple[str, bool, str]]:
         want["tts-piper"] = (True, f"fast on the CPU, leaves the {ram_gb} GB to the language model")
     else:
         want["tts-piper"] = (False, "Chatterbox is suggested here (cloned voices); Piper can be added any time")
-    want["stt-whisper"] = (True, "runs on the GPU" if m.nvidia else "the small Whisper also runs well on the CPU")
+    want["stt-whisper"] = (True, "runs on the GPU" if m.nvidia else "Whisper medium also runs on the CPU, slower")
     want["vision-faces"] = (False, "only needed for face and object analysis -- add it any time")
     if m.nvidia and known and gpu >= 12:
         want["image-comfyui"] = (True, f"both image editors fit ({on_gpu})")

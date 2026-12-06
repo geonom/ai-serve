@@ -1,5 +1,5 @@
 // "Vergleich" (same prompt + seed through several image models, optionally several step counts and seeds)
-// and "Meine Bilder" (each person's own images). The server keeps both per person (/sw/...); comparisons
+// and "Meine Bilder" (the saved images). The server keeps both (/sw/...); comparisons
 // run there, so closing the page doesn't stop them. DOM only via textContent/attributes (no innerHTML).
 
 const cmp = { catalog: [], job: null, poll: null, viewing: null };
@@ -186,7 +186,7 @@ async function cmpRefresh(id) {
         cmpShow(job);
         if (finished) { cmpLoadHistory(); mine.dirty = true; }
     } catch (err) {
-        cmp.poll = setTimeout(() => cmpRefresh(id), 5000);   // e.g. a short gateway/door hiccup
+        cmp.poll = setTimeout(() => cmpRefresh(id), 5000);   // e.g. a short gateway hiccup
     }
 }
 

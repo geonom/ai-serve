@@ -37,7 +37,7 @@ test('"no room on the graphics card" becomes a plain "busy, try again" with the 
     assert.equal(f.retry, true);
 });
 
-test('a part that is starting or down, a busy one, the daily quota, a bad request', () => {
+test('a part that is starting or down, a busy one, a daily limit, a bad request', () => {
     assert.equal(friendly(503, 'image-serve is not reachable').retry, true);
     assert.match(friendly(503, 'x').text, /moment/i);
     assert.match(friendly(409, 'busy').text, /busy/i);

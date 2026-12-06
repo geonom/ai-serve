@@ -124,6 +124,7 @@ async def _wait(job: Dict[str, Any], proc: subprocess.Popen) -> None:
     if job["state"] != "setting_up":        # cancelled meanwhile
         return
     if code == 0:
+        P.mark_set_up(_plugins_dir() / job["folder"])
         _set(job, "done")
         logger.info(f"Plugin {job['folder']} set up")
     else:

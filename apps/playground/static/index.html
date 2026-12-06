@@ -9,7 +9,8 @@
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css?v=1">
     <link rel="stylesheet" href="redesign.css?v=1">
-    <link rel="stylesheet" href="playground.css?v=124">
+    <link rel="stylesheet" href="playground.css?v=126">
+    <!-- additions:styles -->
 </head>
 <body>
     <header class="sw-bar">
@@ -38,12 +39,8 @@
             <div class="sw-tab-group" role="group" aria-label="Sound"><span class="sw-tab-group-label">Sound</span>
                 <button class="tab-link" role="tab" aria-selected="false" data-tab="speech">Speech</button>
             </div>
-            <div class="sw-tab-group" role="group" aria-label="Admin" id="quota-tab-group" hidden><span class="sw-tab-group-label">Admin</span>
-                <button class="tab-link" role="tab" aria-selected="false" data-tab="quota" id="quota-tab-link">Quotas</button>
-            </div>
         </nav>
         <div class="sw-actions">
-            <span id="quota-badge" class="quota-badge" hidden title="Your daily quota on the Playground"></span>
             <div id="status-backend" class="status-indicator offline" title="ai-serve-ui Gateway"><span class="dot"></span><span class="status-label">Gateway</span></div>
             <div id="status-comfyui" class="status-indicator offline" title="Whether the gateway can make pictures right now"><span class="dot"></span><span class="status-label">Images</span></div>
             <button id="help-btn" class="btn-icon-sm" title="Help for this page" aria-label="Help for this page">?</button>
@@ -885,24 +882,6 @@ France is known for its cheese.</textarea></div>
             </div>
         </section>
 
-        <section id="quota-tab" class="tab-content">
-            <div class="card">
-                <div class="card-header"><h2>Quotas</h2>
-                    <p class="subtitle">How much compute time and how many images guests may use per day (resets at midnight). You yourself aren't limited. Batch runs are for you only.</p></div>
-                <div class="quota-defaults">
-                    <label>Compute time per day (minutes) <input type="number" id="q-def-minutes" min="0" step="1"></label>
-                    <label>Images per day <input type="number" id="q-def-images" min="0" step="1"></label>
-                    <label>Concurrent requests <input type="number" id="q-def-concurrent" min="1" step="1"></label>
-                </div>
-                <h3 class="cmp-block-title">People</h3>
-                <p class="muted small">Empty fields = default. “unlimited” lifts the limit for this person.</p>
-                <div id="quota-people" class="quota-people"></div>
-                <div style="display:flex; gap:8px; align-items:center; margin-top:12px; flex-wrap:wrap;">
-                    <button id="q-save" class="btn btn-primary">Save</button>
-                    <span id="q-status" class="muted small" role="status"></span>
-                </div>
-            </div>
-        </section>
 
         <div id="sw-lightbox" class="sw-lightbox" hidden role="dialog" aria-modal="true" aria-label="View and compare images">
             <div class="sw-lb-main">
@@ -1023,7 +1002,7 @@ France is known for its cheese.</textarea></div>
     <script src="errors.js?v=1"></script>
     <script src="i18n.js?v=1"></script>
     <script src="i18n.de.js?v=18"></script>
-    <script src="door-session.js?v=1"></script>
+    <!-- additions:early -->
     <script src="models.js?v=3"></script>
     <script src="imagesteps.js?v=1"></script>
     <script src="editimages.js?v=1"></script>
@@ -1037,14 +1016,14 @@ France is known for its cheese.</textarea></div>
     <script src="docs.js?v=3"></script>
     <script src="layout.js?v=23"></script>
     <script src="compare.js?v=18"></script>
-    <script src="quota.js?v=3"></script>
     <script src="speech.js?v=7"></script>
     <script src="talk.js?v=15"></script>
     <script src="texts.js?v=3"></script>
     <script src="video.js?v=10"></script>
     <script src="pictures.js?v=3"></script>
     <script src="overview.js?v=6"></script>
-    <script src="help.js?v=6"></script>
+    <script src="help.js?v=7"></script>
+    <!-- additions:late -->
     <script>document.getElementById('lang-slot').replaceWith(I18N.switcher());</script>
 </body>
 </html>

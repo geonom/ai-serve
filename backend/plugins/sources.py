@@ -149,8 +149,11 @@ def load(data: Any) -> Tuple[List[PluginSource], List[str]]:
     return out, errors
 
 
-def state(s: PluginSource, installed: Iterable[str], platform: str) -> str:
-    """installed | missing | unsupported (not for this platform) | unpublished (official, no repository yet)."""
+def state(s: PluginSource, installed: Iterable[str], platform: str, not_set_up: Iterable[str] = ()) -> str:
+    """installed | not_set_up (cloned, its setup.sh hasn't run through) | missing | unsupported (not for this
+    platform) | unpublished (official, no repository yet)."""
+    if s.manifest_id in set(not_set_up):
+        return "not_set_up"
     if s.manifest_id in set(installed):
         return "installed"
     if s.platforms and platform not in s.platforms:
@@ -160,15 +163,16 @@ def state(s: PluginSource, installed: Iterable[str], platform: str) -> str:
     return "missing"
 
 
-def listing(sources: Sequence[PluginSource], installed: Iterable[str], platform: str) -> List[Dict[str, Any]]:
-    inst = set(installed)
+def listing(sources: Sequence[PluginSource], installed: Iterable[str], platform: str,
+            not_set_up: Iterable[str] = ()) -> List[Dict[str, Any]]:
+    inst, waiting = set(installed), set(not_set_up)
     rows = []
     for s in sources:
         row = {k: v for k, v in asdict(s).items()}
         row["capabilities"] = list(s.capabilities)
         row["platforms"] = list(s.platforms)
         row["setup_args"] = list(s.setup_args)
-        row["state"] = state(s, inst, platform)
+        row["state"] = state(s, inst, platform, waiting)
         rows.append(row)
     return rows
 

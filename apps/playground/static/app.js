@@ -224,10 +224,8 @@ const UI = {
 };
 
 // Core API Fetch Helper
-// Behind the door, door-session.js (loaded first) keeps requests working when the login runs out: it renews
-// the login in the background and sends the request again -- no reload, nothing typed is lost. What's left
-// here: Accept: application/json, so the door answers a lost login with 401 instead of starting a login flow
-// for every background poll (that overwrote the login being completed -- "pkce verifier expired or missing").
+// Accept: application/json -- a sign-in proxy in front then answers a lost sign-in with 401 instead of redirecting
+// every background poll to its login page.
 async function swFetch(url, options = {}) {
     try {
         return await fetch(url, { ...options, headers: { Accept: 'application/json', ...(options.headers || {}) } });
@@ -1214,6 +1212,8 @@ async function pollSystemStatus() {
     const link = tab && document.querySelector(`.tab-link[data-tab="${tab}"]`);
     if (link) link.click();
     initSchemaHelper();
+    // what only the owner sees (e.g. "Save as a file" under Create images) follows /sw/me
+    api('/sw/me').then(me => { window.pgIsOwner = !!me.is_owner; setComfyMode(comfyMode); }).catch(() => {});
     await loadModels();
     await pollSystemStatus();
     setInterval(pollSystemStatus, 5000);
@@ -1260,7 +1260,7 @@ function setComfyMode(mode) {
     // single-shot config grid, prompt card, and generate button all apply to exactly
     // one image at a time and don't make sense once a whole JSON list is driving it.
     UI.comfySingleConfigGrid.style.display = (mode === 'batch' || tool) ? 'none' : 'grid';
-    // saving under a file name writes into one folder shared by everybody: the owner's (quota.js sets pgIsOwner)
+    // saving under a file name writes into one folder read back by name: the owner's only (init() sets pgIsOwner)
     UI.comfySingleFilenameGroup.style.display = (mode === 'batch' || tool || !window.pgIsOwner) ? 'none' : 'block';
     document.querySelector('.comfy-prompt-card').style.display = tool ? 'none' : '';
     UI.comfyGenerateBtn.style.display = mode === 'batch' ? 'none' : 'inline-flex';

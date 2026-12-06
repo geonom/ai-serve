@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ai-serve</title>
     <link rel="stylesheet" href="style.css?v=1.4">
-    <link rel="stylesheet" href="redesign.css?v=7">
+    <link rel="stylesheet" href="redesign.css?v=8">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -261,19 +261,6 @@
 
         <!-- API Explorer & Docs Tab -->
         <section id="api-doc-tab" class="tab-content">
-            <div class="card" id="door-security-card">
-                <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
-                    <div>
-                        <h2>Door: access and refusals</h2>
-                        <p class="subtitle">What the door let through and turned away per day – from its log.</p>
-                    </div>
-                    <button type="button" id="door-sec-reload" class="btn btn-secondary btn-sm">Refresh</button>
-                </div>
-                <div id="door-sec-alarm" class="door-sec-alarm" role="status"></div>
-                <div id="door-sec-table" style="overflow-x:auto;"></div>
-                <div id="door-sec-probes" class="door-sec-probes"></div>
-                <p id="door-sec-note" class="subtitle" style="margin-top:8px;"></p>
-            </div>
             <div class="card api-card">
                 <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
                     <div>
@@ -372,18 +359,17 @@
     </div>
 
     <script src="i18n.js?v=1"></script>
-    <script src="i18n.de.js?v=18"></script>
-    <script src="app.js?v=3.17"></script>
-    <script src="services.js?v=11"></script>
+    <script src="i18n.de.js?v=20"></script>
+    <script src="app.js?v=3.18"></script>
+    <script src="services.js?v=12"></script>
     <script src="devices.js?v=9"></script>
     <script src="icons.js?v=4"></script>
     <script src="compute.js?v=4"></script>
     <script src="modelservers.js?v=3"></script>
     <script src="downloads.js?v=2"></script>
-    <script src="pluginstore.js?v=1"></script>
+    <script src="pluginstore.js?v=2"></script>
     <script src="hfdownload.js?v=3"></script>
     <script src="overview.js?v=5"></script>
-    <script src="doorsec.js?v=2"></script>
     <script src="welcome.js?v=1"></script>
     <script>document.getElementById('lang-bar').append(I18N.switcher());</script>
 </body>

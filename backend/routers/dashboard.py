@@ -328,6 +328,16 @@ class TokenizeResponse(BaseModel):
 # Routes
 # ---------------------------------------------------------------------------
 
+# scripts of this installation's own additions that the dashboard loads after its own (paths below frontend/);
+# empty in the release
+UI_EXTRAS: List[str] = []
+
+
+@router.get("/api/ui/extras", summary="Scripts the dashboard loads after its own (this installation's additions)")
+async def ui_extras():
+    return {"scripts": list(UI_EXTRAS)}
+
+
 @router.get("/api/models", summary="List Available GGUF Models", response_model=ModelsResponse)
 async def list_models():
     models: list = []

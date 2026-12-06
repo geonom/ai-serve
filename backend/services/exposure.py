@@ -83,8 +83,7 @@ def plan_exposure(m: ServiceManifest, level: Exposure, owner: Optional[str]) -> 
         # an API (tts-serve, ...) has no page to open -- it must not land in the tailnet
         raise ExposureError(f"{m.name} has no page of its own (\"ui\": false) -- it stays on this machine")
     if level == Exposure.TAILNET and m.identity == "single":
-        # docs/identity.md 4: one person's data -- the whole tailnet includes other users'
-        # shared-in devices
+        # one person's data -- the whole tailnet includes other users' shared-in devices
         raise ExposureError(f"{m.name} keeps data for one person only (\"identity\": \"single\") -- "
                             f"share it only with \"Only me (Tailscale)\" until the app separates data per person")
     tport = tailnet_port(m)

@@ -108,12 +108,22 @@ async def running(p: Plugin) -> bool:
         return False
 
 
+def set_up(p: Plugin) -> bool:
+    folder = getattr(p.manifest, "project_dir", None)
+    if not folder:
+        return True
+    from installer.plugins import is_set_up
+    return is_set_up(folder)
+
+
 async def ensure_running(p: Plugin, timeout_s: float = 40.0) -> bool:
     """Start the plugin through Apps & Services if it doesn't answer (one start at a time per plugin)."""
     if await running(p):
         return True
     if getattr(p.manifest, "external", False):
         return False                                  # the owner runs it; ai-serve never starts it
+    if not set_up(p):
+        return False                                  # cloned, its setup.sh hasn't run through: it couldn't start
     lock = _start_locks.setdefault(p.id, asyncio.Lock())
     async with lock:
         if await running(p):

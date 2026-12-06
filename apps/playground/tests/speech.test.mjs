@@ -62,9 +62,9 @@ test('ready-made voices first; recordings in the server folder only for the owne
         { id: 'synthetic:warm-narrator', label: 'Warm narrator', languages: ['de', 'en'] },
         { id: 'my:abc', label: 'My voice', own: true }] };
     const clips = [{ name: 'Some Person - Talk.wav', path: '/srv/voices/Some Person - Talk.wav' }];
-    const guest = R.voiceChoices(mode, clips, false);
-    assert.deepEqual(guest.map(g => g.label), ['Ready-made voices']);
-    assert.deepEqual(guest[0].options.map(o => o.value), ['voice:synthetic:warm-narrator', 'voice:my:abc']);
+    const other = R.voiceChoices(mode, clips, false);
+    assert.deepEqual(other.map(g => g.label), ['Ready-made voices']);
+    assert.deepEqual(other[0].options.map(o => o.value), ['voice:synthetic:warm-narrator', 'voice:my:abc']);
     const owner = R.voiceChoices(mode, clips, true);
     assert.deepEqual(owner.map(g => g.label), ['Ready-made voices', 'Recordings on this server']);
     assert.deepEqual(owner[1].options, [{ value: 'path:/srv/voices/Some Person - Talk.wav', text: 'Some Person - Talk' }]);

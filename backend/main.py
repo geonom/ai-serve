@@ -12,7 +12,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from backend.config import API_KEY, FRONTEND_DIR, LOGS_DIR
-from backend.public_api.middleware import PublicExposureMiddleware
 from backend.model_manager import scan_existing_llama_servers
 from backend.state import state
 
@@ -106,7 +105,7 @@ async def lifespan(app: FastAPI):
             logger.warning(f"Warming model traits failed: {e}")
     warm_task = asyncio.create_task(_warm_model_traits())
     try:
-        # Services switched to autostart in the dashboard (e.g. nextcloud-bridge)
+        # Services switched to autostart in the dashboard
         from backend.routers import services as services_router
         await services_router.run_autostart()
     except Exception as e:
@@ -154,7 +153,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 # Who may use the dashboard/APIs: this machine, the Tailscale owner's devices, others
-# only with LLAMA_SERVE_API_KEY; /public/ and /api/training/ have their own keys.
+# only with LLAMA_SERVE_API_KEY; open paths (none by default) check their own credentials.
 # Rules in backend/access/policy.py.
 from backend.access.middleware import AccessMiddleware
 from backend.access.policy import AccessPolicy, ApiKey
@@ -169,13 +168,9 @@ except ProviderError as e:  # fail closed: no private network, loopback + API ke
 set_active(NETWORK)
 # asks the active provider per request (not one bound at import), so it can be replaced without a restart
 from backend.access.hosts import known_hosts  # noqa: E402  (Host/Origin check: DNS rebinding, cross-site requests)
-app.add_middleware(AccessMiddleware, policy=AccessPolicy(ApiKey(API_KEY), is_private=lambda ip: active().is_private(ip),
-                                                         known_hosts=known_hosts),
+_access = AccessPolicy(ApiKey(API_KEY), is_private=lambda ip: active().is_private(ip), known_hosts=known_hosts)
+app.add_middleware(AccessMiddleware, policy=_access,
                    owner=lambda: active().owner(), whois=lambda ip: active().identify(ip))
-# Added last = outermost: a tunnel-marked request (Tailscale Funnel / Cloudflare) is
-# turned away before any other layer unless its path is under /public/ -- see
-# backend/public_api/domain.py's ExposureGuard.
-app.add_middleware(PublicExposureMiddleware)
 
 # /v1 refusals also carry OpenAI's error object next to `detail` (backend/api_errors.py, docs/contracts/v1.md)
 from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler  # noqa: E402
@@ -202,7 +197,7 @@ async def _validation_error(request, exc):
     return JSONResponse({"detail": detail, "error": error_object(422, detail)}, status_code=422)
 
 # Routers — order matters only for duplicate paths (first registered wins)
-from backend.routers import advice, audio_jobs, cluster, comfyui_compat, dashboard, door, gpu, gateway, hf_download, llm_formats, media, coordination, ocr, overview, plugins, public_gateway, services, smoketest, training, video_jobs, vision  # noqa: E402
+from backend.routers import advice, audio_jobs, cluster, comfyui_compat, dashboard, gpu, gateway, hf_download, llm_formats, media, coordination, ocr, overview, plugins, services, smoketest, video_jobs, vision  # noqa: E402
 from backend.routers import versions as versions_router  # noqa: E402
 
 app.include_router(dashboard.router)
@@ -214,19 +209,25 @@ app.include_router(audio_jobs.router)
 app.include_router(video_jobs.router)
 app.include_router(media.router)
 app.include_router(ocr.router)
-app.include_router(public_gateway.router)
 app.include_router(services.router)
-app.include_router(door.router)
 app.include_router(overview.router)
 app.include_router(coordination.router)
 app.include_router(smoketest.router)
 app.include_router(plugins.router)
 app.include_router(hf_download.router)
 app.include_router(comfyui_compat.router)
-app.include_router(training.router)
 app.include_router(vision.router)
 app.include_router(advice.router)
 app.include_router(versions_router.router)
+
+# parts only the developer's own setup has (not in the public release): they add their routes, middleware and
+# open paths here, before the frontend is mounted
+try:
+    from backend import private as _private  # noqa: E402
+except ImportError:
+    _private = None
+if _private is not None:
+    _private.install(app, _access)
 
 # Static UI — must be last so /api and /v1 routes take priority
 app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="static")

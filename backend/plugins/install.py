@@ -3,8 +3,8 @@ backend/routers/plugins.py, tests tests/unit/test_plugin_install.py. Owner 2026-
 
 Threat model: installing runs someone else's code (the plugin's setup.sh) with the owner's rights. So:
 - only the owner, at home (`refusal`): requests the access policy let in as this machine or the owner's own devices
-  -- never on the API key alone, never through the door (a request carrying a door identity, e.g. one the
-  Playground forwards for someone who came through the door);
+  -- never on the API key alone, and never for someone an app acts for (a request carrying one of
+  DELEGATED_HEADERS, which an installation's own additions may name);
 - the body is exactly {"id"} -- an entry of the list of known plugins (sources.py) -- or {"url"} (+ "name"),
   checked like `./ai-serve plugin add` (installer/plugins.py); an installed, unpublished or unsupported entry is
   refused;
@@ -22,7 +22,7 @@ from backend.plugins import sources as S
 from installer.plugins import PluginError, check_url, name_for
 
 OWNER_AT_HOME = frozenset({"this machine", "owner's tailnet device", "owner via Tailscale Serve"})
-DOOR_HEADERS = ("x-ai-serve-person", "x-llama-serve-identity", "x-pomerium-jwt-assertion")
+DELEGATED_HEADERS: list = []   # headers that say an app acts for someone else; filled by an installation's additions
 
 STEPS = {
     "cloning": {"awaiting_confirmation", "done", "failed"},      # done: nothing to set up
@@ -41,8 +41,8 @@ class InstallError(Exception):
 def refusal(access_reason: Optional[str], headers: Mapping[str, str]) -> Optional[str]:
     """None = the owner at home; else why not."""
     lower = {k.lower() for k in headers}
-    if any(h in lower for h in DOOR_HEADERS):
-        return "installing plugins is only possible at home, not through the door"
+    if any(h in lower for h in DELEGATED_HEADERS):
+        return "installing plugins is only possible for the owner, at home"
     if access_reason not in OWNER_AT_HOME:
         return "only the owner installs plugins -- from this machine or their own devices, not with an API key"
     return None

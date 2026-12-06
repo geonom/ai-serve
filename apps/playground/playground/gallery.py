@@ -1,12 +1,11 @@
-"""Each person's generated images ("Meine Bilder"), stored on this machine.
+"""Saved images ("My images"), stored on this machine, per account.
 
-Threat model: the Playground is shared through the door, so several people may use it; one must never
-see, fetch or delete another's images. The person comes from llama_serve_identity (verified door token
-or the owner on loopback), never from the request body. Their folder is a hash of the account id, image
-ids are generated here (25 hex chars, time-sortable) and checked by pattern before they touch the file
+Threat model: images of one account must never be seen, fetched or deleted through another. The account comes
+from the server's identity check (owner.py), never from the request body. Its folder is a hash of the account id,
+image ids are generated here (25 hex chars, time-sortable) and checked by pattern before they touch the file
 system, only real PNG/JPEG/WebP bytes are stored (no SVG/HTML that a browser would run), and metadata is
-an allowlist of plain fields. Deleting is an explicit action of the person; nothing is pruned
-automatically. Tests: tests/test_gallery.py.
+an allowlist of plain fields. Deleting is an explicit action; nothing is pruned automatically.
+Tests: tests/test_gallery.py.
 """
 from __future__ import annotations
 

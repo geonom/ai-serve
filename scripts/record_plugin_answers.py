@@ -5,7 +5,7 @@ understanding (docs/contracts/plugins.md, tests/unit/test_plugin_answers_contrac
 
 The fixtures are published with the public repo, so they are cleaned first: no models that may only be used
 locally (the pattern comes from scripts/make_public.py where it exists), no LoRA names (personal), no paths of this
-machine. The access capability (the door: shares, people) is never recorded.
+machine. 
 Run with the gateway's plugins running:  PYTHONPATH=. venv/bin/python scripts/record_plugin_answers.py
 """
 import asyncio

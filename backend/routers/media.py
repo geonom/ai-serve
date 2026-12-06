@@ -811,10 +811,15 @@ async def openai_audio_speech(req: OpenAISpeechRequest, request: Request):
     return await generate_tts(tts_req)
 
 
+# the header an app names the person with when it serves several people; None (the default): every voice is the
+# owner's. An installation's own additions may set it.
+PERSON_HEADER: Optional[str] = None
+
+
 def _person(request: Optional[Request]) -> str:
-    """Who a voice belongs to: the person an app names (`X-AI-Serve-Person`, the door's sub of whoever uses it),
-    else the owner -- like every other call from this machine. Apps for several people must send it."""
-    raw = (request.headers.get("X-AI-Serve-Person") or "").strip() if request is not None else ""
+    """Who a voice belongs to: the person an app names (PERSON_HEADER), else the owner -- like every other call
+    from this machine."""
+    raw = (request.headers.get(PERSON_HEADER) or "").strip() if request is not None and PERSON_HEADER else ""
     if raw and len(raw) <= 128 and raw.isprintable():
         return raw
     return os.environ.get("LLAMA_SERVE_OWNER_SUB") or "owner"
@@ -975,7 +980,7 @@ def _subtitle_ts(seconds: float, sep: str) -> str:
 def openai_transcription_response(result: Dict[str, Any], response_format: str,
                                   language: Optional[str]):
     """transcribe_stt()'s result in OpenAI's response_format shapes: json (default),
-    text, verbose_json, srt, vtt. Nextcloud's OpenAI integration asks for verbose_json
+    text, verbose_json, srt, vtt. Some OpenAI clients ask for verbose_json
     by default and returns the raw body for srt/vtt."""
     fmt = (response_format or "json").lower()
     text = result["transcript"]

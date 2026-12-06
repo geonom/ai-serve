@@ -2,7 +2,7 @@
 
 The gateway's core is small: llama.cpp model management, the GPU manager, the model catalogs, access rules and
 Apps & Services. Everything else -- images, video, music, speech, transcription, documents, translation, moderation, 3D, agent tools,
-realtime conversation, other model servers, access for other people -- comes from **plugins**: apps that tell the gateway what they provide. Without any plugin, ai-serve still
+realtime conversation, other model servers -- comes from **plugins**: apps that tell the gateway what they provide. Without any plugin, ai-serve still
 runs (chat, embeddings, rerank, document reading through llama.cpp); a plugin adds a capability, removing it takes
 the capability away. Nothing of a plugin is built into the gateway.
 
@@ -42,13 +42,13 @@ A plugin is an ordinary app (`docs/service-manifest.md`) whose `llama-serve.serv
 ```
 
 - **capability**: `llm`, `image`, `video`, `audio`, `tts`, `stt`, `documents`, `translate`, `moderation`,
-  `model3d`, `vision`, `tools`, `realtime`, `access` or `advice` (below). One app may provide several.
+  `model3d`, `vision`, `tools`, `realtime` or `advice` (below). One app may provide several.
 - **endpoints**: plain paths on the app's own port. The gateway only ever calls
   `http://127.0.0.1:<port><path>` -- no hosts, queries, `..` or `//` are accepted, so a manifest can't point the
   gateway anywhere else.
 - **gpu**: `none` (default), `shared` (the plugin asks the GPU manager before it loads anything, see below) or
   `exclusive` (owns every GPU while it runs, e.g. a model split across all cards; nothing else gets GPU memory then).
-  `tools` and `access` never take a GPU of their own.
+  `tools` never take a GPU of their own.
 - The gateway starts a plugin on demand (through Apps & Services) when its capability is needed and it isn't
   running; a plugin that is down makes its capability report "not available" with a reason -- it is never fatal.
 
@@ -66,7 +66,7 @@ So:
 
 ## Catalogs: "what can you do?"
 
-Every capability except `access` has a catalog. The gateway asks every plugin of a capability, checks each entry,
+Every capability has a catalog. The gateway asks every plugin of a capability, checks each entry,
 tags it with the plugin's id and merges them into its own lists. Requests name an entry's `id`; the gateway sends
 them to the plugin that listed it.
 
@@ -271,14 +271,6 @@ The gateway's side, for everyone (`backend/plugins/advice.py`, `routers/advice.p
 protocol (audio in, audio + text out, interruptions). The gateway passes the connection through after its access
 check.
 
-### access -- letting other people in
-
-`{"access": {"shares": "/api/routes", "status": "/status", "security": "/api/security", "people": "/api/people"}}`.
-The owner shares apps in the dashboard; the gateway pushes the resulting routes to `shares` (GET returns the current
-ones, PUT replaces them) and shows `status`, `security` and `people`. The plugin verifies who someone is and hands
-apps a signed identity (`docs/identity.md`). Without an access plugin, ai-serve is reachable only from this machine
-(and, with the network extension, the owner's own devices).
-
 ## GPU: asking before loading
 
 A plugin with `gpu: shared` asks before it loads a model:
@@ -311,8 +303,8 @@ dashboard, `/api/stop` on its port, `unload_all`).
 - `status` → `{"busy": bool, "ready": bool (serving now without loading first; missing = true), "facts": [{"label", "value"} | "text"], "workers": [{"id", "label", "pid", "loaded",
   "busy", "last_used", "gpu"}], "domain"?, "overview"?}`. `workers` are the processes holding models: the GPU manager
   attributes memory by their `pid` (incl. children) and lists them as `<plugin>:<worker>`. A status that can't be
-  read counts as busy -- nothing of that plugin is touched. `domain`/`overview` are for `access` plugins (the public
-  names the door answers on; the gateway remembers the domain so apps started while the door is down still get it).
+  read counts as busy -- nothing of that plugin is touched. `domain`/`overview`: a plugin's own public name and page, shown to the
+  owner.
 - `release`: `POST {"worker"?, "gpu"?, "force"?}` → `{"released": [worker ids]}`; one worker, or every idle one
   (on that GPU). **409** while busy unless `force` -- the GPU manager never forces.
 - `logs`: `GET ?tail=N` → `{"logs": "text"}`.
@@ -344,9 +336,7 @@ Each in a repository of its own, installed from *Compute & models → Plugins*, 
 (`image`), [ai-serve-image](https://github.com/geonom/ai-serve-image) (`image` with MOSS-Image, also the `video` plugin
 -- LTX-2.5, Wan 2.2 -- and the `audio` plugin for sound effects and music),
 [ai-serve-vision](https://github.com/geonom/ai-serve-vision) (`vision`) and
-[ai-serve-strata](https://github.com/geonom/ai-serve-strata) (`llm`, `gpu: exclusive`). Built and used on the
-developer's machine but **not part of this release**: an `access` plugin (the "door" for letting other people in, see
-`docs/identity.md`). Document reading
+[ai-serve-strata](https://github.com/geonom/ai-serve-strata) (`llm`, `gpu: exclusive`). Document reading
 (NuExtract3) still lives in the gateway; it could become a `documents` plugin. No plugin exists yet for 3D, translation, moderation,
 tools or realtime -- the contracts are there so the first ones fit.
 
@@ -369,7 +359,7 @@ is installed). An entry can't replace an official one. A plugin doesn't need an 
 ### Installing one
 
 `POST /api/plugins/add` with `{"id": "<from /api/plugins/available>"}` or `{"url": "<git URL>", "name": "<folder>"}`
-(only you, from this machine or your own devices -- not with the API key alone, not through the door). It answers
+(only you, from this machine or your own devices -- not with the API key alone). It answers
 a job: `cloning` -> `awaiting_confirmation` with a `plan` (folder, repository, what it provides, size, licence, the
 exact setup command) -> `POST /api/plugins/add/{job}/confirm` runs its `setup.sh` (`setting_up`, its output in
 `logs/plugin-setup-<folder>.log` and in the job's `output`) -> `done` / `failed`. `.../decline` stops before the

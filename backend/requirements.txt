@@ -7,4 +7,4 @@ pydantic
 aiohttp
 jsonschema
 pymupdf
-PyJWT[crypto]>=2.10  # sdk/identity tests (tests/unit/test_identity_sdk.py)
+PyJWT[crypto]>=2.10

@@ -97,7 +97,9 @@ server directly. Both were tried with a plain llama-server standing in – not y
 
 ## More machines
 
-Other machines of yours – a MacBook, a second PC, a Raspberry Pi – can lend their GPU or memory. They need a private
+Other machines of yours – a MacBook, a second PC, a Raspberry Pi – can run models too: a request this machine can't
+serve goes to one that has the model and room for it, which computes the answer (a model is not split across
+machines). They need a private
 network between them: [Tailscale](https://tailscale.com) is what has been tested (a free personal account is enough),
 WireGuard, Headscale, NetBird, ZeroTier or Nebula are meant to work too but haven't been tried. With Tailscale:
 install it on both machines with the same account, set `NETWORK_PROVIDER=tailscale` in `ai-serve.local.env`, then

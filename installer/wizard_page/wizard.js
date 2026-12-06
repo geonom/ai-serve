@@ -49,8 +49,8 @@ const DE = {
 const DE_PATTERNS = [
   [/^Chat, texts, describing images -- (\w+), 4-bit; runs with llama\.cpp on a GPU, a Mac or the CPU$/,
     'Chat, Texte, Bilder beschreiben – $1, 4 Bit; läuft mit llama.cpp auf einer Grafikkarte, einem Mac oder dem Prozessor'],
-  [/^Transcribes recordings \(WhisperX small\)( -- on the CPU)?; telling speakers apart with pyannote needs a Hugging Face token \(HF_TOKEN, see the README\)(; without a token: MOSS-Transcribe or Nemotron from Downloads)?$/,
-    (m, cpu, alt) => 'Schreibt Aufnahmen ab (WhisperX small)' + (cpu ? ' – auf dem Prozessor' : '') +
+  [/^Transcribes recordings \(WhisperX (large-v3-turbo\)|medium\) -- on the CPU); telling speakers apart with pyannote needs a Hugging Face token \(HF_TOKEN, see the README\)(; without a token: MOSS-Transcribe or Nemotron from Downloads)?$/,
+    (m, which, alt) => 'Schreibt Aufnahmen ab (WhisperX ' + (which.startsWith('medium') ? 'medium) – auf dem Prozessor' : 'large-v3-turbo)') +
       '; Sprecher zu trennen braucht für pyannote einen Hugging-Face-Schlüssel (HF_TOKEN, siehe README)' +
       (alt ? '; ohne Schlüssel: MOSS-Transcribe oder Nemotron unter Downloads' : '')],
   [/^fits in ([\d.]+) GB on the GPU -- the most capable one here$/, 'passt in $1 GB der Grafikkarte – das fähigste hier'],
@@ -68,7 +68,7 @@ const DE_PATTERNS = [
     'Chatterbox braucht etwa 5 GB auf der Grafikkarte, hier $1 GB; Piper läuft auf dem Prozessor'],
   [/^Chatterbox is suggested here \(cloned voices\); Piper can be added any time$/,
     'hier wird Chatterbox vorgeschlagen (geklonte Stimmen); Piper lässt sich jederzeit ergänzen'],
-  [/^the small Whisper also runs well on the CPU$/, 'das kleine Whisper läuft auch auf dem Prozessor gut'],
+  [/^Whisper medium also runs on the CPU, slower$/, 'Whisper medium läuft auch auf dem Prozessor, langsamer'],
   [/^both image editors fit \(([\d.]+) GB on the GPU\)$/, 'beide Bildbearbeiter passen ($1 GB auf der Grafikkarte)'],
   [/^the smaller editor \(FLUX\.2 \[klein\]\) fits in ([\d.]+) GB on the GPU; Qwen-Image-Edit wants ~12 GB$/,
     'der kleinere Bearbeiter (FLUX.2 [klein]) passt in $1 GB der Grafikkarte; Qwen-Image-Edit will etwa 12 GB'],

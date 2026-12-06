@@ -39,14 +39,14 @@ class TestTailscale:
 
 class TestStatic:
     def make(self, **over):
-        cfg = {"networks": ["10.8.0.0/24"], "owner": "alex", "peers": {"10.8.0.2": "alex", "10.8.0.3": "guest"}}
+        cfg = {"networks": ["10.8.0.0/24"], "owner": "alex", "peers": {"10.8.0.2": "alex", "10.8.0.3": "someone"}}
         cfg.update(over)
         return StaticProvider.from_dict(cfg)
 
     def test_basics(self):
         p = self.make()
         assert p.is_private("10.8.0.2") and not p.is_private("10.9.0.1")
-        assert p.owner() == "alex" and p.identify("10.8.0.2") == "alex" and p.identify("10.8.0.3") == "guest"
+        assert p.owner() == "alex" and p.identify("10.8.0.2") == "alex" and p.identify("10.8.0.3") == "someone"
         assert p.identify("10.8.0.9") is None and p.capabilities == frozenset()
 
     def test_peer_outside_networks_refused(self):

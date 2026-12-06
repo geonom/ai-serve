@@ -22,6 +22,11 @@ const PictureUse = (() => {
                     .map(([id, , label]) => ({ id, label: tx(label) }));
     }
     // which factors keep the result within the gateway's limit (size unknown -> both; the gateway decides)
+    // "Choose from My images" on the picture field: Edit, Enlarge and Cut out share it, so a pick stays in the mode
+    // the page is in (it switched to Edit before, and the next click ran an edit -- 2026-12-06)
+    function pickSlot(slot, mode) {
+        return slot === 'edit' && (mode === 'upscale' || mode === 'cutout') ? mode : slot;
+    }
     function upscaleFactors(w, h) {
         if (!(w > 0 && h > 0)) return [2, 4];
         return [2, 4].filter(f => w * f * h * f <= MAX_OUTPUT);
@@ -36,7 +41,7 @@ const PictureUse = (() => {
     }
     const b64 = (s) => String(s || '').replace(/^data:[^,]*,/, '');
     const dataUrl = (s) => String(s || '').startsWith('data:') ? s : `data:image/png;base64,${s}`;
-    return { actions, upscaleFactors, galleryMeta, b64, dataUrl };
+    return { pickSlot, actions, upscaleFactors, galleryMeta, b64, dataUrl };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = PictureUse;

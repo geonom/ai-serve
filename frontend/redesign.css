@@ -297,37 +297,10 @@ body { padding: 0; font-family: 'IBM Plex Sans', sans-serif; background: var(--b
 .logs-viewport { height: 60vh; }
 #devices-messages:empty, #devices-enroll:empty, #devices-copies:empty, #devices-place:empty, #services-errors:empty, #compute-filters:empty { display: none; }
 
-/* sharing through the door (Apps & Services > ⋯) */
-.pill-accent { background: var(--primary-light); color: var(--primary); }
-.door-share { margin-top: 10px; }
-.door-editor { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-start; margin-top: 6px; }
-.door-editor > .app-actions { flex-basis: 100%; }
-.door-address { display: flex; align-items: center; gap: 2px; flex-basis: 100%; flex-wrap: wrap; }
-.door-address .door-name { width: 11ch; padding: 4px 6px; border: 1px solid var(--border-strong); border-radius: 6px;
-    background: var(--input-bg); color: var(--text-main); font-family: inherit; }
-.door-col { display: flex; flex-direction: column; gap: 4px; min-width: 180px; }
-.door-check { display: flex; gap: 8px; align-items: center; justify-content: flex-start; font-size: 0.9rem; cursor: pointer; }
-.door-check input[type=checkbox] { width: auto; margin: 0; flex: none; }
-.door-check span { text-align: left; }
-.door-add-row { display: flex; gap: 4px; margin-top: 2px; }
-.door-add { width: 14ch; padding: 3px 6px; border: 1px solid var(--border-strong); border-radius: 6px;
-    background: var(--input-bg); color: var(--text-main); }
-
 /* app maturity (manifest "maturity") */
 .pill-maturity-alpha { background: var(--warning-light); color: var(--warning); }
 .pill-maturity-beta { background: var(--primary-light); color: var(--primary); }
 .pill-maturity-stable { background: var(--success-light); color: var(--success); }
-
-/* Tür: Zugriffe und Abweisungen (doorsec.js) */
-.door-sec-alarm { border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 14px; }
-.door-sec-alarm.ok { background: color-mix(in srgb, #2E7D4F 10%, transparent); color: #2E7D4F; border: 1px solid #2E7D4F; }
-.door-sec-alarm.bad { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); border: 1px solid var(--danger); font-weight: 600; }
-.door-sec-table { border-collapse: collapse; width: 100%; font-size: 13px; }
-.door-sec-table th, .door-sec-table td { padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
-.door-sec-table th:first-child, .door-sec-table td:first-child { text-align: left; }
-.door-sec-table td.bad { color: var(--danger); font-weight: 600; }
-.door-sec-probes { margin-top: 12px; font-size: 13px; }
-.door-sec-probes code { margin-right: 10px; }
 
 /* "Weitere Modellserver" (modelservers.js) */
 .ms-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }

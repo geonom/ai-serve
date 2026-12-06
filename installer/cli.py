@@ -247,7 +247,18 @@ def choose(m: O.Machine) -> List[str]:
     return picked
 
 
+def offer_ids(arg: Optional[str]) -> Optional[List[str]]:
+    """`--offers` as given: not given -> None (ask), "" -> [] (nothing but ai-serve itself), "a,b" -> the ids."""
+    if arg is None:
+        return None
+    return [x.strip() for x in arg.split(",") if x.strip()]
+
+
 def setup(chosen: Optional[List[str]], yes: bool, skip_llamacpp: bool, recommended: bool = False) -> None:
+    if chosen is None and not recommended and not sys.stdin.isatty():
+        # nobody to ask: the questions would take their defaults -- gigabytes nobody chose (2026-12-06)
+        raise SystemExit("No terminal to ask in: say what to set up with --offers a,b (--offers \"\" for nothing "
+                         "but ai-serve itself) or --recommended (./ai-serve offers lists them).")
     m = machine()
     print(f"ai-serve setup -- {O.describe(m)}")
     if recommended:
@@ -283,6 +294,7 @@ def plugin_add(url: str, name: Optional[str], yes: bool) -> None:
         print("\n  setup.sh sets up its environment -- that is code from the internet; looking at it first is a good idea.")
         if yes or ask("  Run setup.sh now?"):
             subprocess.run(["bash", "setup.sh"], cwd=info["dir"], check=True)
+            P.mark_set_up(Path(info["dir"]))
     print("\nShows up in Apps & Services; ai-serve starts it when it is needed.")
 
 
@@ -308,6 +320,9 @@ def plugin_adopt(folder: Optional[str], everything: bool, yes: bool) -> None:
         if not rows:
             raise P.PluginError(f"plugins/{folder} isn't a bundled plugin folder that can be adopted "
                                 f"(known: {', '.join(r['folder'] for r in legacy_plugins()) or 'none here'})")
+    elif not rows:
+        print("Nothing to adopt: no plugin folder here from the time the plugins came bundled.")
+        return
     elif not everything:
         for r in legacy_plugins():
             print(f"plugins/{r['folder']:14} {'code missing' if r['state'] == 'code_missing' else 'still the bundled copy'}"
@@ -413,7 +428,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     try:
         if a.cmd == "setup":
-            setup(a.offers.split(",") if a.offers else None, a.yes, a.skip_llamacpp, a.recommended)
+            setup(offer_ids(a.offers), a.yes, a.skip_llamacpp, a.recommended)
         elif a.cmd == "offers":
             mach = machine()
             rec = {oid: (yes, why) for oid, yes, why in O.recommend(mach)}

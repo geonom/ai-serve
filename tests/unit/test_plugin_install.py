@@ -2,7 +2,7 @@
 
 Threat model: installing runs someone else's code (the plugin's setup.sh) as the owner. So:
 - only the owner, at home: requests from this machine or the owner's own devices -- never with only the API key,
-  never through the door (a request that carries a door identity, e.g. forwarded by the Playground);
+  never for someone an app acts for;
 - the body is exactly {"id"} (an entry of the list of known plugins, sources.py) or {"url"} (+ optional "name"),
   checked like `./ai-serve plugin add`; an installed, unpublished or unsupported entry is refused;
 - the plan shown before the yes is built from data only (the list entry, the manifest, the command) -- nothing of
@@ -22,13 +22,14 @@ class TestWho:
     def test_the_owner_at_home(self, reason):
         assert I.refusal(reason, {}) is None
 
-    @pytest.mark.parametrize("reason", ["API key", "public API (own key)", "", None])
+    @pytest.mark.parametrize("reason", ["API key", "open path (own credential)", "", None])
     def test_others_never(self, reason):
         assert I.refusal(reason, {})
 
-    @pytest.mark.parametrize("header", ["X-AI-Serve-Person", "x-llama-serve-identity", "X-Pomerium-Jwt-Assertion"])
-    def test_never_through_the_door(self, header):
-        assert "door" in I.refusal("this machine", {header: "someone"})
+    def test_never_for_someone_an_app_acts_for(self, monkeypatch):
+        monkeypatch.setattr(I, "DELEGATED_HEADERS", ["x-acting-for"])
+        assert "only possible for the owner" in I.refusal("this machine", {"X-Acting-For": "someone"})
+        assert I.refusal("this machine", {"X-Other": "x"}) is None
 
 
 class TestTarget:
@@ -108,7 +109,7 @@ class TestSteps:
 
     def test_setup_environment_has_no_secrets(self):
         env = I.setup_environment({"PATH": "/usr/bin", "HOME": "/h", "LLAMA_SERVE_API_KEY": "k" * 40,
-                                   "LLAMA_SERVE_PUBLIC_API_KEY": "p", "PYTHONPATH": "/x", "AI_SERVE_PORT": "8030"},
+                                   "PYTHONPATH": "/x", "AI_SERVE_PORT": "8030"},
                                   uv_dir="/opt/uv")
-        assert "LLAMA_SERVE_API_KEY" not in env and "LLAMA_SERVE_PUBLIC_API_KEY" not in env and "PYTHONPATH" not in env
+        assert "LLAMA_SERVE_API_KEY" not in env and "PYTHONPATH" not in env
         assert env["PATH"].startswith("/opt/uv") and env["AI_SERVE_URL"] == "http://127.0.0.1:8030"

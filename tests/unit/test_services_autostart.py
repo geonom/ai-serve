@@ -1,7 +1,7 @@
 """Autostart per service (backend/services/autostart.py rules; endpoint + startup run
-in backend/routers/services.py). Added 2026-10-16 when the Nextcloud Funnel moved
-into its own service (nextcloud-bridge): it must come back after a reboot on its
-own, and the user decides per service in the dashboard -- never the manifest.
+in backend/routers/services.py). Added 2026-10-16: a service the owner relies on must
+come back after a reboot on its own, and the user decides per service in the
+dashboard -- never the manifest.
 
 Rules: off unless switched on in the dashboard; the setting file is tolerant (a
 broken entry is reported, the rest stays usable); at startup only enabled,

@@ -439,13 +439,16 @@ class TestChildEnvironment:
         "PATH": "/opt/ai-serve/venv/bin:/usr/local/bin:/usr/bin",
         "VIRTUAL_ENV": "/opt/ai-serve/venv",
         "PYTHONPATH": "/opt/ai-serve",
-        "LLAMA_SERVE_PUBLIC_API_KEY": "secret1", "LLAMA_SERVE_API_KEY": "secret2",
-        "TRAINING_SERVICE_TOKEN": "secret3", "HF_TOKEN": "hf_x",
+        "LLAMA_SERVE_API_KEY": "secret2", "HF_TOKEN": "hf_x",
     }
 
-    def test_secrets_of_this_backend_are_not_inherited(self):
+    def test_secrets_of_this_backend_are_not_inherited(self, monkeypatch):
         env = child_environment(self.BASE, {})
         assert not any(v.startswith("secret") for v in env.values())
+        # an installation's own additions may name more of its secrets
+        from backend.services import domain
+        monkeypatch.setattr(domain, "OWN_SECRETS", domain.OWN_SECRETS | {"MY_OTHER_TOKEN"})
+        assert "MY_OTHER_TOKEN" not in child_environment({**self.BASE, "MY_OTHER_TOKEN": "secret9"}, {})
 
     def test_our_python_environment_is_not_inherited(self):
         env = child_environment(self.BASE, {})
@@ -673,7 +676,7 @@ class TestStartedHere:
 
 
 class TestIdentityField:
-    """docs/identity.md section 4: how an app handles people. Missing = single (assume one
+    """How an app handles people's data. Missing = single (assume one
     person's data until the app says otherwise)."""
 
     def test_default_is_single(self, tmp_path):
@@ -698,7 +701,7 @@ class TestIdentityField:
 
 
 class TestOwnerSubForApps:
-    """Apps learn the owner's stable id (docs/identity.md 2.2) from the environment."""
+    """Apps learn the owner's stable id from the environment."""
 
     def test_owner_sub_passed_on(self):
         env = child_environment({"PATH": "/usr/bin", "LLAMA_SERVE_OWNER_SUB": "u-123"}, {})
@@ -763,7 +766,7 @@ def test_bad_provides_makes_the_manifest_invalid(tmp_path):
 
 
 def test_apps_get_this_machines_names_and_a_manifest_cannot_widen_them():
-    """LLAMA_SERVE_LOCAL_HOSTS (identity SDK: Host/Origin must name this machine without a door identity) comes from
+    """LLAMA_SERVE_LOCAL_HOSTS (an app's own Host/Origin check names this machine) comes from
     ai-serve; a manifest may not add names – that would re-open DNS rebinding for that app."""
     env = child_environment({"PATH": "/usr/bin", "LLAMA_SERVE_LOCAL_HOSTS": "my-pc,100.1.2.3"},
                             {"LLAMA_SERVE_LOCAL_HOSTS": "evil.example"})
@@ -773,7 +776,7 @@ def test_apps_get_this_machines_names_and_a_manifest_cannot_widen_them():
 
 class TestDevServer:
     """2026-10-25: the Vite dev server hands out any project file -- an instance running one is flagged, so the
-    dashboard can warn when such an app is shared through the door."""
+    dashboard can warn when such an app is reachable beyond this machine."""
 
     @pytest.mark.parametrize("cmdline,dev", [
         (["node", "/p/node_modules/.bin/vite", "--host", "127.0.0.1"], True),

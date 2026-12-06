@@ -110,7 +110,7 @@ async function pickLoad(reset) {
                 try {
                     const url = await galleryDataUrl(e.id);
                     $id('pick-dialog').close();
-                    usePicture(pick.slot, url, galleryName(e), e.prompt);
+                    usePicture(PictureUse.pickSlot(pick.slot, comfyMode), url, galleryName(e), e.prompt);
                 } catch (err) { addLog(tx('Failed: {err}', { err: err.message }), 'error'); }
             } }, el('img', { src: imgUrl(e.id), alt: galleryName(e), loading: 'lazy' })));
     }

@@ -2,10 +2,10 @@
 
 Serves the page from static/ and forwards the calls it makes to the ai-serve-ui
 gateway (rules in policy.py). Listens on 127.0.0.1; who else may reach it is chosen in the
-ai-serve-ui dashboard (Tailscale levels, the door), never here. Every call except the page
-itself needs a person (llama_serve_identity: the door's verified token, or the owner on
-loopback) -- nobody gets 401. Each person's images and comparisons: gallery.py, compare.py,
-under /sw/. Stdlib + PyJWT (for the identity check).
+ai-serve-ui dashboard (Tailscale levels), never here. Every call except the page itself needs
+the owner (owner.py: at this machine, or via Tailscale Serve with the owner's login) -- anyone
+else gets 401. Saved images and comparisons: gallery.py, compare.py, under /sw/. Stdlib only;
+an installation's own additions (additions.py) are loaded when present.
 
     python3 -m playground.server [--port 8037] [--gateway http://127.0.0.1:8030]
 """
@@ -26,12 +26,13 @@ from urllib.parse import parse_qs, urlsplit
 
 import time
 
+from playground import additions as additions_mod
 from playground import backends
 from playground import compare as compare_mod
-from playground import quota
+from playground.additions import Additions, Limited, Refusal, page_tags
 from playground.gallery import Gallery, GalleryError, decode_image
-from playground.llama_serve_identity import Unauthenticated, identify as sdk_identify
-from playground.policy import guest_body, install_refusal, MAX_BODY_BYTES, Refused, forward_headers, route, wants_websocket, websocket_headers
+from playground.owner import Unauthenticated
+from playground.policy import install_refusal, MAX_BODY_BYTES, Refused, forward_headers, route, wants_websocket, websocket_headers
 
 
 class QuickHTTPServer(ThreadingHTTPServer):
@@ -46,8 +47,6 @@ DATA_DIR = os.environ.get("PLAYGROUND_DATA") or os.environ.get("SPIELWIESE_DATA"
 APP_ID = "playground"   # was "spielwiese" until 2026-10-24 (English names, like the rest)
 MAX_SW_BODY = 40 * 1024 * 1024   # one image as base64 + metadata
 _ID = r"([0-9a-f]{25})"
-COMFY_ASYNC_ESTIMATE_S = 20   # ComfyUI generate/edit return at once; the GPU time comes later -- charged per image
-VIDEO_JOB_ESTIMATE_S = 120    # a video job answers 202 at once; one clip takes ~1-4 min of GPU (measured 2026-11-13)
 TUNNEL_IDLE_S = 600   # a voice conversation silent in both directions this long is closed
 UPSTREAM_TIMEOUT = 1800  # Strata and big image jobs are slow
 _HOP = frozenset({"connection", "keep-alive", "transfer-encoding", "te", "trailer", "upgrade",
@@ -87,7 +86,18 @@ class Handler(BaseHTTPRequestHandler):
         if ctype.startswith("text/") or ctype in ("application/javascript",):
             ctype += "; charset=utf-8"
         with open(full, "rb") as f:
-            self._send(200, f.read(), ctype)
+            data = f.read()
+        if name == "index.html":
+            data = self._with_additions(data)
+        self._send(200, data, ctype)
+
+    def _with_additions(self, page: bytes) -> bytes:
+        """The page with the additions' own styles and scripts at its marked places (none: markers stay comments)."""
+        tags = page_tags(self.additions.page())
+        for place, html in tags.items():
+            if html:
+                page = page.replace(f"<!-- additions:{place} -->".encode(), html.encode())
+        return page
 
     # ------------------------------------------------------------ proxy
     def _proxy(self, person) -> None:
@@ -106,48 +116,35 @@ class Handler(BaseHTTPRequestHandler):
         if length > MAX_BODY_BYTES:
             return self._error(413, "request too large")
         body = self.rfile.read(length) if length else None
-        refused = install_refusal(self.command, urlsplit(self.path).path, body, bool(person.is_owner),
-                                  getattr(person, "via", ""))
+        path = urlsplit(self.path).path
+        refused = install_refusal(self.command, path, body, bool(person.is_owner), getattr(person, "via", ""))
         if refused:
             return self._error(*refused)
-        kind = quota.classify(self.command, urlsplit(self.path).path)
-        if kind == "owner_only" and not person.is_owner:
-            return self._error(403, "Only the owner can do this (batch runs, downloads, files saved by name).")
-        if not person.is_owner:
-            body = guest_body(self.command, urlsplit(self.path).path, body)
-        ticket, images = None, 0
-        if kind and kind != "owner_only":
-            images = self._images_requested(body) if kind == "image" else 0
-            try:
-                ticket = self.ledger.begin(person.sub, self._limits(person), kind, images=images)
-            except quota.QuotaExceeded as e:
-                return self._error(429, str(e))
+        try:
+            body, token = self.additions.before_call(person, self.command, path, body)
+        except Refusal as e:
+            return self._error(e.status, str(e))
+        except Limited as e:
+            return self._error(429, str(e))
         started, status = time.time(), 0
         try:
-            # through the door, the gateway is told who it is (it refuses plugin installs then, too -- the Playground's
-            # own check above comes first; ai-serve docs: apps serving several people send X-AI-Serve-Person)
-            self._door_person = person.sub if getattr(person, "via", "") == "door" and target.startswith("/api/plugins/add") else None
-            status = self._forward(target, body)
+            status = self._forward(target, body, self.additions.call_headers(person, target))
         finally:
-            if ticket is not None:
-                ok = 200 <= status < 300
-                seconds = time.time() - started
-                if ok and kind == "image" and urlsplit(self.path).path.startswith("/api/comfyui/"):
-                    seconds += COMFY_ASYNC_ESTIMATE_S * images
-                if ok and kind == "video":
-                    seconds += VIDEO_JOB_ESTIMATE_S
-                self.ledger.end(ticket, seconds=seconds, images=images if ok else 0)
+            self.additions.after_call(token, self.command, path, status, time.time() - started)
 
     def _tunnel(self, target: str, person) -> None:
         """A WebSocket (only /v1/realtime, policy.wants_websocket): the upgrade goes to the gateway with the usual
-        header rules, then bytes are copied both ways until one side closes; the time counts as speech."""
+        header rules, then bytes are copied both ways until one side closes."""
         import select
         import socket
+        path = urlsplit(self.path).path
         try:
-            ticket = self.ledger.begin(person.sub, self._limits(person), "speech")
-        except quota.QuotaExceeded as e:
+            _, token = self.additions.before_call(person, self.command, path, None)
+        except Refusal as e:
+            return self._error(e.status, str(e))
+        except Limited as e:
             return self._error(429, str(e))
-        started = time.time()
+        started, status = time.time(), 0
         try:
             try:
                 up = socket.create_connection(self.gateway, timeout=10)
@@ -164,6 +161,7 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.flush()
             self.close_connection = True
             pairs = {up: client, client: up}
+            status = 101
             try:
                 while True:
                     ready, _, _ = select.select(list(pairs), [], [], TUNNEL_IDLE_S)
@@ -179,17 +177,7 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 up.close()
         finally:
-            self.ledger.end(ticket, seconds=time.time() - started, images=0)
-
-    def _images_requested(self, body: Optional[bytes]) -> int:
-        """Images a call asks for -- at least 1; an unreadable n counts as 1, a big one as asked."""
-        if not urlsplit(self.path).path.startswith("/v1/images/"):
-            return 1
-        try:
-            n = json.loads(body or b"{}").get("n", 1)
-        except (ValueError, AttributeError):
-            return 1
-        return n if type(n) is int and 1 <= n <= 100 else 1
+            self.additions.after_call(token, self.command, path, status, time.time() - started)
 
     upstream_key: str = ""          # Bearer key for a standard server that wants one (LM Studio, a remote vLLM ...)
     _backend: dict = {}             # {"kind", "until"} -- what the upstream is, cached briefly (backends.cache_seconds)
@@ -243,10 +231,9 @@ class Handler(BaseHTTPRequestHandler):
             self._json_out(200, backends.EMPTY[path])
         return True
 
-    def _forward(self, target: str, body: Optional[bytes]) -> int:
+    def _forward(self, target: str, body: Optional[bytes], extra: Optional[dict] = None) -> int:
         headers = self._upstream_headers(forward_headers(dict(self.headers.items()), peer=self.client_address[0]))
-        if getattr(self, "_door_person", None):
-            headers["X-AI-Serve-Person"] = self._door_person
+        headers.update(extra or {})
         if body is not None:
             headers["Content-Length"] = str(len(body))
         conn = http.client.HTTPConnection(*self.gateway, timeout=UPSTREAM_TIMEOUT)
@@ -276,7 +263,8 @@ class Handler(BaseHTTPRequestHandler):
         return resp.status
 
     # ------------------------------------------------------------ person
-    identify: Callable[..., Any] = staticmethod(sdk_identify)
+    identify: Callable[..., Any]
+    additions: Additions = Additions()
     gallery: Gallery
     runner: compare_mod.Runner
 
@@ -286,38 +274,6 @@ class Handler(BaseHTTPRequestHandler):
         except Unauthenticated:
             self._error(401, "please sign in")
             return None
-
-    ledger: quota.Ledger
-    quota_file: str
-    people_file: str
-    _people_seen: dict = {}
-
-    def _limits(self, person) -> quota.Limits:
-        return quota.load_limits(quota.read_limits_file(self.quota_file), person.sub, person.is_owner)
-
-    def _record(self, person) -> None:
-        """Remember who used the Playground (name, last seen) so the owner can set their limits."""
-        now = time.time()
-        if now - self._people_seen.get(person.sub, 0) < 300:
-            return
-        self._people_seen[person.sub] = now
-        try:
-            with open(self.people_file) as f:
-                people = json.load(f)
-        except (OSError, ValueError):
-            people = {}
-        people[person.sub] = {"name": (person.name or person.email or "")[:120], "owner": bool(person.is_owner),
-                              "last_seen": now}
-        os.makedirs(os.path.dirname(self.people_file), exist_ok=True)
-        tmp = self.people_file + ".tmp"
-        with open(tmp, "w") as f:
-            json.dump(people, f)
-        os.replace(tmp, self.people_file)
-
-    def _quota_view(self, person) -> dict:
-        lim = self._limits(person)
-        return {"limits": {k: getattr(lim, k) for k in ("gpu_seconds_per_day", "images_per_day", "concurrent")},
-                "usage": self.ledger.usage(person.sub), "unlimited": bool(person.is_owner)}
 
     def _json_out(self, status: int, obj: Any) -> None:
         self._send(status, json.dumps(obj).encode())
@@ -362,10 +318,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json_out(200, {"busy": n > 0, "facts": [{"label": "Comparisons running", "value": str(n)}]})
             if path == "/sw/me" and m == "GET":
                 return self._json_out(200, {"name": person.name or "", "is_owner": bool(person.is_owner),
-                                            # at home = may install plugins (not through the door)
+                                            # at home = at this machine or on the owner's own devices
                                             "at_home": getattr(person, "via", "") in ("local", "tailscale")})
-            if path == "/sw/quota" and m == "GET":
-                return self._json_out(200, self._quota_view(person))
             if path == "/sw/client-error" and m == "POST":
                 # a script error in a browser, so it can be traced here (2026-11-22: sending did nothing on the
                 # owner's Mac and the reason was only in that browser's console); shortened, never stored
@@ -382,30 +336,6 @@ class Handler(BaseHTTPRequestHandler):
                                                                ("stack", 1200))]
                 log.warning("browser error (%s): %s at %s [%s]\n%s", sub or "?", *parts)
                 return self._send(204, b"")
-            if path == "/sw/admin/quotas":
-                if not person.is_owner:
-                    return self._error(403, "for the owner only")
-                if m == "PUT":
-                    body = self._json_in()
-                    if body is None:
-                        return
-                    quota.write_limits_file(self.quota_file, body)
-                elif m != "GET":
-                    return self._error(405, "method not allowed")
-                cfg = quota.read_limits_file(self.quota_file)
-                try:
-                    with open(self.people_file) as f:
-                        seen = json.load(f)
-                except (OSError, ValueError):
-                    seen = {}
-                people = [{"sub": sub, "name": info.get("name", ""), "owner": info.get("owner", False),
-                           "last_seen": info.get("last_seen"), "usage": self.ledger.usage(sub),
-                           "limits": cfg["people"].get(sub)}
-                          for sub, info in sorted(seen.items(), key=lambda kv: -(kv[1].get("last_seen") or 0))]
-                defaults = quota.load_limits(cfg, "", False)
-                return self._json_out(200, {"defaults": {k: getattr(defaults, k) for k in
-                                                         ("gpu_seconds_per_day", "images_per_day", "concurrent")},
-                                            "people": people})
             if path == "/sw/gallery" and m == "GET":
                 limit = int((q.get("limit") or ["60"])[0])
                 return self._json_out(200, {"images": self.gallery.list(
@@ -447,7 +377,8 @@ class Handler(BaseHTTPRequestHandler):
                 if body is None:
                     return
                 p = compare_mod.plan(body, self._catalog())
-                return self._json_out(202, self.runner.start(sub, self.client_address[0], p, limits=self._limits(person)))
+                return self._json_out(202, self.runner.start(sub, self.client_address[0], p,
+                                                             budget=self.additions.budget(person)))
             hit = re.fullmatch(rf"/sw/compare/{_ID}", path)
             if hit and m == "GET":
                 job = self.runner.get(sub, hit.group(1))
@@ -457,12 +388,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not self.runner.cancel(sub, hit.group(1)):
                     return self._error(404, "no running comparison with this id")
                 return self._json_out(200, {"cancelling": hit.group(1)})
+            if self.additions.handle(self, person, m, path, q):
+                return
             return self._error(404, "not found")
-        except quota.QuotaExceeded as e:
-            log.info("quota %s %s: %s", m, path, e)
+        except Limited as e:
+            log.info("limited %s %s: %s", m, path, e)
             return self._error(429, str(e))
-        except quota.QuotaError as e:
-            return self._error(400, str(e))
         except (GalleryError, compare_mod.CompareError) as e:
             status = 409 if "still running" in str(e) else 400
             log.info("refused %s %s: %s", m, path, e)   # the reason, so a refusal can be traced later
@@ -475,7 +406,7 @@ class Handler(BaseHTTPRequestHandler):
             person = self._person()
             if person is None:
                 return
-            self._record(person)
+            self.additions.seen(person)
             return self._sw(person) if self.path.startswith("/sw/") else self._proxy(person)
         if self.command in ("GET", "HEAD"):
             return self._static()
@@ -491,14 +422,12 @@ def make_server(port: int, gateway: str = "http://127.0.0.1:8030", host: str = "
     gw = (u.hostname or "127.0.0.1", u.port or 80)
     root = data_dir or DATA_DIR
     gallery = Gallery(root)
-    ledger = quota.Ledger(root)
-    attrs = {"gateway": gw, "gallery": gallery, "ledger": ledger, "_people_seen": {}, "_backend": {},
+    additions = additions_mod.load(root, gw)
+    attrs = {"gateway": gw, "gallery": gallery, "additions": additions, "_backend": {},
              "upstream_key": upstream_key,
-             "quota_file": os.path.join(root, "quotas.json"), "people_file": os.path.join(root, "people.json"),
-             "runner": compare_mod.Runner(root, gallery, compare_mod.gateway_post(gw), ledger,
+             "identify": staticmethod(identify or additions.identify),
+             "runner": compare_mod.Runner(root, gallery, compare_mod.gateway_post(gw),
                                           cancel_remote=compare_mod.gateway_cancel(gw))}
-    if identify is not None:
-        attrs["identify"] = staticmethod(identify)
     handler = type("BoundHandler", (Handler,), attrs)
     srv = QuickHTTPServer((host, port), handler)
     srv.daemon_threads = True

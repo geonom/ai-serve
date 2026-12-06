@@ -199,7 +199,7 @@ def test_cancel_unknown_request_is_answered(gw):
 
 # --- OpenAI's error object next to `detail` (owner 2026-12-03) -------------------------------------------------------
 # OpenAI client libraries read body["error"]["message"]; ai-serve's own clients read `detail`. Both are there on /v1;
-# /api and /public/v1 keep their own forms.
+# /api keeps its own form.
 
 def test_own_refusal_carries_openai_error(gw):
     d = gw.post("/v1/chat/completions", json={**CHAT, "model": f"{MODEL}+Bad!"}).json()

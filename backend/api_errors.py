@@ -2,7 +2,7 @@
 handlers are registered in backend/main.py, tests tests/unit/test_v1_contract.py.
 
 OpenAI client libraries read body["error"]["message"] (and pick their exception class by status); the gateway's own
-clients read `detail`. Both stay: `error` is an addition. /api and /public/v1 keep their own forms."""
+clients read `detail`. Both stay: `error` is an addition. /api keeps its own form."""
 from typing import Any, Dict, List
 
 _TYPES = {401: "authentication_error", 403: "permission_error", 404: "not_found_error", 429: "rate_limit_error"}

@@ -55,11 +55,11 @@ _RULES = [
     ("GET", r"/v1/llm/models"),            # the gateway's language models: here, on devices, Strata (Chat tab)
     ("GET", r"/v1/audio/models"),          # the gateway's speech engines with their modes and options (Sprache tab)
     ("POST", r"/v1/images/upscale"),       # enlarge a picture 2x / 4x (Real-ESRGAN, JSON base64)
-    ("POST", r"/v1/images/edits"),         # multipart: task=remove_background (cut-out); quota "image"
+    ("POST", r"/v1/images/edits"),         # multipart: task=remove_background (cut-out)
     ("POST", r"/v1/images/cancel"),        # stop one running image by its request id (Vergleich's cancel)
     ("GET", r"/api/plugins/installs"),     # what can be downloaded (missing models / engines) -- shown to everyone
-    ("POST", rf"/api/plugins/{_SEG}/install"),   # start a download: the owner only (quota.classify -> owner_only)
-    ("POST", rf"/api/plugins/{_SEG}/start"),     # start a plugin a page needs (only plugins, not apps): owner only
+    ("POST", rf"/api/plugins/{_SEG}/install"),   # start a download (missing models / engines)
+    ("POST", rf"/api/plugins/{_SEG}/start"),     # start a plugin a page needs (only plugins, not apps)
     # installing a plugin a page needs (ai-serve's step B4, 2026-12-03): the owner at home only, only INSTALLABLE ids
     # -- install_refusal(); the list of known plugins and one install's state are harmless to show
     ("GET", r"/api/plugins/available"),
@@ -69,12 +69,12 @@ _RULES = [
     ("GET", r"/v1/realtime"),              # voice conversation (Omni): a WebSocket, see wants_websocket()
     ("POST", r"/v1/audio/speech"),         # Talk's short spoken confirmations in the speech model's voice
     ("GET", r"/v1/video/models"),          # video models (Video tab, 2026-11-13)
-    ("POST", r"/v1/video/jobs"),           # start a video (quota: charged VIDEO_JOB_ESTIMATE_S per job)
+    ("POST", r"/v1/video/jobs"),           # start a video
     ("GET", rf"/v1/video/jobs/{_SEG}"),    # its status (job ids are <plugin>.<job>)
     ("POST", rf"/v1/video/jobs/{_SEG}/cancel"),
     ("GET", rf"/v1/video/jobs/{_SEG}/files/{_SEG}"),   # the finished MP4
     ("GET", r"/v1/video/prompt/options"),  # camera/look settings of the prompt writer
-    ("POST", r"/v1/video/prompt"),         # write a detailed prompt from an idea (a chat call: quota "chat")
+    ("POST", r"/v1/video/prompt"),         # write a detailed prompt from an idea (a chat call)
 ]
 # the only paths a WebSocket upgrade may go to -- after it the connection is a byte tunnel to the gateway
 _WEBSOCKET_PATHS = frozenset({"/v1/realtime"})
@@ -100,14 +100,14 @@ _INSTALL_ACTION = re.compile(rf"^/api/plugins/add/{_SEG}/(confirm|decline|cancel
 
 def install_refusal(method: str, path: str, body, is_owner: bool, via: str):
     """(status, message) when this request to install a plugin must not go on; None otherwise (also for any other
-    request). The owner at home only (via local / tailscale -- never the door, which the internet reaches), and only
-    {"id": <INSTALLABLE>}."""
+    request). The owner at home only (via local / tailscale: this machine or the owner's own devices -- never from
+    anywhere the internet reaches), and only {"id": <INSTALLABLE>}."""
     if method != "POST" or not (path == "/api/plugins/add" or _INSTALL_ACTION.match(path)):
         return None
     if not is_owner:
         return 403, "Only the owner can install plugins."
     if via not in ("local", "tailscale"):
-        return 403, "Plugins can only be installed at home (on this machine or your own devices), not through the door."
+        return 403, "Plugins can only be installed at home (on this machine or your own devices)."
     if path == "/api/plugins/add":
         try:
             data = json.loads(body or b"")
@@ -169,32 +169,3 @@ def websocket_headers(headers: Mapping[str, str], peer: str) -> Dict[str, str]:
     out["Upgrade"] = "websocket"
     out["Connection"] = "Upgrade"
     return out
-
-
-# fields only the owner may send, per path: files saved by name share one folder and are read back by name
-# (2026-11-26); the voices/ folder holds recordings of real people, and a transcript is written next to the clip
-# (2026-11-27)
-_OWNER_FIELDS = (
-    (re.compile(r"^/api/comfyui/(generate|edit|style-transfer)$"), ("filename",)),
-    (re.compile(r"^/api/tts/generate$"), ("ref_voice_path",)),
-    (re.compile(r"^/api/stt/transcribe$"), ("audio_path",)),
-)
-
-
-def guest_body(method: str, path: str, body):
-    """A guest's request body as forwarded, without the fields only the owner may send (_OWNER_FIELDS). Anything
-    else, or a body that isn't a JSON object, goes unchanged."""
-    if method != "POST" or not body:
-        return body
-    fields = next((f for rx, f in _OWNER_FIELDS if rx.match(path)), None)
-    if not fields:
-        return body
-    try:
-        data = json.loads(body)
-    except ValueError:
-        return body
-    if not isinstance(data, dict) or not any(k in data for k in fields):
-        return body
-    for k in fields:
-        data.pop(k, None)
-    return json.dumps(data).encode()

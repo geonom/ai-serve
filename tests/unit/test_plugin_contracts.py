@@ -17,11 +17,19 @@ IMAGE = {"catalog": "/v1/images/models", "generate": "/v1/images/generations", "
 
 # ------------------------------------------------------------------ what an app may declare
 
+# an installation's own additions may add capabilities: when its private part is there, it is loaded first
+try:
+    import backend.private  # noqa: F401
+    EXTRA = {"access"}
+except ImportError:
+    EXTRA = set()
+
+
 def test_known_capabilities():
     # 2026-10-21: owner chose to plan for these now so they don't each invent their own interface later
     # 2026-10-25: advice (which model for what), owner request
     assert set(CAPABILITIES) == {"llm", "image", "video", "audio", "tts", "stt", "documents", "translate",
-                                 "moderation", "model3d", "tools", "realtime", "access", "vision", "advice"}
+                                 "moderation", "model3d", "tools", "realtime", "vision", "advice"} | EXTRA
 
 
 def test_provides_parsed():
@@ -255,7 +263,7 @@ def test_gpu_plugins_must_say_what_they_hold_and_how_to_free_it():
     with pytest.raises(ContractError):
         parse_provides({"llm": {"openai": "/v1", "gpu": "exclusive"}})
     # no GPU: none of it needed
-    assert parse_provides({"access": {"shares": "/api/routes", "status": "/status"}})
+    assert parse_provides({"tools": {"mcp": "/mcp"}})
 
 
 def test_status_is_checked():

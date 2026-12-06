@@ -1,4 +1,4 @@
-"""The /v1 and /public/v1 contract (docs/contracts/v1.md): today's OpenAPI schema against the frozen one in
+"""The /v1 contract (docs/contracts/v1.md): today's OpenAPI schema against the frozen one in
 docs/contracts/openapi-v1.json (rules backend/api_contract.py). Owner 2026-12-03: APIs must not break.
 
 - Nothing frozen may break: a breaking change needs a new path or version, not an edit.
@@ -20,7 +20,7 @@ def _frozen():
 
 def test_nothing_promised_breaks():
     broken = breaking_changes(_frozen(), app.openapi())
-    assert not broken, ("These changes break clients of /v1 or /public/v1 -- keep the old form (add a new field, "
+    assert not broken, ("These changes break clients of /v1 -- keep the old form (add a new field, "
                         "path or version instead):\n  " + "\n  ".join(broken))
 
 

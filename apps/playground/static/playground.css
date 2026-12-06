@@ -122,18 +122,6 @@
 .cmp-status.ok { border-color: #2E7D4F; color: #2E7D4F; background: color-mix(in srgb, #2E7D4F 8%, transparent); }
 .cmp-error { border: 1px solid var(--danger); color: var(--danger); border-radius: 8px; padding: 14px; font-size: 14px; }
 
-/* Kontingente (quota.js) */
-.quota-badge { font-size: 12px; color: var(--side-fg); background: rgba(255,255,255,.08); border-radius: 8px; padding: 4px 10px; white-space: nowrap; }
-.quota-badge.low { background: #7A2E1E; color: #fff; }
-.quota-defaults { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
-.quota-defaults label, .quota-people label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; text-transform: none; letter-spacing: 0; }
-.quota-defaults input, .quota-people input[type=number] { width: 9em; }
-.quota-people { display: flex; flex-direction: column; gap: 8px; }
-.quota-person { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
-.quota-person .who { min-width: 200px; flex: 1 1 200px; }
-.quota-person .who b { display: block; }
-.quota-person .who span { font-size: 12px; color: var(--text-muted); }
-.quota-person .unl { flex-direction: row !important; align-items: center; gap: 6px !important; }
 .session-banner { position: sticky; top: 0; z-index: 200; display: flex; gap: 12px; align-items: center; justify-content: center;
                   flex-wrap: wrap; padding: 10px 16px; background: #7A2E1E; color: #fff; font-size: 14px; }
 
@@ -266,7 +254,7 @@ select.say-pick:focus { box-shadow: none; }
 .picture-actions .muted { margin-right: 4px; }
 .btn-link { background: none; border: none; padding: 4px 0; color: var(--primary); cursor: pointer; font: inherit; font-size: 0.85rem; text-decoration: underline; text-underline-offset: 2px; }
 .btn-link:hover { opacity: 0.8; }
-.pick-dialog { border: none; border-radius: 12px; padding: 18px; width: min(920px, calc(100vw - 32px)); max-height: 85vh; background: var(--card-bg); color: var(--text-main); }
+.pick-dialog { position: fixed; inset: 0; margin: auto; height: fit-content; border: none; border-radius: 12px; padding: 18px; width: min(920px, calc(100vw - 32px)); max-height: 85vh; background: var(--card-bg); color: var(--text-main); }
 .pick-dialog::backdrop { background: rgba(0,0,0,.55); }
 .pick-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
 .pick-head h2 { margin: 0; font-size: 1.05rem; }

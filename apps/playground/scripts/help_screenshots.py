@@ -3,9 +3,9 @@
 Runs headless Chromium (Playwright) against the running Playground on this machine (loopback = the owner).
 Uses the GPU: a chat answer, an image, a layout image, speech, a read document. Re-run after a page changes:
     python3 scripts/help_screenshots.py [tab ...]
-Neutral example content only -- these pictures are shown to everyone who opens the help. The owner's own
-gallery and comparison history must never end up in them (found 2026-10-20: the first run showed both), so
-the per-person lists are filtered in the browser to entries whose prompt is in EXAMPLE_PROMPTS.
+Neutral example content only -- these pictures are part of the app. The owner's own gallery and comparison
+history must never end up in them (found 2026-10-20: the first run showed both), so those lists are filtered in
+the browser to entries whose prompt is in EXAMPLE_PROMPTS.
 """
 import io
 import os
@@ -146,7 +146,7 @@ def main(tabs):
         page.route("**/sw/gallery?*", only_examples)
         page.route("**/sw/compare", only_examples)
         page.add_init_script("localStorage.setItem('spielwiese-help-seen', JSON.stringify("
-                             "['overview','gateway','texts','docs','image-gen','layout','compare','mine','speech','quota']));"
+                             "['overview','gateway','texts','docs','image-gen','layout','compare','mine','speech']));"
                              "localStorage.setItem('spielwiese-theme', 'light');")
         page.goto(BASE)
         page.wait_for_timeout(2500)

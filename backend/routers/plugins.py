@@ -31,17 +31,20 @@ def _sources():
 @router.get("/api/plugins/available", summary="Plugins ai-serve can install, and whether each is installed")
 async def available_plugins():
     """The list a click may install from (backend/plugins/sources.py): official plugins and the owner's own entries
-    in plugin_sources.json; state installed | missing | unsupported | unpublished. Plugins added by a git URL or
+    in plugin_sources.json; state installed | not_set_up | missing | unsupported | unpublished. Plugins added by a git URL or
     dropped in as a folder work without being listed here."""
     import sys
     from backend.plugins import sources
     srcs, errors = _sources()
     manifests = registry._manifests()
+    from installer.plugins import is_set_up
     installed = {m.id for m in manifests}
+    not_set_up = {m.id for m in manifests if getattr(m, "project_dir", None) and not is_set_up(m.project_dir)}
     # what is there at all -- also through plugins not in the list (added by URL, dropped in): a page then suggests
     # nothing for that ability (the Playground, step B4)
     present = sorted({c for m in manifests for c in (getattr(m, "provides", None) or {})})
-    return {"plugins": sources.listing(srcs, installed, sys.platform), "errors": errors, "capabilities_present": present}
+    return {"plugins": sources.listing(srcs, installed, sys.platform, not_set_up), "errors": errors,
+            "capabilities_present": present}
 
 
 def _owner_at_home(request: Request) -> None:
@@ -156,6 +159,8 @@ def _capability(p) -> Optional[str]:
 def start_problem(p) -> str:
     """Why a plugin isn't running, in one line: still starting, or the last error its log shows."""
     from backend.routers import services as svc
+    if not registry.set_up(p):
+        return "not set up yet -- run its setup.sh (Compute & models, Plugins) or delete its folder"
     proc = svc._launched.get(p.id)
     if proc is not None and proc.poll() is None:
         return "still starting -- try again in a moment"

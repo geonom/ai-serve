@@ -8,8 +8,12 @@ const servicesOpenDetails = new Set();
 let servicesFilter = 'all';
 let servicesLast = null;
 let servicesFacts = {};  // id -> [{label, value}] from each app's own status_path
-let servicesDoor = null;  // GET /api/door: shares through the door (Nextcloud login), people seen
-const servicesDoorDrafts = new Map();  // id -> {name, groups: Set, users: Set} while editing a share
+// this installation's own additions to each app card -- objects with any of: refresh() (awaited before each
+// render), pills(s), hints(s, inst), details(s) (each returns an element, a list of them or null)
+window.ServiceCardExtras = window.ServiceCardExtras || [];
+function serviceExtras(hook, ...args) {
+    return window.ServiceCardExtras.flatMap(x => (typeof x[hook] === 'function' ? [x[hook](...args)].flat() : []));
+}
 
 function setServicesPolling(active) {
     if (servicesPollInterval) {
@@ -146,7 +150,7 @@ function statusPill(s) {
 
 const IDENTITY_TEXT = {
     none: tx('People: keeps no data per person -- can be shared with others.'),
-    single: tx('People: keeps data for one person only -- only for you until the app separates data per person (docs/identity.md).'),
+    single: tx('People: keeps data for one person only -- only for you until the app separates data per person.'),
     multi: tx('People: keeps data separate per person -- can be shared with others.'),
 };
 
@@ -171,7 +175,7 @@ function renderServiceCard(s) {
     const ex = (s.exposure && s.exposure.level) || 'local';
     parts.push(el('div', { class: 'pill-row' }, statusPill(s), maturityPill(s),
         el('span', { class: 'pill', text: s.ui === false ? tx('Service without its own page') : (EXPOSURE_LABELS[ex] || ex) }),
-        doorShare(s) ? el('span', { class: 'pill pill-accent', text: tx('Shared with login'), title: doorShare(s).url }) : null,
+        ...serviceExtras('pills', s),
         el('span', { class: 'mono muted', text: `:${s.port}` })));
     const facts = servicesFacts[s.id] || [];
     if (facts.length) parts.push(el('dl', { class: 'facts' }, ...facts.flatMap(f => [el('dt', { text: tx(f.label) }), el('dd', { text: tx(f.value) })])));
@@ -181,10 +185,7 @@ function renderServiceCard(s) {
             parts.push(el('div', { class: 'service-hint service-error', text:
                 tx('Listens on {addr} -- reachable in the LAN/tailnet, bypassing the dashboard. Stop it here and start it again from here.', { addr: inst.exposed.join(', ') }) }));
         }
-        if (inst.dev_server && doorShare(s)) {
-            parts.push(el('div', { class: 'service-hint service-error', text:
-                tx('Runs the Vite development server while shared through the door -- it can hand out any file of the project (people\'s data too). Start it in production mode (build + its own server, see docs/service-manifest.md).') }));
-        }
+        parts.push(...serviceExtras('hints', s, inst));
         if (inst.healthy === false) parts.push(el('div', { class: 'service-hint', text: tx('The copy on :{ports} doesn\'t answer healthy.', { ports: inst.ports.join(', :') }) }));
     }
 
@@ -236,7 +237,7 @@ function renderServiceDetails(s) {
         ...rows,
         s.ui === false ? el('div', { class: 'muted small', text: tx('A service for other apps, without a page of its own -- stays on this machine (no Tailscale sharing).') })
                        : renderServiceExposure(s),
-        s.ui === false ? null : renderServiceDoor(s),
+        ...serviceExtras('details', s),
         el('div', { class: 'muted small', text: IDENTITY_TEXT[s.identity] || '' }),
         el('div', { class: 'service-dir', text: s.project_dir, title: tx('found through {src}', { src: s.source }) }),
         s.has_log ? el('button', { class: 'btn btn-secondary btn-sm', text: tx('Log'), onclick: () => toggleServiceLog(s.id, pre) }) : null,
@@ -270,7 +271,7 @@ function renderServiceExposure(s) {
         onchange: (e) => setServiceExposure(s, e.target.value, select, ex.level),
     });
     for (const [value, label] of Object.entries(EXPOSURE_LABELS)) {
-        // docs/identity.md: an app that keeps one person's data is only for the owner
+        // an app that keeps one person's data is only for the owner
         const single = value === 'tailnet' && s.identity === 'single';
         const disabled = (value !== 'local' && !servicesTailscale.available) || single;
         const opt = el('option', { value, text: single ? tx('{label} (only with data per person)', { label }) : label, disabled });
@@ -300,131 +301,6 @@ async function setServiceExposure(s, level, select, previous) {
         addLog(tx('App {id}: reachability {level}', { id: s.id, level }), 'system');
     } catch (err) {
         addLog(tx('App {id}: reachability not changed -- {err}', { id: s.id, err: err.message }), 'error');
-        alertServiceError(err.message);
-    }
-    fetchServices();
-}
-
-// ---- sharing through the door (https://<name>.<domain>/, Nextcloud login) -------------------
-
-function doorRerender() {
-    // the list keeps a card the user is working in -- leave it so the editor really redraws
-    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
-    renderServices(servicesLast);
-}
-
-function doorShare(s) {
-    return servicesDoor && servicesDoor.shares ? servicesDoor.shares[s.id] : null;
-}
-
-function doorPeopleLabel(sub) {
-    if (servicesDoor && sub === servicesDoor.owner) return tx('Me');
-    const p = (servicesDoor?.people || []).find(x => x.sub === sub);
-    return p && p.name ? `${p.name} (${sub})` : sub;
-}
-
-function renderServiceDoor(s) {
-    if (servicesDoor && servicesDoor.configured === false) return document.createDocumentFragment();   // optional extension, not set up
-    const box = el('div', { class: 'service-exposure door-share' },
-        el('div', { class: 'service-exposure-row' }, el('strong', { text: tx('From outside, with Nextcloud login') })));
-    if (!servicesDoor) return box;
-    if (!servicesDoor.available) {
-        box.append(el('div', { class: 'muted small', text: tx('The door (edge-door) isn\'t running right now.') }));
-    }
-    const share = doorShare(s);
-    const draft = servicesDoorDrafts.get(s.id);
-    if (draft) {
-        box.append(renderDoorEditor(s, draft));
-        return box;
-    }
-    if (share) {
-        const who = [...share.groups.map(g => tx('group {g}', { g })), ...share.users.map(doorPeopleLabel)].join(', ');
-        box.append(el('a', { class: 'service-exposure-url', href: share.url, target: '_blank', rel: 'noopener', text: share.url }),
-                   el('div', { class: 'small', text: tx('For: {who}', { who }) }));
-        if (share.error) box.append(el('div', { class: 'service-hint service-error', text: tx('Not active: {err}', { err: share.error }) }));
-        box.append(el('div', { class: 'app-actions' },
-            el('button', { class: 'btn btn-secondary btn-sm', text: tx('Change'), onclick: () => {
-                servicesDoorDrafts.set(s.id, { name: share.name, groups: new Set(share.groups), users: new Set(share.users) });
-                doorRerender();
-            } }),
-            el('button', { class: 'btn btn-danger btn-sm', text: tx('Stop sharing'), onclick: () => deleteDoorShare(s) })));
-    } else {
-        box.append(el('div', { class: 'muted small', text: s.identity === 'single'
-            ? tx('This app doesn\'t separate data per person – it can only be shared for yourself, to use on the go.')
-            : tx('People you know sign in with their Nextcloud account and have their own data here.') }),
-            el('div', { class: 'app-actions' }, el('button', { class: 'btn btn-outline btn-sm', text: tx('Share …'),
-                disabled: s.identity === 'single' && !servicesDoor.owner,
-                onclick: () => {
-                    const single = s.identity === 'single';
-                    servicesDoorDrafts.set(s.id, { name: s.id.replace(/[^a-z0-9-]/g, '-').replace(/^-+|-+$/g, '').slice(0, 31),
-                                                   groups: new Set(single ? [] : ['apps']),
-                                                   users: new Set(single ? [servicesDoor.owner] : []) });
-                    doorRerender();
-                } })));
-    }
-    if (servicesDoor.door_error) box.append(el('div', { class: 'service-hint service-error', text: servicesDoor.door_error }));
-    return box;
-}
-
-function renderDoorEditor(s, draft) {
-    const single = s.identity === 'single';
-    const name = el('input', { type: 'text', class: 'door-name', value: draft.name, maxlength: '31',
-                               'aria-label': tx('Address'), oninput: (e) => { draft.name = e.target.value.trim().toLowerCase(); } });
-    const parts = [el('label', { class: 'door-address' }, el('span', { class: 'mono', text: 'https://' }), name,
-                      el('span', { class: 'mono', text: `.${servicesDoor.domain}/` }))];
-    const check = (set, value, label, disabled = false) => {
-        const c = el('input', { type: 'checkbox', disabled, onchange: (e) => { e.target.checked ? set.add(value) : set.delete(value); } });
-        c.checked = set.has(value);
-        return el('label', { class: 'door-check' }, c, el('span', { text: label }));
-    };
-    if (single) {
-        parts.push(el('div', { class: 'small', text: tx('Only for you ({owner}) – the app doesn\'t separate data per person.', { owner: servicesDoor.owner }) }));
-    } else {
-        const groups = new Set(['apps', ...draft.groups]);
-        for (const p of servicesDoor.people || []) for (const g of p.groups || []) groups.add(g);
-        const people = new Set([servicesDoor.owner, ...draft.users, ...(servicesDoor.people || []).map(p => p.sub)].filter(Boolean));
-        const addField = (placeholder, set) => {
-            const input = el('input', { type: 'text', placeholder, class: 'door-add' });
-            return el('span', { class: 'door-add-row' }, input, el('button', { class: 'btn btn-secondary btn-sm', text: '+', type: 'button',
-                onclick: () => { const v = input.value.trim(); if (v) { set.add(v); doorRerender(); } } }));
-        };
-        parts.push(el('div', { class: 'door-col' }, el('div', { class: 'muted small', text: tx('Nextcloud groups') }),
-                      ...[...groups].sort().map(g => check(draft.groups, g, g)), addField(tx('another group'), draft.groups)),
-                   el('div', { class: 'door-col' }, el('div', { class: 'muted small', text: tx('People (Nextcloud account)') }),
-                      ...[...people].sort().map(u => check(draft.users, u, doorPeopleLabel(u))), addField(tx('account name'), draft.users),
-                      el('div', { class: 'muted small', text: tx('Everyone who has signed in before shows up here; add others by account name.') })));
-    }
-    parts.push(el('div', { class: 'app-actions' },
-        el('button', { class: 'btn btn-primary btn-sm', text: tx('Save'), onclick: () => saveDoorShare(s, draft) }),
-        el('button', { class: 'btn btn-secondary btn-sm', text: tx('Cancel'), onclick: () => { servicesDoorDrafts.delete(s.id); doorRerender(); } })));
-    return el('div', { class: 'door-editor' }, ...parts);
-}
-
-async function saveDoorShare(s, draft) {
-    const body = { name: draft.name, groups: [...draft.groups], users: [...draft.users] };
-    const who = [...body.groups.map(g => tx('everyone in group “{g}”', { g })), ...body.users.map(doorPeopleLabel)].join(', ');
-    if (!window.confirm(tx('Share {name} at https://{host}/ for: {who}?', { name: s.name, host: `${draft.name}.${servicesDoor.domain}`, who: who || tx('nobody') }))) return;
-    try {
-        const r = await api(`/api/door/shares/${encodeURIComponent(s.id)}`, 'PUT', body);
-        servicesDoorDrafts.delete(s.id);
-        addLog(tx('App {id}: shared from outside ({url})', { id: s.id, url: r.share.url }), 'system');
-        if (r.door_error) alertServiceError(r.door_error);
-        if (r.restart_needed && s.instances.length) {
-            alertServiceError(tx('Please stop and start {name} once so it recognises sign-ins at the new address.', { name: s.name }));
-        }
-    } catch (err) {
-        addLog(tx('App {id}: share not saved -- {err}', { id: s.id, err: err.message }), 'error');
-        alertServiceError(err.message);
-    }
-    fetchServices();
-}
-
-async function deleteDoorShare(s) {
-    if (!window.confirm(tx('Stop sharing {name} from outside? Whoever is signed in right now won\'t get in afterwards.', { name: s.name }))) return;
-    try {
-        await api(`/api/door/shares/${encodeURIComponent(s.id)}`, 'DELETE');
-        addLog(tx('App {id}: no longer shared from outside', { id: s.id }), 'system');
-    } catch (err) {
         alertServiceError(err.message);
     }
     fetchServices();
@@ -464,7 +340,7 @@ function renderServices(data) {
         el('div', { class: 'app-group-head' }, el('h2', { text: g.label }), g.hint ? el('span', { class: 'muted', text: g.hint }) : null),
         el('div', { class: 'app-grid' }, ...g.items.map(s => {
             const prev = old.get(s.id);
-            const busy = prev && ((prev.contains(active) && active !== document.body) || prev.querySelector('.door-editor input:focus'));
+            const busy = prev && prev.contains(active) && active !== document.body;
             return busy ? prev : renderServiceCard(s);
         })))));
     if (!shown.length) list.replaceChildren(el('div', { class: 'empty-state', text: tx('No app matches the search.') }));
@@ -481,7 +357,7 @@ async function fetchServices() {
         await Promise.all(withFacts.map(s => api(`/api/services/${encodeURIComponent(s.id)}/status`)
             .then(r => { facts[s.id] = r.facts; }).catch(() => {})));
         servicesFacts = facts;
-        servicesDoor = await api('/api/door').catch(() => null);
+        await Promise.all(serviceExtras('refresh').map(p => Promise.resolve(p).catch(() => {})));
         servicesTailscale = data.tailscale || servicesTailscale;
         const roots = document.getElementById('services-roots');
         if (roots && data.roots) roots.textContent = data.roots.join(', ');

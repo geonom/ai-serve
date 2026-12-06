@@ -14,31 +14,54 @@ Vocabulary:
   default; static/WireGuard/Nebula/... or none). "tailnet" below means that network.
 - Owner: the Tailscale login owning this machine. Its devices are trusted like this
   machine; other users' shared-in devices are not.
-- Bypass paths: /public/ (internet API with its own key + ExposureGuard) and
-  /api/training/ (own fail-closed token). /api/training-monitor/ is NOT a bypass.
+- Open paths: prefixes whose endpoints check a credential of their own (OpenPath). None by
+  default; an installation's own additions may name some, and whether a request from the
+  internet may reach them.
 - ApiKey: LLAMA_SERVE_API_KEY, an alternative credential for clients that are neither
   this machine nor the owner's tailnet devices (e.g. the LAN), as `Authorization: Bearer`
   or `x-api-key` (Anthropic's clients). Shorter than 32 chars = disabled. Never an extra
   requirement for loopback or the owner's devices.
-- Tunnel-marked requests (Funnel / Cloudflare headers) get nothing but /public/,
-  whatever else they carry.
+- Requests from the internet: tunnels mark what they forward (Tailscale Funnel sets
+  `Tailscale-Funnel-Request` and strips a client's own copy, Cloudflare Tunnel sets
+  `Cf-Connecting-Ip`). Such a request gets nothing but an open path meant for it,
+  whatever else it carries -- even if a tunnel is set up to forward more.
 - Host and Origin (2026-10-23, DNS rebinding and cross-site requests): requests trusted
   for where they come from (this machine, the owner's tailnet devices) must name this
   machine in Host -- an IP address, localhost or one of its names -- and, if they carry
   an Origin, come from a page of this machine (its names or its own addresses). A page
   that re-points its name at 127.0.0.1 sends Host = its own name; a page anywhere else
-  sends a foreign Origin. Credential holders (public key, training token, API key) are
+  sends a foreign Origin. Credential holders (an open path's own credential, the API key) are
   not affected -- a page can't forge those. Switched on by `known_hosts` (main.py)."""
 import enum
 import hmac
 import ipaddress
+import posixpath
 from dataclasses import dataclass
-from typing import Callable, FrozenSet, Mapping, Optional, Tuple
+from typing import Callable, FrozenSet, Iterable, Mapping, Optional, Sequence, Tuple
 from urllib.parse import urlsplit
 
-from backend.public_api.domain import ExposureGuard
+INTERNET_MARKERS = ("tailscale-funnel-request", "cf-connecting-ip")
 
-_TRAINING_PREFIX = "/api/training/"
+
+def from_internet(headers: Mapping[str, str], markers: Iterable[str] = INTERNET_MARKERS) -> bool:
+    """Did a tunnel forward this request from the internet?"""
+    wanted = {m.lower() for m in markers}
+    return any(k.lower() in wanted for k in headers)
+
+
+@dataclass(frozen=True)
+class OpenPath:
+    """A path prefix (ending in "/") whose endpoints check a credential of their own; `from_internet`: may a
+    request from the internet reach it."""
+    prefix: str
+    from_internet: bool = False
+
+    def covers(self, path: str) -> bool:
+        if "\\" in path or "%" in path or any(s in (".", "..") for s in path.split("/")):
+            return False
+        normalized = posixpath.normpath(path)
+        return path.startswith(self.prefix) and (normalized + "/").startswith(self.prefix) \
+            and normalized != self.prefix.rstrip("/")
 
 
 class PeerKind(enum.Enum):
@@ -143,17 +166,11 @@ def _same_login(a: Optional[str], b: Optional[str]) -> bool:
     return bool(a and b and a.strip().lower() == b.strip().lower())
 
 
-def _is_training_path(path: str) -> bool:
-    return (path.startswith(_TRAINING_PREFIX) and ".." not in path.split("/")
-            and "%" not in path and "\\" not in path)
-
-
 class AccessPolicy:
-    def __init__(self, api_key: ApiKey, guard: Optional[ExposureGuard] = None,
-                 is_private: Optional[Callable[[str], bool]] = None,
-                 known_hosts: Optional[Callable[[], KnownHosts]] = None):
+    def __init__(self, api_key: ApiKey, is_private: Optional[Callable[[str], bool]] = None,
+                 known_hosts: Optional[Callable[[], KnownHosts]] = None, open_paths: Sequence[OpenPath] = ()):
         self.api_key = api_key
-        self.guard = guard or ExposureGuard()
+        self.open_paths = list(open_paths)   # an installation's own additions may extend it at start-up
         self.is_private = is_private  # the network provider's overlay ranges
         self.known_hosts = known_hosts  # this machine's names and addresses; None = no Host/Origin check
 
@@ -163,12 +180,12 @@ class AccessPolicy:
     def decide(self, peer: Optional[str], path: str, headers: Mapping[str, str],
                owner: Optional[str], peer_login: Optional[str]) -> Decision:
         h = {k.lower(): v for k, v in headers.items()}
-        if ExposureGuard.is_public_path(path):
-            return Decision(True, "public API (own key)")
-        if self.guard.is_external(h):
-            return Decision(False, "internet requests only reach /public/")
-        if _is_training_path(path):
-            return Decision(True, "training API (own token)")
+        internet = from_internet(h)
+        for op in self.open_paths:
+            if op.covers(path) and (op.from_internet or not internet):
+                return Decision(True, "open path (own credential)")
+        if internet:
+            return Decision(False, "requests from the internet are refused")
         if self.api_key.matches_any(h):
             return Decision(True, "API key")
         kind = classify_peer(peer, self.is_private)

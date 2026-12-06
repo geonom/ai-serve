@@ -7,7 +7,7 @@ _PROJECT_DIR = os.path.dirname(_BACKEND_DIR)
 
 
 def _load_dotenv(filename: str) -> None:
-    """Load a gitignored dotenv file (.env.public) into os.environ, if present -- read
+    """Load a gitignored dotenv file into os.environ, if present -- read
     directly rather than relying on launcher.sh (or whatever started this
     process) having sourced it, so a plain restart.flag touch is enough to
     pick up changes regardless of how the backend was launched."""
@@ -31,9 +31,6 @@ def _load_dotenv(filename: str) -> None:
 # This machine's own settings (paths, network provider, optional components) -- gitignored; see
 # ai-serve.example.env. Loaded first so a fresh checkout runs with portable defaults and nothing of this machine.
 _load_dotenv("ai-serve.local.env")
-_load_dotenv(".env.public")
-# who the owner is at the door (LLAMA_SERVE_OWNER_SUB = the owner's Nextcloud account id)
-_load_dotenv(".env.identity")
 
 FRONTEND_DIR = os.path.join(_PROJECT_DIR, "frontend")
 LOGS_DIR = os.path.abspath(os.path.join(_BACKEND_DIR, "..", "logs"))
@@ -95,12 +92,6 @@ DEFAULT_CTX_SIZE = int(os.getenv("LLAMA_DEFAULT_CTX_SIZE", "32000"))
 
 API_KEY = os.getenv("LLAMA_SERVE_API_KEY", "")
 
-# Curated, externally exposable OpenAI surface at /public/v1 (backend/routers/
-# public_gateway.py) -- e.g. for a Nextcloud elsewhere. Own key, fail-closed: unset
-# -> every /public route answers 503. The model list/aliases live in a JSON file,
-# re-read per request so edits need no restart.
-PUBLIC_API_KEY = os.getenv("LLAMA_SERVE_PUBLIC_API_KEY", "")
-PUBLIC_MODELS_FILE = os.getenv("PUBLIC_MODELS_FILE", os.path.join(_PROJECT_DIR, "public_models.json"))
 # Sibling apps for the dashboard's Services tab (backend/services/domain.py): every
 # direct child of a root with a llama-serve.service.json shows up; the optional
 # services.json adds dirs elsewhere (include) or hides some (exclude).
@@ -121,19 +112,11 @@ MODEL_SERVERS_FILE = os.getenv("MODEL_SERVERS_FILE", os.path.join(_PROJECT_DIR, 
 SERVICE_EXPOSURE_FILE = os.getenv("SERVICE_EXPOSURE_FILE", os.path.join(_PROJECT_DIR, "service_exposure.json"))
 SERVICE_AUTOSTART_FILE = os.getenv("SERVICE_AUTOSTART_FILE", os.path.join(_PROJECT_DIR, "service_autostart.json"))
 # Overview page arrangement (box order/width/hidden, pinned apps) -- owner preference, gitignored.
-# Shares through the door for people outside (the optional `access` plugin, docs/plugins.md; backend/door/policy.py)
-DOOR_SHARES_FILE = os.getenv("DOOR_SHARES_FILE", os.path.join(_PROJECT_DIR, "door_shares.json"))
 DASHBOARD_LAYOUT_FILE = os.getenv("DASHBOARD_LAYOUT_FILE", os.path.join(_PROJECT_DIR, "dashboard_layout.json"))
-# Max GPU-bound /public requests in flight at once (more -> 429).
-PUBLIC_MAX_CONCURRENT = int(os.getenv("PUBLIC_MAX_CONCURRENT", "3"))
 DEFAULT_PORT = 8031
 
-# Fine-tuning runs in train-serve (an optional separate app) since 2026-10-17;
-# /api/training/* is forwarded there (it checks its own token), started on demand.
-TRAIN_SERVE_URL = os.getenv("TRAIN_SERVE_URL", "http://127.0.0.1:8038").rstrip("/")
-TRAIN_SERVE_SERVICE_ID = os.getenv("TRAIN_SERVE_SERVICE_ID", "train-serve")
 
-# Speech (tts), transcription (stt) and the door (access) are plugins: apps in Apps & Services that declare what
+# Speech (tts) and transcription (stt) are plugins: apps in Apps & Services that declare what
 # they provide (docs/plugins.md, backend/plugins/registry.py) -- no URL or service id is configured here.
 
 # Private overlay network (backend/network): tailscale (default), static

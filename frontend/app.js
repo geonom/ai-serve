@@ -92,24 +92,6 @@ const UI = {
     closeGgufHeaderBtn: document.getElementById('close-gguf-header-btn'),
     copyGgufHeaderBtn: document.getElementById('copy-gguf-header-btn'),
 
-    // Training (remote fine-tuning monitor)
-    trainingRefreshBtn: document.getElementById('training-refresh-btn'),
-    trainingJobsList: document.getElementById('training-jobs-list'),
-    trainingLogModal: document.getElementById('training-log-modal'),
-    trainingLogTitle: document.getElementById('training-log-title'),
-    trainingLogContent: document.getElementById('training-log-content'),
-    closeTrainingLogBtn: document.getElementById('close-training-log-btn'),
-    trainingChartModal: document.getElementById('training-chart-modal'),
-    trainingChartTitle: document.getElementById('training-chart-title'),
-    closeTrainingChartBtn: document.getElementById('close-training-chart-btn'),
-    trainingChartCombined: document.getElementById('training-chart-combined'),
-    trainingChartCaption: document.getElementById('training-chart-caption'),
-    chartToggleGradNorm: document.getElementById('chart-toggle-grad-norm'),
-    chartToggleRewards: document.getElementById('chart-toggle-rewards'),
-    chartToggleRewardsWrap: document.getElementById('chart-toggle-rewards-wrap'),
-    chartSmoothing: document.getElementById('chart-smoothing'),
-    chartSmoothingValue: document.getElementById('chart-smoothing-value'),
-
     // Servers & GPUs
     modelSelect: document.getElementById('model-select'),
     enableVision: document.getElementById('enable-vision'),
@@ -885,6 +867,9 @@ async function pollSmoketestStatus() {
 // ----------------------------------------------------
 // Developer Explorer Render
 // ----------------------------------------------------
+// this installation's own additions to the API list: { key, title, desc, name, endpoints: () => [...] }
+window.ApiDocExtras = window.ApiDocExtras || [];
+
 async function copyFullApiDocs() {
     try {
         const data = await api('/api/docs/raw');
@@ -908,9 +893,9 @@ function copySectionApiDocs(category) {
         text: 'Text & Language Models (LLMs & Gateway)',
         image: 'Image Generation & Editing (ComfyUI)',
         audio: 'Speech & Audio (TTS & STT)',
-        training: 'Remote Fine-Tuning'
     };
-    const title = categoryNames[category] || category;
+    const extra = window.ApiDocExtras.find(x => x.key === category);
+    const title = categoryNames[category] || (extra && extra.name) || category;
     let md = `# AI-Serve API Specification - ${title}\n\n`;
     
     const categoryEndpoints = window.apiEndpointsList ? window.apiEndpointsList.filter(ep => ep.category === category) : [];
@@ -1643,12 +1628,12 @@ function renderAPIExplorer() {
             desc: 'MUSIC & SOUND JOB: Starts music or a sound effect as a job (202). Poll GET /v1/audio/jobs/{id}, fetch the file from result.files[].url; cancel with POST /v1/audio/jobs/{id}/cancel. Same pattern as video jobs.',
             payload: {
                 task: "sound",
-                prompt: "a heavy wooden door creaks open slowly",
+                prompt: "a heavy wooden gate creaks open slowly",
                 seconds: 4
             },
             payloadSchema: '<ul><li><code>model</code> (string, optional): id from GET /v1/audio/models?task=all — or <code>task</code> ("music" | "sound", default music).</li><li><code>prompt</code> (string, required).</li><li><code>lyrics</code> (string, optional): for models with <code>lyrics: true</code>.</li><li><code>seconds</code>, <code>seed</code> (optional), plus the model\'s own extras.</li></ul>',
             responseSchema: '<ul><li><code>id</code> (string, "&lt;plugin&gt;.&lt;job&gt;"), <code>status</code> ("queued"). Status: <code>{id, status: queued|running|done|failed|cancelled, progress, message, error, result: {files: [{name, type, url}]}}</code>.</li></ul>',
-            curl: `curl -X POST ${BASE_URL}/v1/audio/jobs -H "Content-Type: application/json" -d '{"task": "sound", "prompt": "a heavy wooden door creaks open slowly", "seconds": 4}'`
+            curl: `curl -X POST ${BASE_URL}/v1/audio/jobs -H "Content-Type: application/json" -d '{"task": "sound", "prompt": "a heavy wooden gate creaks open slowly", "seconds": 4}'`
         },
         {
             category: 'video',
@@ -1746,104 +1731,10 @@ function renderAPIExplorer() {
             desc: 'OCR BATCH CANCEL: Stops the batch from starting its next item — the in-flight item is left to finish (llama-server has no interrupt-current-generation endpoint to reach for, unlike ComfyUI\'s /interrupt). Every not-yet-started item is marked "cancelled". HTTP 409 if no batch is running.',
             responseSchema: '<ul><li><code>status</code> (string): "cancelled".</li></ul>',
             curl: `curl -X POST ${BASE_URL}/api/ocr/batch/cancel`
-        },
-        {
-            category: 'training',
-            method: 'GET',
-            path: '/api/training/health',
-            desc: 'REMOTE FINE-TUNING: Health check + live GPU state for the training service. All /api/training/* endpoints require a Bearer token in TRAINING_SERVICE_TOKEN (set in .env.training) — a SEPARATE token from the dashboard\'s general API_KEY, since submitting jobs is a materially higher-stakes capability (subprocess execution, dataset upload, GPU time). Returns HTTP 500 if TRAINING_SERVICE_TOKEN is unset server-side, 401 if the wrong token is supplied.',
-            responseSchema: '<ul><li><code>status</code> (string): "ok".</li><li><code>running_job</code> (string or null): job_id of the first currently running job, if any (kept for backwards compatibility — the lock is per-GPU now, so there can be more than one; see <code>running_jobs</code>).</li><li><code>running_jobs</code> (array of {job_id, gpu}): every currently running job.</li><li><code>gpus</code> (array): same shape as <code>GET /api/gpu/status</code>.</li><li><code>disk_free_gb</code> (float).</li></ul>',
-            curl: `curl ${BASE_URL}/api/training/health -H "Authorization: Bearer $TRAINING_SERVICE_TOKEN"`
-        },
-        {
-            category: 'training',
-            method: 'POST',
-            path: '/api/training/jobs',
-            desc: 'Submit a job. job_type "dpo_train" runs Unsloth+TRL DPO training on an uploaded JSONL dataset ({"prompt": [...chat messages...], "chosen": str, "rejected": str} per line), producing a LoRA adapter. job_type "sft_train" runs Unsloth+TRL SFT (supervised fine-tuning) on an uploaded JSONL dataset ({"messages": [{"role": "system"|"user"|"assistant", "content": str}, ...]} per line — a full chat transcript), also producing a LoRA adapter; loss is masked to only the assistant turns via unsloth\'s train_on_responses_only. job_type "kto_train" runs Unsloth+TRL KTO (Kahneman-Tversky Optimization) training on an uploaded JSONL dataset ({"prompt": [...chat messages...], "completion": str, "label": bool} per line — single examples, NOT paired like DPO: label true = desirable ("thumbs up"), false = undesirable ("thumbs down")), also producing a LoRA adapter. KTO\'s appeal over DPO is that it doesn\'t need matched chosen/rejected pairs on the same prompt — plain accept/reject signal (e.g. user thumbs up/down, or a pass/fail heuristic) is enough, which is often much easier to collect in practice. <strong>config.batch_size must be &gt; 1 for kto_train</strong> (default 2, unlike dpo_train\'s default 1) — confirmed live: TRL\'s KTOTrainer raises an error at construction otherwise, since its KL term needs multiple examples in the same batch to build mismatched pairs against; grad_accum doesn\'t substitute for this since it only raises the effective batch size, not the actual per-step one this check cares about. job_type "orpo_train" runs Unsloth+TRL ORPO (Odds Ratio Preference Optimization) training on an uploaded JSONL dataset — same {"prompt": [...chat messages...], "chosen": str, "rejected": str} format as dpo_train, also producing a LoRA adapter. ORPO combines SFT-style and preference learning into one training pass instead of two, and — unlike dpo_train/kto_train — needs NO reference model at all (no ref_model, no extra forward pass for a KL term), so its per-example VRAM cost is lower than DPO/KTO on the same model. There\'s no dedicated Unsloth patch for ORPO (unlike PatchDPOTrainer/PatchKTOTrainer), so it runs as a standard TRL trainer on an Unsloth-loaded PEFT model — still functional, just without whatever ORPO-specific speed optimization Unsloth\'s dedicated patches provide for DPO/KTO. <strong>config.beta means something different for orpo_train than for dpo_train/kto_train</strong> — ORPO has no KL term, so beta here is the "relative ratio loss weight" (lambda in the ORPO paper) controlling how strongly the odds-ratio preference penalty is weighted against the plain NLL/SFT loss component, not a KL regularization strength. <strong>orpo_train has a confirmed numerical failure mode on short/templated completions</strong> (e.g. classifier-style judge verdicts like "VERDICT: YES"/"VERDICT: NO"): TRL\'s ORPOTrainer.odds_ratio_loss computes log1p(-exp(logp)) from each completion\'s mean per-token logprob, a genuine singularity (-inf) once that logprob saturates near 0 — which a model reaches within a handful of steps on short, near-deterministic labels. Two guards exist for this: at submit time, a dataset preflight heuristic (median completion word count ≤6, or ≤30% distinct completions) adds a message to the job\'s <code>warnings</code> field and log if the uploaded dataset looks risky (does NOT block submission — it\'s a heuristic, not a guarantee either way); at runtime, orpo_train.py aborts training within its first 10 steps if any logged metric goes NaN/Inf, landing the job on status "failed" with a clear diagnostic in <code>error</code> instead of silently burning GPU time toward a garbage adapter. ORPO is the right choice when chosen/rejected completions are full, distributionally distinct generative responses — prefer dpo_train/kto_train instead for short-label/classifier-style tasks, since their KL-to-reference term dampens this. job_type "merge_export" merges a LoRA adapter (either freshly uploaded or referenced via config.source_job_id from a completed dpo_train/sft_train/kto_train/orpo_train job) into full precision and, unless config.output_format is "hf", converts+quantizes to GGUF via llama.cpp. "hf" stops after merging and returns the full-precision HF/safetensors checkpoint instead — MLX cannot be produced on this machine (the mlx package is Apple Silicon/Metal-only), so the remote caller runs mlx_lm.convert itself against that HF checkpoint. The concurrency lock is per-GPU, not global: two jobs pinned to different GPUs can run at once, but a second submit targeting a GPU that already has a running job gets HTTP 409. If config.gpu is omitted, an idle GPU is preferred over the most-free-VRAM one (falling back to most-free-VRAM only if every GPU already has a job running).',
-            payloadSchema: '<ul><li><code>job_type</code> (string, required, form field): "dpo_train", "sft_train", "kto_train", "orpo_train", or "merge_export".</li><li><code>config</code> (string, required, form field): JSON-encoded config dict. dpo_train/sft_train/kto_train/orpo_train share most fields: <code>base_model</code> (required), <code>max_seq_length</code>, <code>lora_r</code>, <code>lora_alpha</code>, <code>lora_dropout</code>, <code>target_modules</code>, <code>learning_rate</code> (dpo_train/kto_train/orpo_train default 5e-6, sft_train default 2e-4 — very different scales, don\'t reuse one for the other), <code>num_train_epochs</code>, <code>max_steps</code>, <code>user_marker</code>, <code>assistant_marker</code>, <code>gpu</code>, <code>save_steps</code> (checkpoint every N steps, default 50 — also bounds pause/crash progress loss), <code>val_split</code> (fraction of the dataset held out as a never-trained-on validation set, fixed seed, default 0 = disabled — opt-in since it\'s meaningless on a tiny pilot dataset; tracks eval_loss, the only in-run signal that can catch a model matching the training format\'s surface pattern rather than genuinely learning the task), <code>eval_steps</code> (only used if val_split > 0; defaults to save_steps). <strong>Best-checkpoint export is automatic, not a config key you set</strong> — whenever val_split > 0 AND save_steps is a round multiple of eval_steps (e.g. both 50, or save_steps=250/eval_steps=250 — NOT save_steps=50/eval_steps=250, that combo doesn\'t qualify), the job internally turns on HF\'s load_best_model_at_end, and the adapter GET /result serves for a done job is the best-eval checkpoint, not just whichever one happened to be last (training loss can keep falling toward 0 well past the point eval_loss stopped improving, so "last" and "best" are often different checkpoints). If the save_steps/eval_steps combo doesn\'t qualify, this is silently skipped — no error, the result is just the last checkpoint instead, same as when val_split is disabled entirely. GET /jobs and GET /jobs/{id} both include a <code>best_checkpoint</code> field ({best_step, best_metric, is_latest}, or null if not applicable) so you can confirm which one actually won without inspecting internal files. <code>batch_size</code> (per_device_train_batch_size; dpo_train default 1, sft_train default 2, kto_train default 2 and <strong>must be &gt; 1</strong> for kto_train specifically — TRL\'s KTOTrainer raises at construction time otherwise, since its KL term needs multiple examples per batch to build mismatched pairs against. DPO/KTO both need a policy + implicit-reference forward pass per example, so need roughly half the per-example VRAM budget SFT gets away with on the same model — KTO needs somewhat more again on top of that for the additional KL-dataset forward pass. orpo_train default 1 — ORPO has no reference model at all (no ref_model, no extra forward pass), so its per-example VRAM cost is lower than DPO/KTO on the same model, with more headroom to raise this than DPO/KTO have), <code>grad_accum</code> (gradient_accumulation_steps, default 4 for both — raising this OR batch_size increases the effective batch size (batch_size × grad_accum) and reduces gradient-norm noise equally; only batch_size also buys wall-clock speed, since grad_accum just runs more sequential micro-batches per optimizer step), <code>early_stopping_patience</code> (int, optional, default disabled): stop training after this many consecutive evals that fail to beat the best eval_loss by more than early_stopping_threshold — wraps transformers.EarlyStoppingCallback directly. Only takes effect if load_best_model_at_end ends up active for the run (val_split > 0 AND save_steps is a multiple of eval_steps); otherwise there\'s no tracked "best" to compare against and it\'s silently skipped with a log note, same as load_best_model_at_end\'s own fallback. <code>early_stopping_threshold</code> (float, default 0.0): minimum eval_loss improvement to NOT count as a no-improvement eval — calibrate to the task\'s actual eval_loss scale, not left at 0.0 (rarely triggers) or set coarsely like 0.2 (triggers almost immediately once losses are small), <code>warmup_ratio</code> (float, default 0.0 = disabled): fraction of total steps to linearly ramp learning_rate up from 0 before the scheduler takes over — a small value like 0.03-0.05 is a common, cheap way to reduce early-training instability, <code>lr_scheduler_type</code> (string, default "linear"): HF scheduler type, e.g. "cosine" holds the learning rate higher for longer before tapering, <code>weight_decay</code> (float, default 0.01 for sft_train, 0.0 for dpo_train/kto_train/orpo_train — never reconciled across all four, left as each script\'s own default), <code>resume_from_job_id</code> (set automatically by POST .../resume — don\'t set by hand, use that endpoint instead). dpo_train/kto_train: <code>beta</code> (KL regularization strength, same meaning/default 0.1 for both). kto_train-only: <code>desirable_weight</code>/<code>undesirable_weight</code> (float, default 1.0 each) — raise one to counter a lopsided ratio of thumbs-up vs thumbs-down examples in the dataset, something DPO doesn\'t need since paired examples are balanced by construction. orpo_train also has a <code>beta</code> (default 0.1) but it means something different — ORPO has no KL term at all, so this is the "relative ratio loss weight" (lambda in the paper) controlling how strongly the odds-ratio preference penalty is weighted against ORPO\'s combined NLL/SFT loss component, not a KL regularization strength. merge_export: <code>base_model</code> (required), <code>source_job_id</code> or an uploaded adapter — if the source job is still RUNNING, its latest checkpoint is used instead of a final adapter (lets you quantize a snapshot without pausing, e.g. on a second free GPU — the per-GPU lock already prevents submitting this onto the same GPU the source job is using), <code>output_format</code> ("gguf"|"hf"), <code>quant_type</code>, <code>output_name</code>, <code>llama_cpp_dir</code>, <code>max_seq_length</code>, <code>gpu</code>.</li><li><code>dataset</code> (file, required for dpo_train/sft_train/kto_train/orpo_train unless resume_from_job_id is set): JSONL upload, format depends on job_type (see above — dpo_train, orpo_train, and kto_train all look similar but are NOT interchangeable: dpo_train/orpo_train need paired chosen/rejected on the same prompt, kto_train needs single prompt/completion/label examples).</li></ul>',
-            responseSchema: '<ul><li><code>job_id</code>, <code>job_type</code>, <code>status</code> ("running"), <code>pid</code>, <code>created_at</code>, <code>started_at</code>, <code>config</code>.</li><li><code>warnings</code> (array of strings, currently orpo_train-only): non-blocking preflight risk messages computed at submit time from the uploaded dataset (see this endpoint\'s orpo_train description above) — empty for every other job_type and for orpo_train datasets that don\'t look risky.</li></ul>',
-            curl: `curl -X POST ${BASE_URL}/api/training/jobs -H "Authorization: Bearer $TRAINING_SERVICE_TOKEN" -F "job_type=dpo_train" -F 'config={"base_model":"unsloth/granite-4.1-3b","max_seq_length":2048}' -F "dataset=@train_dpo.jsonl"`
-        },
-        {
-            category: 'training',
-            method: 'GET',
-            path: '/api/training/jobs',
-            desc: 'List all training jobs, newest first.',
-            responseSchema: '<ul><li>Array of job objects (same shape as GET /api/training/jobs/{id}), each with added <code>disk_usage</code> and (dpo_train/sft_train/kto_train/orpo_train only) <code>best_checkpoint</code> objects — see GET /api/training/jobs/{id} for both. <code>disk_usage.freeable_bytes</code> depends on job_type/output_format, not always "output/ + merged_hf/": for merge_export with output_format "gguf" it\'s just merged_hf/ (output/ holds the actual .gguf deliverable), for output_format "hf" it\'s 0 (merged_hf/ IS the deliverable there), for dpo_train/sft_train/kto_train/orpo_train it\'s output/ (checkpoints + adapter). Both fields computed at request time (not cached, not stored on the job) — fast even across dozens of multi-GB jobs since disk_usage never reads file content and best_checkpoint only reads one small JSON file per job.</li></ul>',
-            curl: `curl ${BASE_URL}/api/training/jobs -H "Authorization: Bearer $TRAINING_SERVICE_TOKEN"`
-        },
-        {
-            category: 'training',
-            method: 'GET',
-            path: '/api/training/jobs/{job_id}',
-            desc: 'Get one job\'s status. Reconstructed from PID existence + log content on read (not in-memory state), so it survives a backend restart.',
-            responseSchema: '<ul><li><code>status</code>: "running", "done", "failed", "cancelled", or "paused".</li><li><code>exit_code</code>, <code>error</code>, <code>finished_at</code>.</li><li><code>disk_usage</code>: {total_bytes, freeable_bytes} — see GET /jobs.</li><li><code>best_checkpoint</code> (dpo_train/sft_train/kto_train/orpo_train only, null if not applicable): {best_step, best_metric, is_latest} — read from the latest checkpoint\'s trainer_state.json (HF updates best_model_checkpoint/best_metric cumulatively as training progresses). null if there\'s no checkpoint yet or val_split was never used (nothing to track a "best" against). is_latest tells you whether the best checkpoint IS the most recent one (no ongoing overfitting past that point) or an earlier one (training kept going past its actual best).</li><li><code>warnings</code> (array of strings, currently orpo_train-only): see POST /jobs\' response schema — set once at submit time, doesn\'t change as the job runs.</li></ul>',
-            curl: `curl ${BASE_URL}/api/training/jobs/<job_id> -H "Authorization: Bearer $TRAINING_SERVICE_TOKEN"`
-        },
-        {
-            category: 'training',
-            method: 'GET',
-            path: '/api/training/jobs/{job_id}/log',
-            desc: 'Get a job\'s full stdout/stderr log, or the last N lines via ?tail=N. No streaming/SSE — polling is enough at this scale.',
-            responseSchema: '<ul><li><code>log</code> (string).</li></ul>',
-            curl: `curl "${BASE_URL}/api/training/jobs/<job_id>/log?tail=50" -H "Authorization: Bearer $TRAINING_SERVICE_TOKEN"`
-        },
-        {
-            category: 'training',
-            method: 'POST',
-            path: '/api/training/jobs/{job_id}/cancel',
-            desc: 'Cancel a running job — hard stop (SIGTERM to the process group, SIGKILL after a 10s grace period if still alive). NOT resumable: an abruptly-killed process has no guaranteed-clean checkpoint. Use /pause instead if you might want to continue later. No-op if the job already finished.',
-            responseSchema: '<ul><li>Updated job status object (status becomes "cancelled").</li></ul>',
-            curl: `curl -X POST ${BASE_URL}/api/training/jobs/<job_id>/cancel -H "Authorization: Bearer $TRAINING_SERVICE_TOKEN"`
-        },
-        {
-            category: 'training',
-            method: 'POST',
-            path: '/api/training/jobs/{job_id}/pause',
-            desc: 'Gracefully pause a running dpo_train, sft_train, kto_train, or orpo_train job: writes a sentinel file that the shared PauseCallback checks after every step — the trainer saves a checkpoint and exits cleanly on its own, actually freeing the GPU (unlike an OS-level suspend, which would leave all its VRAM allocated). Returns immediately while still "running"; the status becomes "paused" once the subprocess notices the flag and exits (poll GET /jobs/{job_id} to see the transition). Not available for merge_export jobs (nothing to checkpoint).',
-            responseSchema: '<ul><li>Job status object — still "running" in this response; check again shortly for "paused".</li></ul>',
-            curl: `curl -X POST ${BASE_URL}/api/training/jobs/<job_id>/pause -H "Authorization: Bearer $TRAINING_SERVICE_TOKEN"`
-        },
-        {
-            category: 'training',
-            method: 'POST',
-            path: '/api/training/jobs/{job_id}/resume',
-            desc: 'Continue a paused dpo_train, sft_train, kto_train, or orpo_train job as a brand-new job of the same type (not a modification of the paused one) — reuses its exact config and already-uploaded dataset (no re-upload needed) and resumes from its latest checkpoint (TRL/HF\'s own resume_from_checkpoint mechanism: restores model/optimizer/scheduler state and step count). Optional ?gpu=N query param overrides which GPU the resumed job uses. HTTP 409 if another job is already running on the target GPU, 404 if the source job has no checkpoint to resume from.',
-            responseSchema: '<ul><li>The newly created job\'s status object (a different job_id from the one you resumed).</li></ul>',
-            curl: `curl -X POST ${BASE_URL}/api/training/jobs/<job_id>/resume -H "Authorization: Bearer $TRAINING_SERVICE_TOKEN"`
-        },
-        {
-            category: 'training',
-            method: 'GET',
-            path: '/api/training/jobs/{job_id}/result',
-            desc: 'Download a finished (or paused) job\'s result. dpo_train/sft_train/kto_train/orpo_train and merge_export with output_format "hf" return a zip (LoRA adapter or merged HF checkpoint respectively, both directories with multiple files); merge_export with output_format "gguf" (default) returns the raw .gguf file. For a done/paused dpo_train/sft_train/kto_train/orpo_train job, this is the BEST-eval checkpoint\'s weights whenever load_best_model_at_end was active for that run (see POST /jobs\' config.val_split/save_steps/eval_steps), not just whichever checkpoint happened to be last — HF Trainer reloads the best weights into the model before writing this adapter, automatically, no separate download/flag needed. Check the job\'s best_checkpoint field (GET /jobs/{job_id}) to see which step actually won. dpo_train/sft_train/kto_train/orpo_train jobs can also be downloaded while still RUNNING — this returns the latest checkpoint (an in-progress adapter snapshot, not the final result, since trainer.save_model() hasn\'t run yet), filename tagged with its checkpoint step number. merge_export has no meaningful partial result, so it still requires done/paused. HTTP 409 if the job doesn\'t qualify for any of the above (failed/cancelled, or a running merge_export); HTTP 404 if the expected result file is missing on disk (e.g. moved/deleted externally after completion).',
-            curl: `curl ${BASE_URL}/api/training/jobs/<job_id>/result -H "Authorization: Bearer $TRAINING_SERVICE_TOKEN" -o result.zip`
-        },
-        {
-            category: 'training',
-            method: 'DELETE',
-            path: '/api/training/jobs/{job_id}',
-            desc: 'Delete a job entirely — job entry, log, data.jsonl, checkpoints, and output all removed; the job disappears from GET /jobs. Blocked (HTTP 409) if the job is currently running (stop or pause it first) or if any other job still depends on it via config.resume_from_job_id (a Continue) or config.source_job_id (a merge_export) — delete those first if you\'re sure, or leave this one alone. Irreversible.',
-            responseSchema: '<ul><li><code>status</code>: "deleted".</li><li><code>job_id</code>.</li></ul>',
-            curl: `curl -X DELETE ${BASE_URL}/api/training/jobs/<job_id> -H "Authorization: Bearer $TRAINING_SERVICE_TOKEN"`
-        },
-        {
-            category: 'training',
-            method: 'POST',
-            path: '/api/training/jobs/{job_id}/free-disk',
-            desc: 'Lighter alternative to full delete: removes only output/ (checkpoints + the final adapter) and merged_hf/ (merge_export\'s full-precision intermediate) — the big files — while keeping job.json/log.txt/data.jsonl, so the job stays visible in the list with its config and history intact. Same blocking rules as delete (must not be running, must not be depended on by another job\'s resume_from_job_id/source_job_id). Irreversible.',
-            responseSchema: '<ul><li><code>status</code>: "freed".</li><li><code>job_id</code>.</li><li><code>freed_bytes</code> (int): total size of the removed files.</li></ul>',
-            curl: `curl -X POST ${BASE_URL}/api/training/jobs/<job_id>/free-disk -H "Authorization: Bearer $TRAINING_SERVICE_TOKEN"`
-        },
-        {
-            category: 'training',
-            method: 'GET',
-            path: '/api/training-monitor/*',
-            desc: 'Unauthenticated mirror of the routes above, for this dashboard\'s own "Training" tab — NOT for remote/external use. Same paths minus the /api/training prefix (e.g. <code>GET /api/training-monitor/jobs</code>, <code>POST /api/training-monitor/jobs/{job_id}/pause</code>). Covers list/log/download/pause/cancel/resume/delete/free-disk with no Bearer token required, but deliberately excludes job *submission* — there\'s no <code>POST /api/training-monitor/jobs</code>, so an unauthenticated caller can control the lifecycle of (or delete) a job someone already legitimately submitted (via the token-gated routes above) but can never inject an arbitrary base_model/dataset to run new code. Exists because embedding TRAINING_SERVICE_TOKEN in this page\'s own JS would leak it to anyone viewing source, defeating the point of having a separate, stronger secret than the dashboard\'s general API_KEY. Shares this dashboard\'s own (currently unauthenticated) trust boundary — covered by API_KEY\'s middleware if that\'s ever set, same as every other /api/* route.',
-            curl: `curl ${BASE_URL}/api/training-monitor/jobs`
         }
     ];
 
+    for (const x of window.ApiDocExtras) endpoints.push(...x.endpoints());
     window.apiEndpointsList = endpoints;
 
     const categories = [
@@ -1851,9 +1742,9 @@ function renderAPIExplorer() {
         { key: 'image', title: '🖼️ Image Generation & Edit Endpoints', desc: 'ComfyUI image generation, editing, style transfer, task status' },
         { key: 'audio', title: '🎙️ Speech & Audio Endpoints', desc: 'TTS, WhisperX STT, local voice presets, music and sound-effect jobs' },
         { key: 'video', title: '🎬 Video Endpoints', desc: 'Text → video and picture → video as jobs (LTX-2.5, Wan 2.2), prompt writer' },
-        { key: 'document', title: '📄 OCR / Document Extraction Endpoints', desc: 'NuExtract3 structured extraction, image-to-Markdown, document-type detection, batch processing' },
-        { key: 'training', title: '🧪 Remote Fine-Tuning Endpoints', desc: 'DPO training + merge/GGUF export jobs, gated by a separate TRAINING_SERVICE_TOKEN' }
+        { key: 'document', title: '📄 OCR / Document Extraction Endpoints', desc: 'NuExtract3 structured extraction, image-to-Markdown, document-type detection, batch processing' }
     ];
+    for (const x of window.ApiDocExtras) categories.push({ key: x.key, title: x.title, desc: x.desc });
 
     // Jump-to nav: one pill per non-empty category, scrolls its header into view.
     // Plain (not sticky) -- avoids stacking-context/z-index edge cases with the
@@ -2027,6 +1918,25 @@ function initGgufHeaderInspector() {
         logCopyResult(await copyTextToClipboard(UI.ggufHeaderContent.textContent), 'GGUF header JSON');
     });
 }
+
+// This installation's own additional scripts (GET /api/ui/extras), loaded in their order once the page's own
+// scripts have run.
+async function loadUiExtras() {
+    let scripts = [];
+    try {
+        scripts = (await api('/api/ui/extras')).scripts || [];
+    } catch (err) {
+        return;
+    }
+    for (const src of scripts) {
+        const tag = document.createElement('script');
+        tag.src = src;
+        tag.async = false;
+        document.body.append(tag);
+    }
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadUiExtras);
+else loadUiExtras();
 
 // Initial Loading sequence
 (async function init() {

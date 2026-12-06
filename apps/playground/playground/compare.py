@@ -23,9 +23,9 @@ import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from playground.gallery import ASPECTS, Gallery, GalleryError, decode_image, new_id, person_dir, valid_id
-from playground.quota import Ledger, Limits, QuotaExceeded
+from playground.additions import Limited
 
-QUOTA_WAIT_S = 900   # a cell waits this long for the person's own other GPU call to finish
+LIMIT_WAIT_S = 900   # a cell waits this long when a budget says another call of the same person still runs
 BUSY_WAIT_S = 900    # ... and this long for room on the GPU (the gateway's 507), trying every BUSY_RETRY_S
 BUSY_RETRY_S = 10
 
@@ -156,9 +156,9 @@ def gateway_cancel(gateway: Tuple[str, int]) -> Callable[[str, str], None]:
 
 
 class Runner:
-    def __init__(self, root: str, gallery: Gallery, post: Post, ledger: Optional[Ledger] = None,
+    def __init__(self, root: str, gallery: Gallery, post: Post,
                  cancel_remote: Optional[Callable[[str, str], None]] = None):
-        self.root, self.gallery, self.post, self.ledger = root, gallery, post, ledger
+        self.root, self.gallery, self.post = root, gallery, post
         self.cancel_remote = cancel_remote
         self._inflight: Dict[str, Dict[str, str]] = {}    # comparison id -> {request id: peer} of images now
         self._write_lock = threading.Lock()
@@ -178,14 +178,11 @@ class Runner:
                 json.dump(job, f)
             os.replace(tmp, path)
 
-    def start(self, sub: str, peer: str, p: Dict[str, Any], wait: bool = False,
-              limits: Optional[Limits] = None) -> Dict[str, Any]:
+    def start(self, sub: str, peer: str, p: Dict[str, Any], wait: bool = False, budget=None) -> Dict[str, Any]:
+        """`budget`: None, or additions.Additions.budget()'s object -- checked up front, then booked per cell."""
         key = person_dir(self.root, sub)
-        if self.ledger is not None and limits is not None and limits.images_per_day is not None:
-            left = limits.images_per_day - self.ledger.usage(sub)["images"]
-            if len(p["cells"]) > left:
-                raise QuotaExceeded(f"This comparison needs {len(p['cells'])} images; your quota has {max(0, left)} "
-                                    f"left today (of {limits.images_per_day}).")
+        if budget is not None:
+            budget.check(len(p["cells"]))
         with self._lock:
             if key in self._running:
                 raise CompareError("a comparison is still running -- wait for it or cancel it")
@@ -195,7 +192,7 @@ class Runner:
                              for c in p["cells"]]}
             self._running[key] = job["id"]
         self._write(sub, job)
-        t = threading.Thread(target=self._run, args=(sub, peer, p, job, key, limits), daemon=True)
+        t = threading.Thread(target=self._run, args=(sub, peer, p, job, key, budget), daemon=True)
         t.start()
         if wait:
             t.join()
@@ -240,28 +237,27 @@ class Runner:
                     data["_t0"] = t0
                 return status, data
 
-    def _ticket(self, sub: str, limits: Optional[Limits], job_id: str):
-        """Reserve one image in the person's quota; waits while their own other GPU call runs."""
-        if self.ledger is None or limits is None:
+    def _ticket(self, budget, job_id: str):
+        """Book one image with the budget; waits while it says another call of the same person still runs."""
+        if budget is None:
             return None
-        deadline = time.time() + QUOTA_WAIT_S
+        deadline = time.time() + LIMIT_WAIT_S
         while True:
             try:
-                return self.ledger.begin(sub, limits, "image", images=1)
-            except QuotaExceeded as e:
+                return budget.begin()
+            except Limited as e:
                 if not e.busy or time.time() > deadline or job_id in self._cancel:
                     raise
                 time.sleep(2)
 
-    def _run(self, sub: str, peer: str, p: Dict[str, Any], job: Dict[str, Any], key: str,
-             limits: Optional[Limits] = None) -> None:
+    def _run(self, sub: str, peer: str, p: Dict[str, Any], job: Dict[str, Any], key: str, budget=None) -> None:
         """One thread per lane (service); a lane works its cells one after the other."""
         shared = {"stop": None}
         lanes: Dict[str, List[int]] = {}
         for i, spec in enumerate(p["cells"]):
             lanes.setdefault(spec.get("lane", "default"), []).append(i)
         try:
-            threads = [threading.Thread(target=self._run_lane, args=(sub, peer, p, job, idx, limits, shared),
+            threads = [threading.Thread(target=self._run_lane, args=(sub, peer, p, job, idx, budget, shared),
                                         daemon=True) for idx in lanes.values()]
             for t in threads:
                 t.start()
@@ -279,18 +275,18 @@ class Runner:
                 self._inflight.pop(job["id"], None)
 
     def _run_lane(self, sub: str, peer: str, p: Dict[str, Any], job: Dict[str, Any], indices: List[int],
-                  limits: Optional[Limits], shared: Dict[str, Any]) -> None:
+                  budget, shared: Dict[str, Any]) -> None:
         for i in indices:
             cell, spec = job["cells"][i], p["cells"][i]
             try:
-                self._run_cell(sub, peer, p, job, cell, spec, limits, shared)
+                self._run_cell(sub, peer, p, job, cell, spec, budget, shared)
             except Exception as e:   # one cell's surprise must not stop its lane
                 log.exception("comparison cell failed")
                 cell.update(status="failed", error=str(e)[:300] or type(e).__name__)
                 self._write(sub, job)
 
     def _run_cell(self, sub: str, peer: str, p: Dict[str, Any], job: Dict[str, Any], cell: Dict[str, Any],
-                  spec: Dict[str, Any], limits: Optional[Limits], shared: Dict[str, Any]) -> None:
+                  spec: Dict[str, Any], budget, shared: Dict[str, Any]) -> None:
         if job["id"] in self._cancel:
             cell["status"] = "cancelled"
             self._write(sub, job)
@@ -300,8 +296,8 @@ class Runner:
             self._write(sub, job)
             return
         try:
-            ticket = self._ticket(sub, limits, job["id"])
-        except QuotaExceeded as e:
+            ticket = self._ticket(budget, job["id"])
+        except Limited as e:
             shared["stop"] = str(e)
             cell.update(status="failed", error=shared["stop"])
             self._write(sub, job)
@@ -332,7 +328,7 @@ class Runner:
             cell.update(status="failed", error=str(e)[:300] or type(e).__name__)
         finally:
             if ticket is not None:
-                self.ledger.end(ticket, seconds=time.time() - t0, images=1 if cell["status"] == "done" else 0)
+                budget.end(ticket, time.time() - t0, cell["status"] == "done")
             self._write(sub, job)
 
     def get(self, sub: str, cid: str) -> Optional[Dict[str, Any]]:

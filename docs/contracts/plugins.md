@@ -45,5 +45,4 @@ answer the gateway at those paths. Gateway and plugins are updated independently
 
 ## Not yet covered
 
-- Plugins that weren't running when the answers were recorded (model-bench's `advice`), the door (`access`, private
-  by nature), Strata's `llm` catalog (an OpenAI `/v1/models`).
+- Plugins that weren't running when the answers were recorded (model-bench's `advice`), Strata's `llm` catalog (an OpenAI `/v1/models`).

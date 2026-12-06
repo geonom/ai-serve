@@ -374,35 +374,7 @@ curl -X POST http://localhost:8030/v1/embeddings \
 
 ---
 
-### 13. Public API (`/public/v1`) — curated surface for external clients
-
-The **only** path meant to be reachable from outside this machine, via `scripts/public_tunnel.sh` (Tailscale, own port 8443, only `/public` mounted). Client config, e.g. Nextcloud's "OpenAI and LocalAI integration": service URL `https://<host>.ts.net:8443/public/v1`, API key = `LLAMA_SERVE_PUBLIC_API_KEY`.
-
-* **Auth:** `Authorization: Bearer <LLAMA_SERVE_PUBLIC_API_KEY>` (env or gitignored `.env.public`, ≥32 chars). Unset/too short → 503; wrong key → 401. Checked before the body is read. Independent of `LLAMA_SERVE_API_KEY`.
-* **Tunnel requests** (`Tailscale-Funnel-Request` / `Cf-Connecting-Ip` present) get 404 for every path outside `/public/` — the backend enforces this itself, not only the tunnel.
-* **Models** come only from `public_models.json` (path via `PUBLIC_MODELS_FILE`, re-read per request; without it `public_models.example.json`: chat/tts/image `default` = what ai-serve picks, Whisper). Entry: `id` (what clients see), `kind` (`chat` / `stt` / `tts` / `image`), `target` (bare GGUF filename / TTS engine / an id from `/v1/images/models`, or `default`), optional `defaults` (fields applied unless the caller sets them — the only way to set `gpu_id`, `ctx_size`, `keep_alive`, …), for `tts` a `voices` allowlist (e.g. `synthetic:<id>`; anything else gets the engine's default voice). No `model` → first entry of that kind; unknown → **400** (`model_not_found`, listing the valid ids — not 404: Nextcloud probes endpoints with `model: "invalid-model"` and reads 404 as "endpoint missing").
-* **Limits:** body 25 MB (transcription uploads 100 MB), `PUBLIC_MAX_CONCURRENT` (3) GPU-bound requests in flight → else 429.
-* **Errors** use OpenAI's shape: `{"error": {"message", "type", "reference"}}`. Refusals by the public API itself say what's wrong; failures deeper in (model load, TTS worker, ComfyUI) only say a generic message — the `reference` matches the server log line with the details. Busy states (409/507) become 503.
-
-| Endpoint | Accepted input |
-|---|---|
-| **GET** `/public/v1/models` | — Aliases only, each with its `kind`. |
-| **POST** `/public/v1/chat/completions` | `messages` (≤500; roles system/developer/user/assistant/tool; parts `text`, `image_url` **as `data:image/…` only**, `input_audio`), `temperature`, `top_p`, `max_tokens`/`max_completion_tokens` (capped at 8192), `stream`, `stream_options`, `stop`, `seed`, `presence_penalty`, `frequency_penalty`, `tools`, `tool_choice`, `parallel_tool_calls`, `response_format`, `user`, `thinking`, `chat_template_kwargs.enable_thinking`. Anything else is dropped; `n` must be 1. `model` in responses (streamed too) is the alias. |
-| **POST** `/public/v1/audio/transcriptions` | multipart `file` (≤100 MB), `model`, `language` (`de`, `en-US`, …), `response_format` (`json`, `text`, `verbose_json`, `srt`, `vtt`). |
-| **POST** `/public/v1/audio/speech` | `input` (≤4096 chars), `voice` (alias allowlist, else default voice), `response_format` (`mp3` default, `opus`, `aac`, `flac`, `wav`, `pcm`), `speed` (clamped 0.5–2.0), `language`. |
-| **POST** `/public/v1/images/generations` | `prompt` (≤4000 chars), `n` (1–4, sequential), `size` (`1024x1024`, `512x512`, `1792x1024`, `1024x1792`, `1536x1024`, `1024x1536`, `1024x768`, `768x1024`, `1280x720`, `720x1280`, `auto`, ratios like `16:9`). Always `b64_json`. |
-
-```bash
-curl https://<host>.ts.net:8443/public/v1/chat/completions \
-  -H "Authorization: Bearer $LLAMA_SERVE_PUBLIC_API_KEY" -H "Content-Type: application/json" \
-  -d '{"model": "chat", "messages": [{"role": "user", "content": "Hallo"}]}'
-```
-
-Check what a tunnel exposes before handing out its URL: `scripts/check_public_exposure.sh https://<host>.ts.net:8443`.
-
----
-
-### 14. Services (sibling apps)
+### 13. Services (sibling apps)
 
 Dashboard-only (blocked through tunnels). Every direct child of `SERVICE_ROOTS` with a `llama-serve.service.json` is a service; optional `services.json` adds (`include`) or hides (`exclude`) projects. **How to integrate an app: [`docs/service-manifest.md`](service-manifest.md).**
 
@@ -413,7 +385,7 @@ Dashboard-only (blocked through tunnels). Every direct child of `SERVICE_ROOTS` 
 * **POST** `/api/services/{id}/exposure` body `{"level": "local" | "tailnet" | "owner"}` → who can reach it via Tailscale Serve (tailnet only, never public). 403 unless called from this machine or one of the owner's tailnet devices; 400 when the level can't apply (e.g. no valid tailnet port); 503 without Tailscale; 422 for any other level.
 * **GET** `/api/services/{id}/log?tail=200` → output of copies started from the dashboard.
 
-### 15. Model advice (which model for what)
+### 14. Model advice (which model for what)
 
 From an `advice` plugin (model-bench; contract in [`docs/plugins.md`](plugins.md#advice----which-language-model-for-what)).
 Scores, speed and GPU memory are measurements from the benchmark, not estimates.
@@ -423,12 +395,12 @@ Scores, speed and GPU memory are measurements from the benchmark, not estimates.
 * **POST** `/v1/llm/advice/ask` body `{"question": "Welches Modell für deutsche Kurzgeschichten auf der 4060 Ti?", "model"?: "<chat model>"}` → `{"answer", "request", "recommendation"}`.
 * **POST** `/v1/llm/advice/mcp` → MCP server for agents (tools `list_model_domains`, `recommend_models`).
 
-### 16. Video, music and sound effects (jobs)
+### 15. Video, music and sound effects (jobs)
 
 A video takes from seconds to minutes, so it runs as a **job**: start it, poll its status, fetch the file. Music
 and sound effects work the same way. The work happens in a `video` / `audio` plugin (image-serve; contract in
 [`docs/plugins.md`](plugins.md#video----text-to-video-picture-to-video)); the gateway picks the plugin that lists
-the model and starts it on demand. Not on `/public/v1` yet.
+the model and starts it on demand.
 
 **Video**
 

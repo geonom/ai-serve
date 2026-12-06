@@ -48,6 +48,23 @@ def _git_clone(url: str, dest: Path) -> None:
     subprocess.run(["git", "clone", "--depth", "1", "--", url, str(dest)], check=True)
 
 
+# a clone whose setup.sh hasn't run through yet carries this file; such a plugin is listed as "not set up", not as
+# installed (2026-12-06: after "Not now" the Plugins card called it installed). Folders without it count as set up.
+NOT_SET_UP = ".ai-serve-not-set-up"
+
+
+def mark_not_set_up(folder: Path) -> None:
+    (Path(folder) / NOT_SET_UP).write_text("setup.sh hasn't run through yet -- run it (bash setup.sh) or delete this folder\n")
+
+
+def mark_set_up(folder: Path) -> None:
+    (Path(folder) / NOT_SET_UP).unlink(missing_ok=True)
+
+
+def is_set_up(folder: Path) -> bool:
+    return not (Path(folder) / NOT_SET_UP).exists()
+
+
 def add(url: str, plugins_dir: Path, name: Optional[str] = None,
         clone: Callable[[str, Path], None] = _git_clone) -> Dict:
     """Clone a plugin into plugins/<name> and check its manifest. Returns what it is (for the owner to confirm the
@@ -64,6 +81,8 @@ def add(url: str, plugins_dir: Path, name: Optional[str] = None,
     except PluginError:
         shutil.rmtree(dest, ignore_errors=True)
         raise
+    if info.get("setup"):
+        mark_not_set_up(dest)
     return info
 
 

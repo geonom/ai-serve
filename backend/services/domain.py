@@ -97,7 +97,7 @@ ICONS = ("speaker", "mic", "image", "book", "branch", "crown", "waves", "bubbles
          "pen", "map", "heart", "star", "tool", "sun", "home")
 SCREENSHOT_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024
-# How an app handles people (docs/identity.md section 4). Missing = "single": assume an app
+# How an app handles people's data. Missing = "single": assume an app
 # keeps one person's data until it says otherwise -- such an app is only for the owner.
 IDENTITY_MODES = ("none", "single", "multi")
 DEFAULT_IDENTITY = "single"
@@ -227,7 +227,7 @@ def manifest_schema() -> Dict[str, Any]:
                    "description": "false for services without a page of their own (APIs such as tts-serve): "
                                   "no Open button, and they can't be exposed via Tailscale."},
             "identity": {"enum": list(IDENTITY_MODES), "default": DEFAULT_IDENTITY,
-                         "description": "How the app separates people's data (docs/identity.md): none = keeps "
+                         "description": "How the app separates people's data: none = keeps "
                                         "no per-person data, single = one person's data (owner only), multi = "
                                         "separated per person."},
             "maturity": {"enum": list(MATURITY_LEVELS),
@@ -353,7 +353,7 @@ class ServiceManifest:
             raise ManifestError("ui must be true or false")
         identity = d.get("identity", DEFAULT_IDENTITY)
         if identity not in IDENTITY_MODES:
-            raise ManifestError(f"identity must be one of {', '.join(IDENTITY_MODES)} (docs/identity.md)")
+            raise ManifestError(f"identity must be one of {', '.join(IDENTITY_MODES)}")
         maturity = d.get("maturity")
         if maturity is not None and maturity not in MATURITY_LEVELS:
             raise ManifestError(f"maturity must be one of {', '.join(MATURITY_LEVELS)}")
@@ -566,7 +566,7 @@ class ServiceInstance:
     cmdline: Tuple[str, ...]
     started_at: float
     exposed: Tuple[Tuple[str, int], ...] = ()  # listening beyond loopback -> bypasses the dashboard
-    dev_server: bool = False   # runs the Vite dev server (serves any project file) -- never behind the door
+    dev_server: bool = False   # runs the Vite dev server (serves any project file) -- never beyond this machine
 
 
 def is_vite_dev_server(cmdline: Sequence[str]) -> bool:
@@ -691,11 +691,10 @@ def open_target(m: ServiceManifest, port: int) -> Dict[str, Any]:
 
 # --------------------------------------------------------------------------- child environment
 
-# This backend's own secrets (several come from .env.public into
-# os.environ) and its Python environment must not leak into the apps it starts: the
+# This backend's own secrets and its Python environment must not leak into the apps it starts: the
 # secrets are none of their business, and PYTHONPATH/VIRTUAL_ENV pointing at this repo
 # would shadow their own packages (StoryApp has a `backend` package too).
-_OWN_SECRETS = frozenset({"LLAMA_SERVE_PUBLIC_API_KEY", "LLAMA_SERVE_API_KEY", "TRAINING_SERVICE_TOKEN"})
+OWN_SECRETS = {"LLAMA_SERVE_API_KEY"}   # an installation's own additions may name more
 _OWN_PYTHON = frozenset({"PYTHONPATH", "VIRTUAL_ENV", "VIRTUAL_ENV_PROMPT", "PYTHONHOME",
                          # names a package of the caller's environment: in an app's venv without hf_transfer,
                          # huggingface_hub refuses every download (2026-12-03); a manifest may set it again
@@ -703,7 +702,7 @@ _OWN_PYTHON = frozenset({"PYTHONPATH", "VIRTUAL_ENV", "VIRTUAL_ENV_PROMPT", "PYT
 
 
 def child_environment(base: Mapping[str, str], manifest_env: Mapping[str, str]) -> Dict[str, str]:
-    env = {k: v for k, v in base.items() if k not in _OWN_SECRETS and k not in _OWN_PYTHON}
+    env = {k: v for k, v in base.items() if k not in OWN_SECRETS and k not in _OWN_PYTHON}
     venv = base.get("VIRTUAL_ENV")
     if venv and "PATH" in env:
         env["PATH"] = os.pathsep.join(p for p in env["PATH"].split(os.pathsep)
@@ -714,7 +713,7 @@ def child_environment(base: Mapping[str, str], manifest_env: Mapping[str, str]) 
     # which matched with two cards here but need not with a third (2026-10-30, backend/gpu_ids.py)
     env.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
     env.update(manifest_env)
-    # docs/identity.md 2.2: the owner's stable id, for requests without identity from loopback.
+    # the owner's stable id, for requests from this machine.
     # Set last: a manifest can't make an app treat someone else as the owner.
     env["LLAMA_SERVE_OWNER_SUB"] = base.get("LLAMA_SERVE_OWNER_SUB") or "owner"
     # ... and the owner's Tailscale login, so an app can tell the owner coming through
@@ -722,8 +721,8 @@ def child_environment(base: Mapping[str, str], manifest_env: Mapping[str, str]) 
     env.pop("LLAMA_SERVE_OWNER_TAILSCALE_LOGIN", None)
     if base.get("LLAMA_SERVE_OWNER_TAILSCALE_LOGIN"):
         env["LLAMA_SERVE_OWNER_TAILSCALE_LOGIN"] = base["LLAMA_SERVE_OWNER_TAILSCALE_LOGIN"]
-    # this machine's names and addresses: without a door identity, the SDK accepts only requests whose Host/Origin
-    # name this machine (DNS rebinding, foreign pages). From ai-serve only -- a manifest can't widen them.
+    # this machine's names and addresses, for an app's own Host/Origin check (DNS rebinding, foreign pages). From
+    # ai-serve only -- a manifest can't widen them.
     env.pop("LLAMA_SERVE_LOCAL_HOSTS", None)
     if base.get("LLAMA_SERVE_LOCAL_HOSTS"):
         env["LLAMA_SERVE_LOCAL_HOSTS"] = base["LLAMA_SERVE_LOCAL_HOSTS"]

@@ -49,7 +49,7 @@ def test_invalid(gpus, body):
 def test_not_reachable_through_a_tunnel(gpus):
     r = client.post("/api/coordination/gpu-preflight", json={"purpose": "x", "gpu": 0, "need_mb": 1},
                     headers={"Tailscale-Funnel-Request": "?1"})
-    assert r.status_code == 404
+    assert r.status_code in (403, 404)   # refused by the access rules (or earlier, by an installation's own guard)
 
 
 def test_preflight_reserves_and_confirm_binds_to_pid(gpus, monkeypatch):

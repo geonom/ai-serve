@@ -5,10 +5,9 @@ key -- every device on the LAN or tailnet could load/stop models, start/stop
 services and pause/cancel/DELETE training jobs.
 
 Rules under test:
-- /public/ is the internet-facing API with its own key and guard -> passes here.
-- /api/training/ has its own fail-closed token -> passes here (the token-less
-  /api/training-monitor/ does not).
-- Tunnel-marked requests (Tailscale Funnel, Cloudflare) never get anything else.
+- Open paths: prefixes whose endpoints check a credential of their own pass here -- none by default; an
+  installation's own additions may name some, and say whether a request from the internet may reach them.
+- Requests marked as coming from the internet (Tailscale Funnel, Cloudflare Tunnel) get nothing else.
 - This machine (loopback) is trusted -- unless the request came in through
   Tailscale Serve (identity header present), then only the owner.
 - Tailnet peers: only devices of the machine's Tailscale owner (login via
@@ -18,25 +17,28 @@ Rules under test:
   requirement for the owner's own devices."""
 import pytest
 
-from backend.access.policy import AccessPolicy, ApiKey, PeerKind, classify_peer
+from backend.access.policy import AccessPolicy, ApiKey, OpenPath, PeerKind, classify_peer
 
 OWNER = "owner@github"
 KEY = "k" * 40
 
 
-def policy(key=KEY):
-    return AccessPolicy(api_key=ApiKey(key))
+OPEN = (OpenPath("/own-key/", from_internet=True), OpenPath("/own-token/"))
 
 
-def decide(peer, path="/api/status", headers=None, login=None, owner=OWNER, key=KEY):
-    return policy(key).decide(peer=peer, path=path, headers=headers or {}, owner=owner, peer_login=login)
+def policy(key=KEY, open_paths=()):
+    return AccessPolicy(api_key=ApiKey(key), open_paths=open_paths)
+
+
+def decide(peer, path="/api/status", headers=None, login=None, owner=OWNER, key=KEY, open_paths=()):
+    return policy(key, open_paths).decide(peer=peer, path=path, headers=headers or {}, owner=owner, peer_login=login)
 
 
 class TestClassify:
     @pytest.mark.parametrize("peer,kind", [
         ("127.0.0.1", PeerKind.LOOPBACK), ("::1", PeerKind.LOOPBACK),
         ("100.64.7.11", PeerKind.TAILNET), ("fd7a:115c:a1e0::7536:4a31", PeerKind.TAILNET),
-        ("192.168.1.40", PeerKind.OTHER), ("85.13.165.151", PeerKind.OTHER),
+        ("192.168.1.40", PeerKind.OTHER), ("203.0.113.7", PeerKind.OTHER),
         ("testclient", PeerKind.OTHER), (None, PeerKind.OTHER), ("", PeerKind.OTHER),
     ])
     def test_kinds(self, peer, kind):
@@ -77,23 +79,26 @@ class TestDecide:
         assert not decide("192.168.1.40", headers={"authorization": "Bearer short"}, key="short").allowed
         assert not decide("192.168.1.40", headers={"authorization": "Bearer "}, key="").allowed
 
-    @pytest.mark.parametrize("path", ["/", "/app.js", "/api/services", "/v1/chat/completions",
-                                      "/api/training-monitor/jobs", "/docs", "/openapi.json"])
-    def test_everything_but_public_is_guarded(self, path):
+    @pytest.mark.parametrize("path", ["/", "/app.js", "/api/services", "/v1/chat/completions", "/docs",
+                                      "/openapi.json", "/own-key/v1/models", "/own-token/jobs"])
+    def test_everything_is_guarded_by_default(self, path):
         assert not decide("192.168.1.40", path=path).allowed
 
-    def test_public_passes(self):
-        assert decide("85.13.165.151", path="/public/v1/models").allowed
-
-    def test_training_has_own_token(self):
-        assert decide("192.168.1.40", path="/api/training/jobs").allowed
+    def test_open_paths_pass(self):
+        assert decide("203.0.113.7", path="/own-key/v1/models", open_paths=OPEN).allowed
+        assert decide("192.168.1.40", path="/own-token/jobs", open_paths=OPEN).allowed
 
     @pytest.mark.parametrize("h", [{"tailscale-funnel-request": "?1"}, {"cf-connecting-ip": "1.2.3.4"}])
-    def test_tunnel_never_gets_more_than_public(self, h):
+    def test_internet_requests_get_nothing_by_default(self, h):
         assert not decide("127.0.0.1", headers=h).allowed
-        assert not decide("127.0.0.1", path="/api/training/jobs", headers=h).allowed
         assert not decide("127.0.0.1", headers={**h, "authorization": f"Bearer {KEY}"}).allowed
-        assert decide("127.0.0.1", path="/public/v1/models", headers=h).allowed
+        assert not decide("127.0.0.1", path="/own-key/v1/models", headers=h).allowed
+
+    @pytest.mark.parametrize("h", [{"tailscale-funnel-request": "?1"}, {"cf-connecting-ip": "1.2.3.4"}])
+    def test_internet_requests_reach_only_open_paths_meant_for_them(self, h):
+        assert decide("127.0.0.1", path="/own-key/v1/models", headers=h, open_paths=OPEN).allowed
+        assert not decide("127.0.0.1", path="/own-token/jobs", headers=h, open_paths=OPEN).allowed
+        assert not decide("127.0.0.1", headers=h, open_paths=OPEN).allowed
 
     def test_via_tailscale_serve_only_owner(self):
         # Serve proxies from loopback and sets the peer's identity (stripping
@@ -101,9 +106,10 @@ class TestDecide:
         assert decide("127.0.0.1", headers={"tailscale-user-login": OWNER}).allowed
         assert not decide("127.0.0.1", headers={"tailscale-user-login": "x@y"}).allowed
 
-    @pytest.mark.parametrize("path", ["/public", "/publicx", "/public/../api/status", "/api/trainingx/jobs"])
+    @pytest.mark.parametrize("path", ["/own-key", "/own-keyx", "/own-key/../api/status", "/own-key/%2e%2e/api",
+                                      "/own-key\\..\\api", "/own-tokenx/jobs", "/own-key/./v1"])
     def test_prefix_tricks(self, path):
-        assert not decide("192.168.1.40", path=path).allowed
+        assert not decide("192.168.1.40", path=path, open_paths=OPEN).allowed
 
 
 class TestApiKey:
@@ -157,7 +163,7 @@ class TestDnsRebindingAndCrossSite:
     - Cross-site requests: any page can POST a form to http://localhost:8030/api/… – Host is fine, Origin is not.
     Rules: requests trusted for where they come from (loopback, the owner's tailnet devices) must name this machine
     in Host (an IP address, localhost, this machine's names) and, if they carry an Origin, come from this machine
-    (its names or its own addresses). Credential holders (/public/, training token, API key) are not affected: a page
+    (its names or its own addresses). Credential holders (an open path's own credential, the API key) are not affected: a page
     can't forge those."""
     NAMES = frozenset({"localhost", "my-pc", "my-pc.example-tailnet.ts.net"})
     OWN_IPS = frozenset({"127.0.0.1", "::1", "100.101.102.103", "192.168.1.40"})
@@ -190,7 +196,8 @@ class TestDnsRebindingAndCrossSite:
     def test_credentials_are_not_affected(self):
         evil = {"host": "evil.example", "origin": "https://evil.example"}
         assert self.hosted("8.8.8.8", {**evil, "authorization": f"Bearer {KEY}"}).allowed
-        assert self.hosted("127.0.0.1", evil, path="/public/v1/models").allowed
+        p = AccessPolicy(api_key=ApiKey(KEY), known_hosts=lambda: (self.NAMES, self.OWN_IPS), open_paths=OPEN)
+        assert p.decide(peer="127.0.0.1", path="/own-key/v1/models", headers=evil, owner=OWNER, peer_login=None).allowed
 
     def test_without_known_hosts_nothing_changes(self):
         """The check is switched on by passing known_hosts (main.py does); other uses of the policy keep working."""

@@ -114,6 +114,15 @@ def test_endpoint(monkeypatch, tmp_path):
     assert len(d["errors"]) == 1 and "bad id" in d["errors"][0]
     assert d["capabilities_present"] == ["translate", "tts"]       # also a plugin that isn't in the list
 
+    # cloned, setup.sh not run through yet: not installed
+    from installer.plugins import mark_not_set_up
+    (tmp_path / "piper").mkdir()
+    mark_not_set_up(tmp_path / "piper")
+    monkeypatch.setattr(registry, "_manifests", lambda: [SimpleNamespace(id="piper", provides={"tts": 1},
+                                                                         project_dir=tmp_path / "piper")])
+    d = TestClient(app, client=("127.0.0.1", 50000)).get("/api/plugins/available").json()
+    assert {r["id"]: r for r in d["plugins"]}["ai-serve-piper"]["state"] == "not_set_up"
+
 
 
 def test_setup_args():

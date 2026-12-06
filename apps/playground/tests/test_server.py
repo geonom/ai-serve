@@ -52,7 +52,7 @@ class TestServer(unittest.TestCase):
         # a request over loopback carrying Tailscale Serve's login is the owner only if it is the owner's
         os.environ["LLAMA_SERVE_OWNER_TAILSCALE_LOGIN"] = "me"
         import tempfile
-        cls.tmp = tempfile.TemporaryDirectory()   # never the real data/ (usage, people, galleries)
+        cls.tmp = tempfile.TemporaryDirectory()   # never the real data/ (saved images, comparisons)
         cls.gw = serve(ThreadingHTTPServer(("127.0.0.1", 0), FakeGateway))
         cls.sw = serve(make_server(0, f"http://127.0.0.1:{cls.gw.server_address[1]}", data_dir=cls.tmp.name))
         cls.port = cls.sw.server_address[1]

@@ -52,3 +52,11 @@ test('base64 out of a data URL, and a data URL for raw base64', () => {
     assert.equal(P.dataUrl('QUJD'), 'data:image/png;base64,QUJD');
     assert.equal(P.dataUrl('data:image/webp;base64,QUJD'), 'data:image/webp;base64,QUJD');
 });
+
+test('a pick from My images stays in Enlarge or Cut out, the shared picture field (2026-12-06)', () => {
+    assert.equal(P.pickSlot('edit', 'upscale'), 'upscale');
+    assert.equal(P.pickSlot('edit', 'cutout'), 'cutout');
+    assert.equal(P.pickSlot('edit', 'edit'), 'edit');
+    assert.equal(P.pickSlot('style', 'cutout'), 'style');
+    assert.equal(P.pickSlot('video', 'upscale'), 'video');
+});

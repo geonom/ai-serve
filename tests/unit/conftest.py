@@ -14,7 +14,7 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _plugins_unreachable(monkeypatch):
-    """Unit tests never talk to (or start) a real plugin on this machine (tts-serve, stt-serve, the door ...):
+    """Unit tests never talk to (or start) a real plugin on this machine (tts-serve, stt-serve ...):
     every plugin call fails to connect and nothing is started. Tests that exercise a plugin install their own
     transport (registry._transport) or fakes on top."""
     import httpx

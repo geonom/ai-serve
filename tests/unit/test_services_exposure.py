@@ -235,7 +235,7 @@ class TestNoPage:
 
 class TestIdentityGuard:
     """A `single` app keeps one person's data: only the owner may reach it. „Ganzes Tailnet"
-    would let other users' shared-in devices in, so it is refused (docs/identity.md 4)."""
+    would let other users' shared-in devices in, so it is refused."""
 
     def test_single_app_not_for_the_whole_tailnet(self, tmp_path):
         m = _manifest(tmp_path)   # no identity field -> single

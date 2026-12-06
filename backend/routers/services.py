@@ -63,6 +63,9 @@ from backend.services.domain import (
 from backend.state import state
 
 logger = logging.getLogger("ai-serve-ui.services")
+# async (app id) -> settings for that app's start; filled by an installation's own additions (main.py)
+START_ENV_HOOKS: list = []
+
 router = APIRouter(tags=["services"])
 
 SERVICE_LOGS_DIR = LOGS_DIR
@@ -380,19 +383,18 @@ async def start_service(service_id: str):
     os.makedirs(os.path.dirname(log_path), exist_ok=True)
     with open(log_path, "ab") as f:
         f.write(f"\n--- start {time.strftime('%Y-%m-%d %H:%M:%S')}: {' '.join(plan.argv)}\n".encode())
-    # docs/identity.md: apps tell the owner coming through Tailscale Serve by this login
+    # apps tell the owner coming through Tailscale Serve by this login
     info = await asyncio.to_thread(tailscale.info)
     if info and info.owner:
         os.environ["LLAMA_SERVE_OWNER_TAILSCALE_LOGIN"] = info.owner
-    # this machine's names and addresses for the identity SDK's Host/Origin check (DNS rebinding, foreign pages)
+    # this machine's names and addresses, for an app's own Host/Origin check (DNS rebinding, foreign pages)
     from backend.access.hosts import known_hosts
     names, ips = await asyncio.to_thread(known_hosts)
     # into the gateway's own environment, like the owner's login: plan.env holds the manifest's values, and
     # child_environment() deliberately drops this name from those (a manifest must not widen it)
     os.environ["LLAMA_SERVE_LOCAL_HOSTS"] = ",".join(sorted(names | ips))
-    # shared through the door: the app verifies the door's identity for its public host
-    from backend.routers.door import identity_env_for
-    plan.env.update(identity_env_for(m.id))
+    for hook in START_ENV_HOOKS:   # an installation's own additions may give an app more settings at start
+        plan.env.update(await hook(m.id))
     proc = runtime.launch(plan, log_path)
     _launched[m.id] = proc
     logger.info(f"Started service {m.id} (pid {proc.pid}) on port {m.port}")

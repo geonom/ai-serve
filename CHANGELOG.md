@@ -1,0 +1,103 @@
+# Changelog
+
+What changed between releases. What has actually been run on which machine is in the README's
+[Status](README.md#status); this list does not repeat it.
+
+## v0.2.0-alpha (draft, not released yet)
+
+### Upgrading from v0.1.0-alpha
+
+- **Plugins are no longer bundled.** Each one has its own repository (`github.com/geonom/ai-serve-<kind>`), and the
+  installer clones what you choose. After `git pull` the code of a plugin installed with v0.1.0 is gone from
+  `plugins/`, but its environment and models are still there: `./ai-serve plugin adopt --all` turns each folder into
+  a clone of its repository and keeps the rest (`./ai-serve start` reminds you).
+- **Thinking is off unless asked.** llama.cpp models get `enable_thinking: false` unless the request sets
+  `thinking: true` or its own `enable_thinking`. Apps that relied on a template's default must ask for it.
+- **Spielwiese is now the Playground** (`apps/playground`).
+
+### Removed
+
+- Parts that were made for the developer's own setup and never worked without pieces that weren't published: an
+  external API for clients on the internet with its tunnel scripts, sharing apps with other people (with its sign-in
+  building blocks and per-person limits in the Playground), and the forwarding to a separate fine-tuning app. They
+  are no longer part of the release.
+- Requests that a tunnel marks as coming from the internet (Tailscale Funnel, Cloudflare Tunnel) are refused on
+  every path.
+
+### Installing
+
+- A setup page in the browser (`python installer/wizard.py`) with the same steps as `./ai-serve setup`.
+
+  ![The setup page: this computer, and the suggested offers ticked](docs/images/changelog/setup-page.webp)
+- The setup suggests what fits the machine -- GPU memory (on a Mac the part of the RAM the GPU may use), RAM and
+  free disk; `./ai-serve offers` shows the reasons, `--recommended` takes them.
+- `--skip-llamacpp` says which llama-server will be used and warns when it is far behind the newest release.
+- `--offers ""` sets up nothing but ai-serve itself; without a terminal to ask in, the setup stops instead of
+  taking the suggestions.
+
+### Plugins
+
+- Install a plugin by a click: a *Plugins* card on Compute & models shows what its setup will do before it runs.
+  `./ai-serve plugin add <git-url>` for any other.
+
+  ![The Plugins card on Compute & models](docs/images/changelog/plugins.webp)
+- Plugin answers and manifests are frozen as contracts, so a plugin release that would break ai-serve fails its tests.
+- New in the plugins (details in their own changes):
+  [ai-serve-image](https://github.com/geonom/ai-serve-image) -- video (LTX-2.5, Wan 2.2), sound effects and music,
+  FLUX.2 [klein], MOSS-Image also without NVIDIA, cutting out with BiRefNet, Mac fixes;
+  [ai-serve-tts](https://github.com/geonom/ai-serve-tts) -- Chatterbox through MLX on a Mac;
+  [ai-serve-stt](https://github.com/geonom/ai-serve-stt) -- Whisper large-v3-turbo with an NVIDIA GPU, medium
+  without; [ai-serve-vision](https://github.com/geonom/ai-serve-vision) -- faces in photos;
+  [ai-serve-sd](https://github.com/geonom/ai-serve-sd) -- Iris; [ai-serve-piper](https://github.com/geonom/ai-serve-piper).
+
+### API
+
+- Anthropic's `/v1/messages` and OpenAI's `/v1/responses` on the gateway, through llama-server's own converters.
+- Video jobs (`/v1/video/jobs`) with a prompt writer (`/v1/video/prompt`); music and sound jobs (`/v1/audio/jobs`).
+- Faces in photos: `/v1/vision/analyze` (objects: the API has the switch, no model yet).
+- Decision models: `/v1/systemone`.
+- Voices: synthetic voices (`voice: synthetic:<id>`, designed, never recorded) and your own voices
+  (`/v1/audio/voices`, `voice: my:<id>`).
+- Long non-streamed chats can be cancelled (`/v1/chat/cancel`); chat answers carry llama.cpp's own timings.
+- A model on no machine is a 400, and refusals carry OpenAI's error object.
+- `/v1` is frozen as a contract: additions only, a breaking change gets a new path.
+
+### Language models
+
+- LoRA adapters per request (`<model>+<adapter>`).
+- One model over several GPUs of the same machine, only when asked (`gpu_id: "all"`).
+- MoE layers on the CPU (`n_cpu_moe`), DFlash drafters, GPUs named by UUID.
+- *Auto* no longer queues behind a busy model.
+- The VRAM a load needs is estimated closer to what it takes: models split into several files with all their parts,
+  tables llama.cpp keeps in RAM left out, the context's KV cache from the model's header.
+
+### More machines
+
+Other computers of yours -- a MacBook, a second PC -- can run models too: a request for a model this machine can't
+serve goes to a computer that has it and room for it, and that computer computes the answer (models are not split
+across computers). They don't need a full ai-serve:
+they run a small agent (one Python file). Put both machines in the same private network (Tailscale is the one
+tested), set `NETWORK_PROVIDER=tailscale` in `ai-serve.local.env`, and *Compute & models → Add a machine* gives a
+one-time command for the new computer. Step by step: [docs/devices.md](docs/devices.md).
+
+- Run a model on a chosen device (`<model>@<device>`); a model the device doesn't have is copied there first.
+- What is out of date -- this machine's llama-servers, each device's agent and llama.cpp -- at a glance on
+  Compute & models (`GET /api/versions`).
+- The coordinator and the device agent keep a tested contract; an older agent keeps working.
+
+### Security
+
+- Host and Origin checks against DNS rebinding and cross-site requests.
+- README: where models come from -- reported harmful models on Hugging Face and what helps.
+
+### Playground
+
+- Pictures made here are at hand on every picture field: “Choose from My images” for edit, style, video start
+  picture, enlarge and cut out, and buttons on each finished picture to use it there.
+
+  ![A finished picture with the buttons to use it next](docs/images/changelog/use-this-picture.webp)
+  ![Choose from My images, here for cutting out](docs/images/changelog/choose-from-my-images.webp)
+
+## v0.1.0-alpha (2026-10-22)
+
+First public release.

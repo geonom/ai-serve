@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write docs/contracts/openapi-v1.json: the /v1 and /public/v1 part of today's OpenAPI schema -- what clients are
+"""Write docs/contracts/openapi-v1.json: the /v1 part of today's OpenAPI schema -- what clients are
 promised (docs/contracts/v1.md). Run it after an intended addition; tests/unit/test_api_contract.py refuses breaking
 changes against the frozen file and asks for this script when something was added."""
 import json

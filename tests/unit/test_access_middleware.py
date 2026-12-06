@@ -7,7 +7,7 @@ import pytest
 from starlette.websockets import WebSocketDisconnect
 
 from backend.access.middleware import AccessMiddleware
-from backend.access.policy import AccessPolicy, ApiKey
+from backend.access.policy import AccessPolicy, ApiKey, OpenPath
 
 OWNER = "owner@github"
 
@@ -25,7 +25,7 @@ def make(whois=None, owner=OWNER, key=""):
     def status():
         return {"ok": True}
 
-    @app.get("/public/v1/models")
+    @app.get("/own-key/v1/models")
     def models():
         return {"ok": True}
 
@@ -35,7 +35,7 @@ def make(whois=None, owner=OWNER, key=""):
         await sock.send_text("hi")
         await sock.close()
 
-    app.add_middleware(AccessMiddleware, policy=AccessPolicy(ApiKey(key)),
+    app.add_middleware(AccessMiddleware, policy=AccessPolicy(ApiKey(key), open_paths=[OpenPath("/own-key/")]),
                        owner=lambda: owner, whois=_whois)
     return app, calls
 
@@ -64,9 +64,10 @@ def test_lan_refused_with_reason():
     assert r.status_code == 403 and "API key" in r.json()["detail"]
 
 
-def test_public_untouched():
+def test_open_path_untouched():
+    """A path whose endpoints check a credential of their own is left to them."""
     app, calls = make()
-    assert client(app, "85.13.165.151").get("/public/v1/models").status_code == 200
+    assert client(app, "203.0.113.7").get("/own-key/v1/models").status_code == 200
 
 
 def test_whois_failure_refuses():
@@ -101,8 +102,8 @@ def test_real_app_refuses_lan_and_strangers(monkeypatch):
     from backend.main import app as real_app
     monkeypatch.setattr(network, "_ACTIVE", network.load_provider("tailscale", ""))   # not the default any more
     monkeypatch.setattr(tailscale, "info", lambda: tailscale.TailscaleInfo(owner=OWNER, dns_name="my-pc.x.ts.net"))
-    monkeypatch.setattr(tailscale, "whois", lambda ip: {"100.64.7.11": OWNER}.get(ip, "guest@example.com"))
-    for path in ("/api/version", "/", "/api/training-monitor/jobs", "/v1/models"):
+    monkeypatch.setattr(tailscale, "whois", lambda ip: {"100.64.7.11": OWNER}.get(ip, "someone@example.com"))
+    for path in ("/api/version", "/", "/api/services", "/v1/models"):
         assert client(real_app, "192.168.1.40").get(path).status_code == 403, path
         assert client(real_app, "100.90.1.2").get(path).status_code == 403, path
     assert client(real_app, "100.64.7.11").get("/api/version").status_code == 200

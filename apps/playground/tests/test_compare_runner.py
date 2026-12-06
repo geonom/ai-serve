@@ -79,8 +79,8 @@ class TestRunner(unittest.TestCase):
         self.assertFalse(self.runner.cancel("ben", job["id"]))   # someone else's
         self.assertTrue(self.runner.cancel("anna", job["id"]))
         gate.set()
-        for _ in range(100):
-            if self.runner.get("anna", job["id"])["status"] != "running":
+        for _ in range(100):   # the job file says "cancelled" a moment before the runner lets go of the person
+            if self.runner.get("anna", job["id"])["status"] != "running" and self.runner.running() == 0:
                 break
             threading.Event().wait(0.05)
         done = self.runner.get("anna", job["id"])
@@ -151,10 +151,12 @@ class TestBusyGpu(unittest.TestCase):
             return busy
         r = Runner(self.tmp.name, self.gallery, post)
         job_box = {}
+        known = threading.Event()             # the worker may wait before start() has returned the job's id
 
         def sleep(s):
             self.slept.append(s)
             if len(self.slept) == 3:          # three seconds into the first wait
+                known.wait(5)
                 r.cancel("anna", job_box["id"])
         r.sleep = sleep
         orig_start = r.start
@@ -163,6 +165,7 @@ class TestBusyGpu(unittest.TestCase):
             k["wait"] = False
             job = orig_start(*a, **k)
             job_box["id"] = job["id"]
+            known.set()
             return job
         job = start("anna", "127.0.0.1", same_lane(plan_of(("moss", 4, True), ("iris", 4, False))))
         for _ in range(200):

@@ -180,9 +180,11 @@ def check_model_file_exists(path: str, label: str) -> None:
 
 
 def get_model_size_mb(model_path: str) -> float:
+    """Size on disk; a split model (`-00001-of-0000N.gguf`) with all its parts (backend/gguf_split.py)."""
     try:
         if os.path.exists(model_path):
-            return os.path.getsize(model_path) / (1024 * 1024)
+            from backend.gguf_split import total_size
+            return total_size(model_path) / (1024 * 1024)
     except Exception as e:
         logger.error(f"Error checking model size for {model_path}: {e}")
     return 0.0
@@ -1388,7 +1390,10 @@ async def _load_locked(
         except Exception:
             target_gpu_id = 0
 
+    from backend.gpu_share import ram_tables_mb
     model_size_mb = get_model_size_mb(model_path)
+    if model_size_mb:
+        model_size_mb = max(model_size_mb - ram_tables_mb(model_path), 0.0)     # tables llama.cpp keeps in RAM
     if model_size_mb and adapters:
         model_size_mb += sum(a.size_mb for a in adapters)
     free_vram = 0 if split else await get_free_vram_for_gpu(target_gpu_id)
@@ -1398,7 +1403,7 @@ async def _load_locked(
     split_devices: List[int] = []
     split_share: Dict[int, int] = {}
     if split:
-        need = (model_size_mb or 0) + estimate_kv_overhead_mb(ctx_size)
+        need = (model_size_mb or 0) + estimate_kv_overhead_mb(ctx_size, model_path)
         layers = (get_model_traits(model_path) or {}).get("layers")
         reservations, split_share, why = await _reserve_split(int(need), f"llm:{os.path.basename(model_path)}@{ctx_size}",
                                                               layers)
@@ -1408,7 +1413,7 @@ async def _load_locked(
         split_devices = gpu_split.order(split_share, layers)
         target_gpu_id = split_devices[0]
     elif sys.platform != "darwin" and model_size_mb > 0:
-        required_free = model_size_mb + estimate_kv_overhead_mb(ctx_size)
+        required_free = model_size_mb + estimate_kv_overhead_mb(ctx_size, model_path)
         # Central GPU manager (backend/cluster/local.py): every load reserves its
         # memory -- unloading idle consumers of any kind (other LLMs, ComfyUI, TTS
         # engines, STT; least recently used first; never busy or pinned) if needed --

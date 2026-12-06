@@ -11,9 +11,21 @@ Do NOT bump for UI-only, ComfyUI, documentation, or other changes that
 don't touch the llama.cpp/model-serving path.
 """
 
-BACKEND_VERSION = 29
+BACKEND_VERSION = 30
 
 VERSION_LOG = [
+    {
+        "version": 30,
+        "date": "2026-12-06",
+        "change": (
+            "VRAM need of a load closer to what it takes: a model split into several files is counted with all its "
+            "parts (Qwen4-35B-A3B in two parts: 28.7 GB reserved instead of 39.7); tables llama.cpp keeps in RAM are "
+            "left out (Qwen4's per-layer token table: 13.9 GB measured where 26 GB would have been reserved); a "
+            "context's KV cache comes from the model's header or its architecture's measured figure instead of steps "
+            "by context size (Gemma 4 E4B at 93k: 18 GB asked for, 6.5 GB taken -- such loads were refused). Chat "
+            "answers pass on llama.cpp's own timings when the upstream sends them."
+        ),
+    },
     {
         "version": 29,
         "date": "2026-12-03",

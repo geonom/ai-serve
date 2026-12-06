@@ -31,6 +31,7 @@ from backend.model_manager import (
     get_model_traits,
     HEADER_CACHE,
 )
+from backend.gguf_split import total_size
 from backend.response_processing import is_loadable_gguf, is_draft_head, process_completion_response
 from backend.plugins import llm as llm_plugins
 from backend.cluster.service import SERVICE as CLUSTER, Upstream
@@ -1052,7 +1053,7 @@ async def list_llm_models():
             if os.path.islink(m["path"]) and not os.path.exists(m["path"]):
                 continue      # on a drive that isn't mounted -- can't be served until it is back (2026-10-24)
             try:
-                size_mb = round(os.path.getsize(m["path"]) / 1048576)
+                size_mb = round(total_size(m["path"]) / 1048576) or None      # all parts of a split model
             except OSError:
                 size_mb = None
             out.append({"name": m["name"], "size_mb": size_mb, "context_length": m.get("context_length"),

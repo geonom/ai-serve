@@ -282,8 +282,45 @@ def read_gguf_header(path: str, full_keys: Tuple[str, ...] = ()) -> Dict[str, An
     }
 
 
-def estimate_kv_overhead_mb(ctx_size: int) -> int:
-    """Rough KV-cache VRAM overhead keyed to context size (assumes typical 7-34B depth)."""
+# MB of VRAM per 1000 tokens of context for architectures the plain formula does not describe: most layers of
+# Gemma 4 keep only a sliding window, and the Qwen3.5 / Qwen4 families take far less than layers x heads suggests.
+# Measured 2026-12-05 on llama.cpp b12818 / b13004 with contexts from 1.7k to 129k tokens (measured, and what the
+# formula would say): gemma-4-E4B 18 (172), gemma-4-12b 18 (715), gemma-4-26B 21 (455), Qwen3.5-4B 32 (125),
+# Qwen4-35B-A3B 29 (80). For plain transformers the formula is right: MiniCPM5-2B 42 (41), Qwen3-0.6B 111 (109).
+# The figures below leave room above what was measured; an architecture not listed is computed by the formula.
+_KV_MB_PER_1K = {"gemma4": 28.0, "qwen35": 44.0, "qwen4exp": 40.0}
+_KV_BASE_MB = 1024          # compute buffers and what else a loaded model needs beside its weights
+
+
+def kv_mb_per_1k_tokens(metadata: Dict[str, Any]) -> Optional[float]:
+    """MB of KV cache per 1000 tokens of context from a GGUF header's fields (f16 keys and values: per layer
+    (key_length + value_length) x KV heads x 2 bytes) -- or the measured figure for an architecture that formula
+    does not describe. None when the header lacks what is needed."""
+    arch = metadata.get("general.architecture")
+    if str(arch) in _KV_MB_PER_1K:
+        return _KV_MB_PER_1K[str(arch)]
+    try:
+        layers = int(metadata[f"{arch}.block_count"])
+        heads = metadata.get(f"{arch}.attention.head_count_kv") or metadata[f"{arch}.attention.head_count"]
+        width = int(metadata[f"{arch}.embedding_length"])
+        per_head = int(metadata.get(f"{arch}.attention.head_count") or 0) if not isinstance(
+            metadata.get(f"{arch}.attention.head_count"), (list, tuple)) else 0
+        key = int(metadata.get(f"{arch}.attention.key_length") or (width // per_head if per_head else 0))
+        value = int(metadata.get(f"{arch}.attention.value_length") or key)
+        if isinstance(heads, dict) and heads.get("preview"):        # an array the header reader cut short:
+            seen = [int(h) for h in heads["preview"]]                # its beginning, repeated over the layers
+            heads = [seen[i % len(seen)] for i in range(layers)]
+        per_layer = [int(h) for h in heads] if isinstance(heads, (list, tuple)) else [int(heads)] * layers
+        if not key or not per_layer:
+            return None
+        bytes_per_token = sum((key + value) * h * 2 for h in per_layer[:layers] + per_layer[-1:] * (layers - len(per_layer)))
+    except (KeyError, TypeError, ValueError):
+        return None
+    return bytes_per_token * 1000 / (1024 * 1024)
+
+
+def _kv_steps_mb(ctx_size: int) -> int:
+    """The estimate without a readable header: steps by context size alone (assumes typical 7-34B depth)."""
     if ctx_size <= 4096:
         return 1024
     elif ctx_size <= 8192:
@@ -296,6 +333,24 @@ def estimate_kv_overhead_mb(ctx_size: int) -> int:
         return 9216
     else:
         return 14336
+
+
+def estimate_kv_overhead_mb(ctx_size: int, model_path: Optional[str] = None) -> int:
+    """VRAM a context of this size needs beside the model's weights. With the model's file: from its header
+    (layers, KV heads, key and value length), or what its architecture was measured to take; the steps by
+    context size alone were up to three times too high for long contexts (Gemma 4 E4B at 93k: 18 GB asked for,
+    6.5 GB taken) and refused loads that fit. Without a readable header: those steps."""
+    if model_path:
+        try:
+            keys = read_gguf_header(model_path).get("metadata") or {}
+            arch = keys.get("general.architecture")
+            full = read_gguf_header(model_path, full_keys=(f"{arch}.attention.head_count_kv",)).get("metadata") or {}
+            per_1k = kv_mb_per_1k_tokens(full)
+        except Exception:
+            per_1k = None
+        if per_1k is not None:
+            return int(_KV_BASE_MB + per_1k * ctx_size / 1000)
+    return _kv_steps_mb(ctx_size)
 
 
 # Matches <think>, <thinking>, <THOUGHT_PROCESS> (and closing tags) case-insensitively.

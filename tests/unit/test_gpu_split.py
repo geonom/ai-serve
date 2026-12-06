@@ -152,7 +152,7 @@ def load(monkeypatch, tmp_path):
     monkeypatch.setattr(mm, "check_model_file_exists", lambda *a, **k: None)
     monkeypatch.setattr(mm, "sys", types.SimpleNamespace(platform="linux"))   # NVIDIA's path, also when run on a Mac
     monkeypatch.setattr(mm, "get_model_size_mb", lambda p: 27000)
-    monkeypatch.setattr(mm, "estimate_kv_overhead_mb", lambda ctx: 1000)
+    monkeypatch.setattr(mm, "estimate_kv_overhead_mb", lambda ctx, path=None: 1000)
     monkeypatch.setattr(mm, "reserve_free_port", port)
     monkeypatch.setattr(mm, "LOGS_DIR", str(tmp_path))
     monkeypatch.setattr(mm, "remember_origin", lambda *a: None)

@@ -77,6 +77,11 @@ OFFICIAL: Tuple[PluginSource, ...] = (
     PluginSource("ai-serve-strata", "Strata", _gh("ai-serve-strata"), ("llm",),
                  "Qwen3.8-Flash-Next across all GPUs (takes every GPU while it runs).",
                  None, "AGPL-3.0", platforms=("linux",), manifest_id="strata", official=True),
+    # an app, not a capability (owner 2026-12-08): its results pages; it measures the models through /v1
+    PluginSource("ai-serve-benchmark", "Benchmark", _gh("ai-serve-benchmark"), (),
+                 "Everyday tasks for the local models, scored exactly: which model can do what, how reliably and how "
+                 "fast. Early alpha.",
+                 0.4, "AGPL-3.0", manifest_id="benchmark", official=True),
 )
 
 

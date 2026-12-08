@@ -12,7 +12,7 @@ import pytest
 from backend.plugins import sources as S
 
 OFFICIAL_IDS = {"ai-serve-tts", "ai-serve-stt", "ai-serve-image", "ai-serve-sd", "ai-serve-vision", "ai-serve-piper",
-                "ai-serve-strata"}
+                "ai-serve-strata", "ai-serve-benchmark"}
 
 
 def test_the_official_list():
@@ -136,3 +136,14 @@ def test_an_unpublished_entry_is_listed_not_installable():
     from dataclasses import replace
     s = replace(S.find(S.load(None)[0], "ai-serve-sd"), published=False)
     assert S.state(s, set(), "linux") == "unpublished" and S.state(s, {"sd-serve"}, "linux") == "installed"
+
+
+def test_the_benchmark_is_an_official_plugin_that_provides_no_capability():
+    # owner 2026-12-08: the benchmark is installable by a click like the other plugins; it is an app (results pages),
+    # not a capability of the gateway, so nothing asks for it and nothing counts it as providing anything
+    srcs, _ = S.load(None)
+    b = S.find(srcs, "ai-serve-benchmark")
+    assert b and b.official and b.published and b.capabilities == () and b.manifest_id == "benchmark"
+    assert b.repo == "https://github.com/geonom/ai-serve-benchmark" and b.license == "AGPL-3.0"
+    assert all(b not in S.providing(srcs, c) for c in ("tts", "stt", "image", "llm", "vision"))
+    assert S.state(b, [], "linux") == "missing" and S.state(b, ["benchmark"], "linux") == "installed"

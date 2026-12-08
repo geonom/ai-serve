@@ -348,3 +348,9 @@ dialog.welcome::backdrop { background: rgba(10, 12, 18, 0.45); }
 .plugin-add-url { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0 0; border-top: 1px solid var(--line); }
 .plugin-add-url input[type=url] { flex: 1 1 280px; width: auto; }
 .plugin-add-url .plugin-folder { flex: 0 1 160px; width: auto; }
+
+/* the gateway paused or gone: a banner on top, the old figures greyed */
+.offline-banner { margin: 0 0 16px; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--border-strong);
+  background: var(--card-bg); font-size: 15px; line-height: 1.45; }
+.offline-banner strong { display: block; margin-bottom: 2px; }
+body.gateway-down main.container > :not(#offline-banner) { opacity: .45; filter: grayscale(1); }

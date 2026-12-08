@@ -39,3 +39,11 @@ def test_a_step_outside_the_plan_still_shows_and_the_last_message_skips_headings
     r.log("plugins/x/setup.sh --download")
     r.step("A")
     assert r.snapshot()["last"] == ""            # a new step starts without the last one's message
+
+
+def test_the_plan_carries_each_steps_size_for_the_time_left():
+    # owner's Mac test 2026-12-08: "noch etwa 2 Min., insgesamt noch etwa 12 Min." -- the page reckons it from the
+    # running step's pace and the sizes still to come
+    r = wizard.PageReport()
+    r.plan([("Python", 0), ("Whisper", 1.5), ("Iris", 5.5)])
+    assert [(s["label"], s["gb"]) for s in r.snapshot()["steps"]] == [("Python", 0), ("Whisper", 1.5), ("Iris", 5.5)]

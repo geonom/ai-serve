@@ -34,10 +34,17 @@ def test_launcher_is_where_the_plist_points():
     assert launcher.stat().st_mode & 0o111
 
 
-def test_launcher_hands_over_to_the_menu_bar_icon():
-    text = (Path(D.HERE) / "macos" / "launcher").read_text()
-    assert 'exec "$STATUS" --home "$DATA"' in text
-    assert "MacOS/ai-serve-status" in text
+def test_the_apps_own_program_is_the_icon_and_starts_the_launcher_as_its_child():
+    # owner's Mac test 2026-12-08: exec'd into from the launcher, the icon stayed invisible (5 of 5 starts); as a
+    # child or started apart, it showed. So the Swift program is the app (CFBundleExecutable "ai-serve") and starts
+    # the launcher; the launcher no longer execs anything.
+    launcher = (Path(D.HERE) / "macos" / "launcher").read_text()
+    assert "exec \"$STATUS\"" not in launcher and "ai-serve-status" not in launcher
+    build = (Path(D.HERE) / "build_dmg.py").read_text()
+    assert 'compile_status_item(arch, contents / "MacOS" / "ai-serve")' in build
+    assert 'contents / "MacOS" / "ai-serve-launch"' in build
+    swift = (Path(D.HERE) / "macos" / "StatusItem.swift").read_text()
+    assert "Contents/MacOS/ai-serve-launch" in swift and "func startLauncher()" in swift
     swift = (Path(D.HERE) / "macos" / "StatusItem.swift").read_text()
     assert "api/status" in swift and "api/gpu/status" in swift and "--once" in swift
 
@@ -103,7 +110,7 @@ def test_the_icon_shows_up_while_the_setup_runs_and_the_runner_checks_it():
     here = Path(__file__).resolve().parents[2]
     launcher = (here / "packaging/macos/launcher").read_text()
     setup = launcher[launcher.index('if [ ! -f .setup-done ]'):launcher.index("else", launcher.index('if [ ! -f .setup-done ]'))]
-    assert '"$STATUS" --home "$DATA" &' in setup and 'kill "$icon"' in setup     # started before, ended after the page
+    assert "trap 'kill \"$wiz\"" in setup              # stopped from outside: the page is told and withdraws its address
     swift = (here / "packaging/macos/StatusItem.swift").read_text()
     assert ".setup-url" in swift and ".setup-done" in swift and "Open the setup page" in swift
     wf = (here / ".github/workflows/macos-app.yml").read_text()
@@ -128,6 +135,7 @@ def test_one_icon_per_folder_a_clear_menu_and_a_word_on_translocation():
     assert '"ai-serve anhalten"' in swift and '"ai-serve beenden"), #selector(quitAll)' in swift
     assert "visible" in swift and "menu bar icon: created" in swift                  # app.log says if it shows
     launcher = (here / "packaging/macos/launcher").read_text()
-    assert "*/AppTranslocation/*)" in launcher and "Applications" in launcher
+    assert "*/AppTranslocation/*)" in launcher and "osascript" not in launcher   # logged; no dialog that was wrong
+    assert "func offerMove()" in swift and '"--noqtn"' in swift                  # the app offers to move itself
     wf = (here / ".github/workflows/macos-app.yml").read_text()
     assert 'grep -q "another one runs"' in wf

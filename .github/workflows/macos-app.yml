@@ -1,7 +1,7 @@
 # The Mac disk images (packaging/build_dmg.py) for Apple Silicon and Intel, built on GitHub's macOS runner, by hand
 # (Actions -> macos-app -> Run workflow) or for a pushed tag v*, whose release then carries them. Before upload, the Apple Silicon app is started from
-# its mounted image in a clean home: its setup page must answer and describe the machine, and the menu bar icon
-# (packaging/macos/StatusItem.swift) must read ai-serve's status and stay up.
+# its mounted image in a clean home: its setup page must answer and describe the machine, and the menu bar icon (the
+# app's own program, packaging/macos/StatusItem.swift, which starts the launcher) must read ai-serve's status and stay up.
 # Unsigned (ad hoc): macOS asks once, System Settings -> Privacy & Security -> "Open Anyway".
 name: macos-app
 
@@ -51,7 +51,7 @@ jobs:
           grep -q '"machine"' "$RUNNER_TEMP/state.json"
           # while the setup runs, the menu bar icon says so (its page's address lies in the folder for it)
           test -f "$AI_SERVE_HOME/.setup-url" && test "$(stat -f %Lp "$AI_SERVE_HOME/.setup-url")" = 600
-          "$mnt/ai-serve.app/Contents/MacOS/ai-serve-status" --once | tee "$RUNNER_TEMP/setup.txt"
+          "$mnt/ai-serve.app/Contents/MacOS/ai-serve" --once | tee "$RUNNER_TEMP/setup.txt"
           grep -q "being set up" "$RUNNER_TEMP/setup.txt"
           test -x "$AI_SERVE_HOME/bin/uv" && "$AI_SERVE_HOME/bin/uv" --version
           children="$(pgrep -P "$pid" || true)"   # the setup page's Python, started by the launcher
@@ -59,7 +59,7 @@ jobs:
           for _ in $(seq 20); do [ -f "$AI_SERVE_HOME/.setup-url" ] || break; sleep 0.5; done   # the page withdraws it
           test ! -f "$AI_SERVE_HOME/.setup-url"
           # the menu bar icon: no gateway runs here, so it must say so
-          "$mnt/ai-serve.app/Contents/MacOS/ai-serve-status" --once | tee "$RUNNER_TEMP/once.txt"
+          "$mnt/ai-serve.app/Contents/MacOS/ai-serve" --once | tee "$RUNNER_TEMP/once.txt"
           grep -q "ai-serve is not running" "$RUNNER_TEMP/once.txt"
           hdiutil detach -force "$mnt"
 
@@ -86,12 +86,12 @@ jobs:
       - name: Menu bar icon stays up
         run: |
           mnt="$(hdiutil attach -nobrowse -readonly dist/ai-serve-arm64.dmg | awk -F'\t' '/\/Volumes\//{print $NF}')"
-          "$mnt/ai-serve.app/Contents/MacOS/ai-serve-status" --home "$RUNNER_TEMP/home" &
+          "$mnt/ai-serve.app/Contents/MacOS/ai-serve" --no-launch --home "$RUNNER_TEMP/home" &
           pid=$!
           sleep 8
           kill -0 "$pid"
           # a second icon for the same folder ends at once (one per folder, whatever path it starts from)
-          "$mnt/ai-serve.app/Contents/MacOS/ai-serve-status" --home "$RUNNER_TEMP/home" > "$RUNNER_TEMP/second.txt" 2>&1 &
+          "$mnt/ai-serve.app/Contents/MacOS/ai-serve" --no-launch --home "$RUNNER_TEMP/home" > "$RUNNER_TEMP/second.txt" 2>&1 &
           second=$!
           sleep 3
           if kill -0 "$second" 2>/dev/null; then echo "a second icon still runs"; kill "$second"; exit 1; fi

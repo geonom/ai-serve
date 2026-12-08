@@ -101,9 +101,16 @@ def start(background: bool, open_page: bool = False) -> int:
 
 def stop(everything: bool) -> int:
     if not running():
-        print("ai-serve isn't running.")
-        (HERE / "kill.flag").unlink(missing_ok=True)
-        return 0
+        if not everything:
+            print("ai-serve isn't running.")
+            (HERE / "kill.flag").unlink(missing_ok=True)
+            return 0
+        # its apps and models may still run (a pause leaves them): only the gateway knows them, so it comes up for
+        # a moment to stop them (owner's Mac test 2026-12-08: "Quit" left Whisper and Iris running)
+        print("ai-serve isn't running -- starting it briefly to stop its apps and models.")
+        if start(background=True) != 0 or not running():
+            print("ai-serve didn't come up; its apps may still run -- see logs/launcher.log", file=sys.stderr)
+            return 1
     if everything:
         services = (call("/api/services") or {}).get("services", [])
         for svc in services:

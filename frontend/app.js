@@ -1829,6 +1829,25 @@ window.copyToClipboard = copyToClipboard;
 // ----------------------------------------------------
 // Global Polling loop
 // ----------------------------------------------------
+// the gateway gone (paused from the menu bar icon): a banner, and the old figures greyed (owner's Mac test 2026-12-08:
+// the page still said "machines online 1/1 · all reachable"). Two misses in a row, so one slow answer doesn't flash it.
+let statusMisses = 0;
+function showGatewayDown(down) {
+    const b = document.getElementById('offline-banner');
+    if (b) b.hidden = !down;
+    document.body.classList.toggle('gateway-down', down);
+}
+// the ComfyUI dot only where an image plugin brings ComfyUI (it showed on a Mac without it)
+let comfyCheckedAt = 0;
+async function checkComfyInstalled() {
+    if (Date.now() - comfyCheckedAt < 60000) return;
+    comfyCheckedAt = Date.now();
+    try {
+        const sv = await api('/api/services');
+        UI.statusComfyui.hidden = !(sv.services || []).some(s => s.id === 'comfyui');
+    } catch { /* keep it as it is */ }
+}
+
 async function pollSystemStatus() {
     try {
         // GPU status
@@ -1845,6 +1864,9 @@ async function pollSystemStatus() {
 
         // Update indicators
         UI.statusBackend.className = 'status-indicator online';
+        statusMisses = 0;
+        showGatewayDown(false);
+        checkComfyInstalled();
         
         // Check if ComfyUI is active
         const comfyInstance = statusData.instances.find(inst => inst.port === 8189);
@@ -1877,6 +1899,8 @@ async function pollSystemStatus() {
     } catch (err) {
         UI.statusBackend.className = 'status-indicator offline';
         UI.statusComfyui.className = 'status-indicator offline';
+        statusMisses += 1;
+        if (statusMisses >= 2) showGatewayDown(true);
         console.error('System status poll failed', err);
     }
 }

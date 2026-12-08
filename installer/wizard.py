@@ -46,12 +46,16 @@ class PageReport(S.Report):
         self.finished = []
         self.failed = set()
         self.planned = []
+        self.sizes = {}
         self.started = time.monotonic()
         self.last = ""
 
-    def plan(self, labels):
+    def plan(self, items):
+        """The steps to come: labels, or (label, GB it downloads) -- the page reckons the time left from them."""
         with self.lock:
-            self.planned = [x for x in labels if x]
+            pairs = [(x, 0) if isinstance(x, str) else (x[0], x[1] or 0) for x in items]
+            self.planned = [x for x, _ in pairs if x]
+            self.sizes = {x: gb for x, gb in pairs if x}
 
     def step(self, label):
         with self.lock:
@@ -90,7 +94,7 @@ class PageReport(S.Report):
                 if x == self.current:
                     return "now"
                 return "done" if x in self.finished else "wait"
-            steps = [{"label": x, "state": state(x)} for x in labels]
+            steps = [{"label": x, "state": state(x), "gb": self.sizes.get(x, 0)} for x in labels]
             now = [i for i, st in enumerate(steps) if st["state"] == "now"]
             return {"step": self.current, "offer": self.offer, "finished": list(self.finished), "steps": steps,
                     "position": [now[0] + 1, len(steps)] if now else None,
@@ -124,8 +128,8 @@ class Wizard:
     def install(self, ids):
         picked = [o for o in O.offers(self.machine) if o.id in ids]
         r = self.report
-        r.plan(([] if self.skip_core else ["ai-serve's Python environment"]) + ["llama.cpp for this machine"]
-               + [o.label for o in picked] + ["Starting ai-serve"])
+        r.plan(([] if self.skip_core else [("ai-serve's Python environment", 0.3)]) + [("llama.cpp for this machine", 0.1)]
+               + [(o.label, o.size_gb) for o in picked] + [("Starting ai-serve", 0)])
         try:
             if not self.skip_core:
                 S.core_environment(r)

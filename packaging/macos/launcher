@@ -1,5 +1,6 @@
 #!/bin/bash
-# ai-serve.app's start (Contents/MacOS/ai-serve), the Mac counterpart of packaging/linux/AppRun. First start: copies
+# ai-serve.app's start (Contents/MacOS/ai-serve-launch, started by the app's own program, packaging/macos/
+# StatusItem.swift, which is also the menu bar icon), the Mac counterpart of packaging/linux/AppRun. First start: copies
 # ai-serve into ~/Library/Application Support/ai-serve (AI_SERVE_HOME picks another place) and opens the setup page in
 # the browser. Later starts: run ai-serve there and open its dashboard. Then the app stays as a small icon in the menu
 # bar. A newer app replaces the code there and keeps everything else (settings, models, environments). Output goes to
@@ -17,19 +18,9 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 mkdir -p "$DATA/logs"
 [ -n "${AI_SERVE_APP_LOG_TO_TERMINAL:-}" ] || exec >>"$DATA/logs/app.log" 2>&1
 echo "--- $(date '+%Y-%m-%d %H:%M:%S') ai-serve.app from $APP"
-# started from the disk image or from a copy macOS didn't see moved (owner's Mac test 2026-12-08): macOS runs it from a
-# random read-only folder, and there its menu bar icon stayed invisible. ai-serve works, but says how to fix it.
-case "$APP" in
-    */AppTranslocation/*)
-        echo "translocated: macOS runs this app from $APP -- move ai-serve to Applications in the Finder and open it from there"
-        if [ -z "${AI_SERVE_APP_LOG_TO_TERMINAL:-}" ]; then
-            case "$(defaults read -g AppleLanguages 2>/dev/null | sed -n 2p)" in
-                *de*) msg='ai-serve läuft gerade aus einem Ersatzordner von macOS, dort fehlt sein Symbol in der Menüleiste. Bitte ai-serve im Finder in „Programme“ ziehen und von dort öffnen.' ;;
-                *) msg='macOS runs ai-serve from a stand-in folder right now, where its menu bar icon is missing. Please drag ai-serve into Applications in the Finder and open it from there.' ;;
-            esac
-            osascript -e "display dialog \"$msg\" buttons {\"OK\"} default button 1 with title \"ai-serve\"" >/dev/null 2>&1 &
-        fi ;;
-esac
+# started from the disk image or from a copy macOS didn't see moved: macOS runs it from a random read-only folder. That
+# works (everything below runs from ai-serve's own folder); the app offers to move itself to Applications.
+case "$APP" in */AppTranslocation/*) echo "translocated: macOS runs this app from $APP" ;; esac
 new="$(cat "$RES/ai-serve/.bundle")"
 old="$(cat "$DATA/.bundle" 2>/dev/null || true)"
 if [ "$new" != "$old" ]; then
@@ -44,17 +35,16 @@ if [ "$new" != "$old" ]; then
 fi
 export AI_SERVE_UV="$DATA/bin/uv"
 cd "$DATA"
-STATUS="$APP/MacOS/ai-serve-status"
-icon_wanted() { [ -x "$STATUS" ] && [ -z "${AI_SERVE_APP_NO_STATUS_ICON:-}" ]; }
 if [ ! -f .setup-done ]; then
-    # the icon already during the setup (owner's Mac test 2026-12-08: downloads take minutes, and a closed browser
-    # tab left nothing of ai-serve to see): it says "being set up" and offers the page again (installer/wizard.py
-    # .setup-url). It ends with the page; the icon below takes over.
-    icon=""
-    if icon_wanted; then "$STATUS" --home "$DATA" & icon=$!; fi
+    # the icon (the app's own program, this launcher's parent) says "being set up" meanwhile and offers the page again
+    # (installer/wizard.py .setup-url). Stopped from outside, the page is told, so it withdraws its address.
     # shellcheck disable=SC2086   # the test's extra arguments, split on purpose
-    "$RES/python/bin/python3" installer/wizard.py ${AI_SERVE_APP_WIZARD_ARGS:-} || true
-    if [ -n "$icon" ]; then kill "$icon" 2>/dev/null || true; fi
+    "$RES/python/bin/python3" installer/wizard.py ${AI_SERVE_APP_WIZARD_ARGS:-} &
+    wiz=$!
+    trap 'kill "$wiz" 2>/dev/null' TERM
+    wait "$wiz" || true
+    wait "$wiz" 2>/dev/null || true   # a TERM interrupts the first wait; the page ends after it
+    trap - TERM
     [ -f .setup-done ] || exit 0   # closed before the end: the next start shows the page again
 else
     if [ "$new" != "$old" ]; then   # new code: its requirements, and a restart if it runs
@@ -63,8 +53,4 @@ else
     fi
     ./ai-serve start -d --open || true   # didn't come up: the icon says so and offers Start
 fi
-# the icon in the menu bar (packaging/macos/StatusItem.swift) becomes this app's process: opening ai-serve again while
-# it runs opens the dashboard there
-if icon_wanted; then
-    exec "$STATUS" --home "$DATA"
-fi
+# done: the icon (this launcher's parent) stays

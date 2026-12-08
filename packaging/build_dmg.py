@@ -38,10 +38,12 @@ README = """\
 ai-serve -- local AI models and apps on your own computer
 
 1. Drag ai-serve onto Applications.
-2. Open it. The first time, macOS says it can't check the app (it isn't signed with an Apple Developer ID):
-   System Settings -> Privacy & Security -> scroll down -> "Open Anyway" next to ai-serve, then open it again.
-3. The setup page opens in your browser. Afterwards, opening ai-serve opens its dashboard.
-   A small icon in the menu bar (top right) shows whether ai-serve runs and what it is doing.
+2. Open it. The first time, macOS says it can't check the app (it isn't signed with an Apple Developer ID).
+   In that message, click "Done" WITH THE MOUSE -- don't press Enter: the blue button is "Move to Bin".
+   Then System Settings -> Privacy & Security -> scroll down -> "Open Anyway" next to "ai-serve.app was
+   blocked", and open it again. (Opened from somewhere else, ai-serve offers to move itself to Applications.)
+3. The setup page opens in your browser, then the dashboard. A small icon in the menu bar (top right) shows
+   whether ai-serve runs and what it is doing; there it can be paused and quit.
 
 ai-serve lives in ~/Library/Application Support/ai-serve (log: logs/app.log there).
 Plugins are fetched with git: if macOS offers to install the "command line developer tools", say yes.
@@ -51,10 +53,14 @@ Plugins are fetched with git: if macOS offers to install the "command line devel
 ai-serve -- lokale KI-Modelle und Apps auf dem eigenen Rechner
 
 1. ai-serve auf „Applications“ (Programme) ziehen.
-2. Öffnen. Beim ersten Mal meldet macOS, dass es die App nicht prüfen kann (keine Apple-Developer-Signatur):
-   Systemeinstellungen -> Datenschutz & Sicherheit -> nach unten -> bei „ai-serve.app wurde blockiert“ auf „Dennoch öffnen“ klicken, dann erneut öffnen.
-3. Die Einrichtungsseite öffnet sich im Browser. Danach öffnet ai-serve sein Dashboard.
-   Ein kleines Symbol oben rechts in der Menüleiste zeigt, ob ai-serve läuft und was es gerade tut.
+2. Öffnen. Beim ersten Mal meldet macOS, dass es die App nicht prüfen kann (keine Apple-Developer-Signatur).
+   In dieser Meldung MIT DER MAUS auf „Fertig“ klicken – nicht Enter drücken: Der blaue Knopf ist
+   „In den Papierkorb legen“.
+   Dann Systemeinstellungen -> Datenschutz & Sicherheit -> nach unten -> bei „ai-serve.app wurde blockiert“
+   auf „Dennoch öffnen“ klicken und erneut öffnen. (Von woanders geöffnet, bietet ai-serve an, sich nach
+   „Programme“ zu verschieben.)
+3. Die Einrichtungsseite öffnet sich im Browser, danach das Dashboard. Ein kleines Symbol oben rechts in der
+   Menüleiste zeigt, ob ai-serve läuft und was es gerade tut; dort lässt es sich anhalten und beenden.
 
 ai-serve liegt in ~/Library/Application Support/ai-serve (Protokoll: logs/app.log dort).
 Plugins werden mit git geholt: bietet macOS die „Befehlszeilen-Entwicklerwerkzeuge“ an, mit Ja bestätigen.
@@ -160,10 +166,12 @@ def build_app(tree: Path, arch: str, cache: Path, into: Path) -> tuple[Path, str
     rev = B.copy_tree(tree, res / "ai-serve")
     stamp = f"{rev} {datetime.datetime.now(datetime.timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
     (res / "ai-serve" / ".bundle").write_text(stamp + "\n")
-    launcher = contents / "MacOS" / "ai-serve"
+    # the app's own program is the menu bar icon (Swift); it starts the launcher as its child -- exec'd into from the
+    # launcher, its icon stayed invisible (owner's Mac test 2026-12-08)
+    launcher = contents / "MacOS" / "ai-serve-launch"
     shutil.copy2(HERE / "macos" / "launcher", launcher)
     launcher.chmod(0o755)
-    compile_status_item(arch, contents / "MacOS" / "ai-serve-status")
+    compile_status_item(arch, contents / "MacOS" / "ai-serve")
     icon = make_icns(HERE / "ai-serve.svg", res / "ai-serve.icns")
     (contents / "Info.plist").write_bytes(info_plist(version_of(tree), rev, icon))
     (contents / "PkgInfo").write_text("APPL????")

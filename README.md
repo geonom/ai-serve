@@ -24,7 +24,8 @@ the [release page](https://github.com/geonom/ai-serve/releases) -- `ai-serve-arm
 `ai-serve-x86_64.dmg` for Intel.
 
 1. Open the image and drag ai-serve onto Applications.
-2. Open it. The first time, macOS says it can't check the app: it isn't signed with an Apple Developer ID. Go to
+2. Open it. The first time, macOS says it can't check the app: it isn't signed with an Apple Developer ID. Click
+   "Done" in that message with the mouse -- don't press Enter, the blue default button is "Move to Bin". Go to
    System Settings → Privacy & Security, scroll down, click "Open Anyway" (on a German Mac „Dennoch öffnen“) next to
    "ai-serve.app was blocked", then open it again.
 3. The setup page opens in the browser: the same choices as `./install.sh` below. A small icon in the menu bar says

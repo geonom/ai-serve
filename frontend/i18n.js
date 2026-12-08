@@ -3,11 +3,22 @@
  *   static HTML               -> translated once at load: text nodes and placeholder/title/aria-label whose text is
  *                                a key, text-field values likewise, and elements marked data-i18n by their whole
  *                                (whitespace-normalised) innerHTML
- * The choice (EN | DE switcher, top right) is kept per browser; default English. Switching reloads the page. */
+ * The choice (EN | DE switcher, top right) is kept per browser; without one the browser's language decides, and
+ *   ?lang=de|en sets it (the setup page hands its choice over). Switching reloads the page. */
 (function () {
     const KEY = "ai-serve-lang";
     let lang = "en";
-    try { lang = localStorage.getItem(KEY) === "de" ? "de" : "en"; } catch (e) { /* storage blocked, or node (tests) */ }
+    // ?lang=de|en (the setup page hands its choice over, owner's Mac test 2026-12-08) is kept; without a kept choice
+    // the browser's language decides (a German Mac got English before)
+    try {
+        const asked = new URLSearchParams(location.search).get("lang");
+        if (asked === "de" || asked === "en") { lang = asked; try { localStorage.setItem(KEY, asked); } catch (e) { /* this page only */ } }
+        else {
+            let kept = null;
+            try { kept = localStorage.getItem(KEY); } catch (e) { /* storage blocked */ }
+            lang = kept ? (kept === "de" ? "de" : "en") : ((navigator.language || "").slice(0, 2) === "de" ? "de" : "en");
+        }
+    } catch (e) { /* node (tests): English */ }
     const DE = {};
     const norm = (s) => s.replace(/\s+/g, " ").trim();
     const fill = (s, vars) => vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : s;

@@ -29,6 +29,10 @@ const DE = {
   'about {done} of {total} GB so far': 'bisher etwa {done} von {total} GB',
   'running for {t}': 'läuft seit {t}',
   'not set up': 'nicht eingerichtet',
+  'less than a minute': 'weniger als eine Minute',
+  'about {n} min': 'etwa {n} Min.',
+  '{a} left here, {b} in all': 'noch {a} hier, insgesamt noch {b}',
+  '{a} left': 'noch {a}',
   // offers (installer/offers.py)
   'Language model Gemma 4 12B (also reads images)': 'Sprachmodell Gemma 4 12B (liest auch Bilder)',
   'Language model Gemma 4 E4B (also reads images)': 'Sprachmodell Gemma 4 E4B (liest auch Bilder)',
@@ -150,6 +154,7 @@ async function api(path, body) {
 let state = null;
 let built = false;
 let ended = false;
+let autoOpened = false;
 
 function translateStatic() {
   document.documentElement.lang = lang;
@@ -239,6 +244,18 @@ function since(sec) {
 }
 const gb1 = (bytes) => gb(Math.round(bytes / 1e8) / 10);
 
+// the time left at the running step's pace: for this step, and with the sizes of the steps still waiting
+function timeLeft(j, bar) {
+  const secs = j.elapsed || 0;
+  if (!bar || secs < 15 || bar.done <= 0) return '';
+  const rate = bar.done / secs;
+  const here = Math.max(0, bar.total - bar.done) / rate;
+  const waiting = (j.steps || []).filter((s) => s.state === 'wait').reduce((n, s) => n + (s.gb || 0) * 1e9, 0) / rate;
+  const words = (s) => (s < 60 ? tx('less than a minute') : tx('about {n} min', { n: Math.round(s / 60) }));
+  return waiting > 60 ? tx('{a} left here, {b} in all', { a: words(here), b: words(here + waiting) })
+    : tx('{a} left', { a: words(here) });
+}
+
 // every step of the plan with its state; the running one with a bar (measured, or estimated from what lands on the
 // disk for a plugin's own downloads; else one that only shows it moves), how long it runs and its last message
 function showWork() {
@@ -276,8 +293,11 @@ function showWork() {
       meta.className = 'meta muted';
       let text = '';
       if (bar && bar.estimated) text = tx('about {done} of {total} GB so far', { done: gb1(bar.done), total: gb1(bar.total) });
-      else if (bar) text = `${bar.label} · ${tx('{done} of {total} MB', { done: bar.done >> 20, total: bar.total >> 20 })}`;
+      // not `>> 20`: JavaScript shifts 32-bit numbers, 6.7 GB came out as "-1787 MB" (owner's Mac test)
+      else if (bar) text = `${bar.label} · ${tx('{done} of {total} MB', { done: Math.floor(bar.done / 1048576), total: Math.floor(bar.total / 1048576) })}`;
       text += (text ? ' · ' : '') + tx('running for {t}', { t: since(j.elapsed || 0) });
+      const left = timeLeft(j, bar);
+      if (left) text += ' · ' + left;
       meta.textContent = text;
       box.append(track, meta);
       if (j.last) {
@@ -313,6 +333,10 @@ function render() {
   $('done').hidden = j !== 'done';
   $('go').disabled = j === 'running';
   if (!$('work').hidden) showWork();
+  if (j === 'done' && state.gateway.running && !autoOpened) {   // done: the dashboard opens by itself
+    autoOpened = true;
+    setTimeout(openDashboard, 1500);
+  }
 }
 
 async function poll() {
@@ -341,12 +365,14 @@ $('go').addEventListener('click', async () => {
   }
 });
 $('retry').addEventListener('click', () => { showingChoice = true; render(); });
-$('open').addEventListener('click', async () => {
+// the dashboard in this page's language (it can't read this page's choice: another address, another storage)
+async function openDashboard() {
   const url = state.gateway.url;
   try { await api('/api/finish', {}); } catch (e) { /* the dashboard opens anyway */ }
   ended = true;
-  location.href = url;
-});
+  location.href = url + (url.includes('?') ? '&' : '?') + 'lang=' + lang;
+}
+$('open').addEventListener('click', openDashboard);
 for (const b of document.querySelectorAll('[data-lang]')) {
   b.addEventListener('click', () => {
     lang = b.dataset.lang;

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import signal
 import sys
 import threading
 import time
@@ -26,6 +28,7 @@ from installer import steps as S  # noqa: E402
 from installer import wizard_rules as W  # noqa: E402
 
 SETUP_DONE = HERE / ".setup-done"   # written after a successful run
+SETUP_URL = HERE / ".setup-url"     # the page's address while it runs (for the Mac's menu bar icon), this user only
 PAGE_DIR = Path(__file__).resolve().parent / "wizard_page"
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 
@@ -179,11 +182,30 @@ def handler_for(wiz: Wizard, port_box: list):
     return Handler
 
 
+def announce(url: str, path: Path = SETUP_URL) -> None:
+    """The page's address with its token, readable by this user only (a leftover file is narrowed first)."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.fchmod(fd, 0o600)
+        os.write(fd, (url + "\n").encode())
+    finally:
+        os.close(fd)
+
+
+def withdraw(path: Path = SETUP_URL) -> None:
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        pass
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="ai-serve's graphical setup")
     ap.add_argument("--no-browser", action="store_true", help="only print the address")
     ap.add_argument("--skip-core", action="store_true", help="ai-serve's own environment exists already")
+    ap.add_argument("--url-file", type=Path, default=SETUP_URL, help=argparse.SUPPRESS)   # tests
     a = ap.parse_args(argv)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))   # stopped from outside: still withdraw the address
     wiz = Wizard(skip_core=a.skip_core)
     port_box = [0]
     srv = ThreadingHTTPServer(("127.0.0.1", 0), handler_for(wiz, port_box))
@@ -191,14 +213,17 @@ def main(argv=None) -> int:
     url = f"http://127.0.0.1:{port_box[0]}/#t={wiz.token}"
     print(f"ai-serve setup: {url}", flush=True)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    if not a.no_browser:
-        webbrowser.open(url)
+    announce(url, a.url_file)
     try:
+        if not a.no_browser:
+            webbrowser.open(url)
         while not wiz.closing.wait(1):
             pass
         time.sleep(1)   # let the last answer reach the page
     except KeyboardInterrupt:
         pass
+    finally:
+        withdraw(a.url_file)
     srv.shutdown()
     return 0
 

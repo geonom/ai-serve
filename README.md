@@ -25,10 +25,11 @@ the [release page](https://github.com/geonom/ai-serve/releases) -- `ai-serve-arm
 
 1. Open the image and drag ai-serve onto Applications.
 2. Open it. The first time, macOS says it can't check the app: it isn't signed with an Apple Developer ID. Go to
-   System Settings → Privacy & Security, scroll down, click "Open Anyway" next to ai-serve, then open it again.
-3. The setup page opens in the browser: the same choices as `./install.sh` below. Afterwards, opening ai-serve opens
-   its dashboard. A small icon in the menu bar shows whether ai-serve runs and what it is doing, and starts or stops
-   it.
+   System Settings → Privacy & Security, scroll down, click "Open Anyway" (on a German Mac „Dennoch öffnen“) next to
+   "ai-serve.app was blocked", then open it again.
+3. The setup page opens in the browser: the same choices as `./install.sh` below. A small icon in the menu bar says
+   that ai-serve is being set up and opens the page again if its tab was closed. Afterwards, opening ai-serve opens
+   its dashboard, and the icon shows whether ai-serve runs and what it is doing, and starts or stops it.
 
 Everything lives in `~/Library/Application Support/ai-serve` (log: `logs/app.log` there). Plugins are fetched with
 git: when macOS offers the "command line developer tools", say yes. So far the image has been built and started only

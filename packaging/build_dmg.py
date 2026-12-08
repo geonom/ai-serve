@@ -31,7 +31,7 @@ sys.path.insert(0, str(HERE))
 import build_appimage as B  # noqa: E402   asset/get/unpack/copy_tree, the same pinned uv and Python
 
 TRIPLES = {"arm64": "aarch64-apple-darwin", "x86_64": "x86_64-apple-darwin"}
-BUNDLE_ID = "io.github.owner.ai-serve"
+BUNDLE_ID = "io.github.geonom.ai-serve"
 MIN_MACOS = "11.0"
 
 README = """\
@@ -50,14 +50,14 @@ Plugins are fetched with git: if macOS offers to install the "command line devel
 
 ai-serve -- lokale KI-Modelle und Apps auf dem eigenen Rechner
 
-1. ai-serve auf "Applications" (Programme) ziehen.
-2. Oeffnen. Beim ersten Mal meldet macOS, dass es die App nicht pruefen kann (keine Apple-Developer-Signatur):
-   Systemeinstellungen -> Datenschutz & Sicherheit -> nach unten -> bei ai-serve "Trotzdem oeffnen", dann erneut oeffnen.
-3. Die Einrichtungsseite oeffnet sich im Browser. Danach oeffnet ai-serve sein Dashboard.
-   Ein kleines Symbol oben rechts in der Menueleiste zeigt, ob ai-serve laeuft und was es gerade tut.
+1. ai-serve auf „Applications“ (Programme) ziehen.
+2. Öffnen. Beim ersten Mal meldet macOS, dass es die App nicht prüfen kann (keine Apple-Developer-Signatur):
+   Systemeinstellungen -> Datenschutz & Sicherheit -> nach unten -> bei „ai-serve.app wurde blockiert“ auf „Dennoch öffnen“ klicken, dann erneut öffnen.
+3. Die Einrichtungsseite öffnet sich im Browser. Danach öffnet ai-serve sein Dashboard.
+   Ein kleines Symbol oben rechts in der Menüleiste zeigt, ob ai-serve läuft und was es gerade tut.
 
 ai-serve liegt in ~/Library/Application Support/ai-serve (Protokoll: logs/app.log dort).
-Plugins werden mit git geholt: bietet macOS die "Befehlszeilen-Entwicklerwerkzeuge" an, mit Ja bestaetigen.
+Plugins werden mit git geholt: bietet macOS die „Befehlszeilen-Entwicklerwerkzeuge“ an, mit Ja bestätigen.
 """
 
 
@@ -78,6 +78,11 @@ def create_image(cmd, run=subprocess.run, sleep=None) -> None:
                 raise
             print(f"hdiutil failed, trying again in 10 s ({i + 2}/{IMAGE_TRIES})", flush=True)
             sleep(10)
+
+
+def readme_bytes() -> bytes:
+    """The image's read-me as UTF-8 with a byte order mark, so TextEdit and Quick Look don't guess another encoding."""
+    return b"\xef\xbb\xbf" + README.encode("utf-8")
 
 
 def version_of(tree: Path) -> str:
@@ -201,7 +206,7 @@ def main(argv=None) -> int:
         subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(app)], check=True)
         subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
         os.symlink("/Applications", stage / "Applications")
-        (stage / "Read me first.txt").write_text(README, encoding="utf-8")
+        (stage / "Read me first.txt").write_bytes(readme_bytes())
         target = out / f"ai-serve-{a.arch}.dmg"
         create_image(["hdiutil", "create", "-volname", "ai-serve", "-srcfolder", str(stage), "-fs", "HFS+",
                       "-format", "UDZO", "-ov", str(target)])

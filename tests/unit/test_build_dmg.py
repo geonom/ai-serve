@@ -79,3 +79,32 @@ def test_a_busy_disk_image_tool_is_asked_again_and_gives_up_after_a_few_tries():
     with pytest.raises(subprocess.CalledProcessError):
         D.create_image(["hdiutil", "create", "x"], run=never, sleep=lambda s: None)
     assert len(calls) == D.IMAGE_TRIES
+
+
+def test_the_public_export_keeps_the_apps_own_bundle_id():
+    # owner 2026-12-08: the public image's app was called io.github.owner.ai-serve -- the export turned the GitHub
+    # name into its stand-in; the bundle id names the public repository's owner and must stay
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    import make_public
+    assert D.BUNDLE_ID == "io.github.geonom.ai-serve"
+    assert any(k in D.BUNDLE_ID for k in make_public.KEEP)
+
+
+def test_the_read_me_in_the_image_is_german_with_its_umlauts_and_says_it_is_utf8():
+    # owner 2026-12-08: "Oeffnen", "pruefen" -- written without umlauts; a byte order mark lets TextEdit and Quick
+    # Look read the file as UTF-8
+    text = D.README
+    assert "Öffnen" in text and "prüfen" in text and "Oeffnen" not in text and "pruefen" not in text
+    assert D.readme_bytes().startswith(b"\xef\xbb\xbf") and D.readme_bytes()[3:].decode("utf-8") == text
+
+
+def test_the_icon_shows_up_while_the_setup_runs_and_the_runner_checks_it():
+    # owner's Mac test 2026-12-08: during the setup's downloads there was no icon, and a closed tab left nothing
+    here = Path(__file__).resolve().parents[2]
+    launcher = (here / "packaging/macos/launcher").read_text()
+    setup = launcher[launcher.index('if [ ! -f .setup-done ]'):launcher.index("else", launcher.index('if [ ! -f .setup-done ]'))]
+    assert '"$STATUS" --home "$DATA" &' in setup and 'kill "$icon"' in setup     # started before, ended after the page
+    swift = (here / "packaging/macos/StatusItem.swift").read_text()
+    assert ".setup-url" in swift and ".setup-done" in swift and "Open the setup page" in swift
+    wf = (here / ".github/workflows/macos-app.yml").read_text()
+    assert 'grep -q "being set up"' in wf and 'test ! -f "$AI_SERVE_HOME/.setup-url"' in wf

@@ -42,6 +42,18 @@ const DE = {
     'Bilder aus Beschreibungen in etwa 5–15 s; englische Schrift im Bild wird sauber, deutsche nicht',
   'Editing by instruction, style transfer (Qwen-Image-Edit 2511), FLUX.2 [klein] 4B, Z-Image Turbo; MOSS-Image (text in images, positions) as a later download':
     'Bearbeiten nach Anweisung, Stil übertragen (Qwen-Image-Edit 2511), FLUX.2 [klein] 4B, Z-Image Turbo; MOSS-Image (Text im Bild, Positionen) als späterer Download',
+  'Faces and objects in photos (vision)': 'Gesichter und Gegenstände in Fotos (vision)',
+  'Finds faces (YuNet) and tells them apart (AuraFace), finds objects -- /v1/vision/analyze':
+    'Findet Gesichter (YuNet) und unterscheidet sie (AuraFace), findet Gegenstände – /v1/vision/analyze',
+  'only needed for face and object analysis -- add it any time':
+    'nur für die Analyse von Gesichtern und Gegenständen nötig – lässt sich jederzeit ergänzen',
+  'Z-Image runs on a Mac (tried on an M5 Pro), editing is untried there; Iris makes images from text faster':
+    'Z-Image läuft auf einem Mac (erprobt auf einem M5 Pro), Bearbeiten ist dort unerprobt; Iris macht Bilder aus Text schneller',
+  // licences with words in them (the names stay as they are)
+  'Apache-2.0 (models), GPL-3.0 (ComfyUI)': 'Apache-2.0 (Modelle), GPL-3.0 (ComfyUI)',
+  'Apache-2.0 / MIT (models)': 'Apache-2.0 / MIT (Modelle)',
+  'Gemma Terms of Use (commercial use allowed)': 'Gemma-Nutzungsbedingungen (kommerzielle Nutzung erlaubt)',
+  'MIT (plugin, voices) / GPL-3.0 (Piper, run as its own program)': 'MIT (Plugin, Stimmen) / GPL-3.0 (Piper, läuft als eigenes Programm)',
   'Z-Image Turbo, editing from up to four images (FLUX.2 [klein] 4B); Qwen-Image-Edit 2511 and MOSS-Image as later downloads':
     'Z-Image Turbo, Bearbeiten aus bis zu vier Bildern (FLUX.2 [klein] 4B); Qwen-Image-Edit 2511 und MOSS-Image als spätere Downloads',
 };
@@ -76,6 +88,9 @@ const DE_PATTERNS = [
   [/^needs an NVIDIA GPU with ~8 GB(?:, ([\d.]+) GB on the GPU here)?$/,
     (m, g) => 'braucht eine NVIDIA-Grafikkarte mit etwa 8 GB' + (g ? `, hier ${g} GB` : '')],
   [/^too slow on the CPU$/, 'zu langsam auf dem Prozessor'],
+  [/^fast on the CPU, leaves the (\d+) GB to the language model$/, 'schnell auf dem Prozessor, lässt die $1 GB dem Sprachmodell'],
+  [/^with (\d+) GB of memory Chatterbox \(~3 GB through MLX\) would push the language model out -- Piper is suggested instead$/,
+    'mit $1 GB Arbeitsspeicher würde Chatterbox (etwa 3 GB über MLX) das Sprachmodell verdrängen – deshalb wird Piper vorgeschlagen'],
   [/^fast images from text(?: \(([\d.]+) GB on the GPU\))?$/, (m, g) => 'schnelle Bilder aus Text' + (g ? ` (${g} GB auf der Grafikkarte)` : '')],
   [/^Z-Image in ComfyUI \(image editing\) already makes images from text$/, 'Z-Image in ComfyUI (Bildbearbeitung) macht schon Bilder aus Text'],
   [/^not enough disk space: (\d+) GB free, ~([\d.]+) GB needed after the rest \(and (\d+) GB kept free\)$/,
@@ -186,7 +201,7 @@ function buildChoice() {
     what.textContent = tx(o.what);
     const why = document.createElement('p');
     why.className = 'sub';
-    why.textContent = `${o.suggested ? '→ ' : ''}${tx(o.why)} · ${tx('licence {l}', { l: o.license })}`;
+    why.textContent = `${o.suggested ? '→ ' : ''}${tx(o.why)} · ${tx('licence {l}', { l: (lang === 'de' && DE[o.license]) || o.license })}`;
     li.append(label, what, why);
     ul.append(li);
   }

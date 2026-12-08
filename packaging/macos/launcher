@@ -27,9 +27,17 @@ if [ "$new" != "$old" ]; then
 fi
 export AI_SERVE_UV="$DATA/bin/uv"
 cd "$DATA"
+STATUS="$APP/MacOS/ai-serve-status"
+icon_wanted() { [ -x "$STATUS" ] && [ -z "${AI_SERVE_APP_NO_STATUS_ICON:-}" ]; }
 if [ ! -f .setup-done ]; then
+    # the icon already during the setup (owner's Mac test 2026-12-08: downloads take minutes, and a closed browser
+    # tab left nothing of ai-serve to see): it says "being set up" and offers the page again (installer/wizard.py
+    # .setup-url). It ends with the page; the icon below takes over.
+    icon=""
+    if icon_wanted; then "$STATUS" --home "$DATA" & icon=$!; fi
     # shellcheck disable=SC2086   # the test's extra arguments, split on purpose
-    "$RES/python/bin/python3" installer/wizard.py ${AI_SERVE_APP_WIZARD_ARGS:-}
+    "$RES/python/bin/python3" installer/wizard.py ${AI_SERVE_APP_WIZARD_ARGS:-} || true
+    if [ -n "$icon" ]; then kill "$icon" 2>/dev/null || true; fi
     [ -f .setup-done ] || exit 0   # closed before the end: the next start shows the page again
 else
     if [ "$new" != "$old" ]; then   # new code: its requirements, and a restart if it runs
@@ -40,7 +48,6 @@ else
 fi
 # the icon in the menu bar (packaging/macos/StatusItem.swift) becomes this app's process: opening ai-serve again while
 # it runs opens the dashboard there
-STATUS="$APP/MacOS/ai-serve-status"
-if [ -x "$STATUS" ] && [ -z "${AI_SERVE_APP_NO_STATUS_ICON:-}" ]; then
+if icon_wanted; then
     exec "$STATUS" --home "$DATA"
 fi

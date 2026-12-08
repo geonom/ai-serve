@@ -53,6 +53,18 @@ let port: Int = {
 
 let base = URL(string: "http://127.0.0.1:\(port)/")!
 
+/// While the setup runs (no .setup-done yet, installer/wizard.py's .setup-url there): its page's address, else nil.
+func setupPage() -> URL? {
+    if FileManager.default.fileExists(atPath: home.appendingPathComponent(".setup-done").path) { return nil }
+    guard let text = try? String(contentsOf: home.appendingPathComponent(".setup-url"), encoding: .utf8),
+          let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)),
+          url.host == "127.0.0.1" else { return nil }
+    return url
+}
+
+let settingUp = [t("ai-serve is being set up …", "ai-serve wird eingerichtet …"),
+                 t("The setup page shows how far it got", "Die Einrichtungsseite zeigt, wie weit es ist")]
+
 func fetchJSON(_ path: String, done: @escaping (Any?) -> Void) {
     let req = URLRequest(url: base.appendingPathComponent(path), cachePolicy: .reloadIgnoringLocalCacheData,
                          timeoutInterval: 3)
@@ -129,7 +141,7 @@ if CommandLine.arguments.contains("--once") {
     let done = DispatchSemaphore(value: 0)
     snapshot(on: .global()) { s in
         print("\(base) (\(home.path))")
-        lines(s, pending: nil).forEach { print($0) }
+        (setupPage() != nil ? settingUp : lines(s, pending: nil)).forEach { print($0) }
         done.signal()
     }
     done.wait()
@@ -162,7 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // ai-serve opened again while this runs: as the launcher does, the dashboard (started first when needed)
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        openDashboard()
+        if setupPage() != nil { openSetup() } else { openDashboard() }
         return false
     }
 
@@ -175,6 +187,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func show() {
         guard let button = item.button else { return }
+        if setupPage() != nil {
+            button.appearsDisabled = false
+            button.title = button.image == nil ? "ai" : ""
+            button.toolTip = settingUp.joined(separator: "\n")
+            return
+        }
         button.appearsDisabled = !snap.up && pending == nil
         if snap.generating {
             button.title = snap.tps > 0 ? String(format: " %.0f t/s", snap.tps) : " …"
@@ -186,6 +204,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        if setupPage() != nil {   // the setup runs: no start or stop now, only its page
+            for (n, line) in settingUp.enumerated() {
+                let mi = NSMenuItem(title: line, action: nil, keyEquivalent: "")
+                mi.isEnabled = false
+                if n == 0 { mi.attributedTitle = NSAttributedString(string: line, attributes: [.font: NSFont.boldSystemFont(ofSize: 0)]) }
+                menu.addItem(mi)
+            }
+            menu.addItem(.separator())
+            add(t("Open the setup page", "Einrichtungsseite öffnen"), #selector(openSetup), enabled: true)
+            menu.addItem(.separator())
+            add(t("Hide this icon", "Dieses Symbol ausblenden"), #selector(quit), enabled: true)
+            return
+        }
         for (n, line) in lines(snap, pending: pending).enumerated() {
             let mi = NSMenuItem(title: line, action: nil, keyEquivalent: "")
             mi.isEnabled = false
@@ -216,6 +247,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else if pending == nil {
             cli(["start", "-d", "--open"], t("ai-serve is starting …", "ai-serve startet …"))
         }
+    }
+
+    @objc func openSetup() {
+        if let url = setupPage() { NSWorkspace.shared.open(url) }
     }
 
     @objc func startServe() { cli(["start", "-d"], t("ai-serve is starting …", "ai-serve startet …")) }

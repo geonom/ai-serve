@@ -49,9 +49,15 @@ jobs:
           curl -fsS "$base/" | grep -qi "<html"
           curl -fsS -H "X-Setup-Token: $token" "$base/api/state" | tee "$RUNNER_TEMP/state.json"
           grep -q '"machine"' "$RUNNER_TEMP/state.json"
+          # while the setup runs, the menu bar icon says so (its page's address lies in the folder for it)
+          test -f "$AI_SERVE_HOME/.setup-url" && test "$(stat -f %Lp "$AI_SERVE_HOME/.setup-url")" = 600
+          "$mnt/ai-serve.app/Contents/MacOS/ai-serve-status" --once | tee "$RUNNER_TEMP/setup.txt"
+          grep -q "being set up" "$RUNNER_TEMP/setup.txt"
           test -x "$AI_SERVE_HOME/bin/uv" && "$AI_SERVE_HOME/bin/uv" --version
           children="$(pgrep -P "$pid" || true)"   # the setup page's Python, started by the launcher
           kill "$pid" $children || true
+          for _ in $(seq 20); do [ -f "$AI_SERVE_HOME/.setup-url" ] || break; sleep 0.5; done   # the page withdraws it
+          test ! -f "$AI_SERVE_HOME/.setup-url"
           # the menu bar icon: no gateway runs here, so it must say so
           "$mnt/ai-serve.app/Contents/MacOS/ai-serve-status" --once | tee "$RUNNER_TEMP/once.txt"
           grep -q "ai-serve is not running" "$RUNNER_TEMP/once.txt"

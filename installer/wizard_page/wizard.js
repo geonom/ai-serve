@@ -25,6 +25,10 @@ const DE = {
   "ai-serve's Python environment": 'Die Python-Umgebung von ai-serve',
   'llama.cpp for this machine': 'llama.cpp für diesen Rechner',
   '{done} of {total} MB': '{done} von {total} MB',
+  'Step {n} of {total}': 'Schritt {n} von {total}',
+  'about {done} of {total} GB so far': 'bisher etwa {done} von {total} GB',
+  'running for {t}': 'läuft seit {t}',
+  'not set up': 'nicht eingerichtet',
   // offers (installer/offers.py)
   'Language model Gemma 4 12B (also reads images)': 'Sprachmodell Gemma 4 12B (liest auch Bilder)',
   'Language model Gemma 4 E4B (also reads images)': 'Sprachmodell Gemma 4 E4B (liest auch Bilder)',
@@ -229,27 +233,62 @@ function showTotal() {
   $('total').textContent = text;
 }
 
+function since(sec) {
+  const m = Math.floor(sec / 60);
+  return m ? `${m}:${String(sec % 60).padStart(2, '0')} min` : `${sec} s`;
+}
+const gb1 = (bytes) => gb(Math.round(bytes / 1e8) / 10);
+
+// every step of the plan with its state; the running one with a bar (measured, or estimated from what lands on the
+// disk for a plugin's own downloads; else one that only shows it moves), how long it runs and its last message
 function showWork() {
   const j = state.job;
+  const running = j.state === 'running';
+  $('position').textContent = running && j.position ? tx('Step {n} of {total}', { n: j.position[0], total: j.position[1] }) : '';
   const steps = $('steps');
   steps.replaceChildren();
-  for (const s of j.finished.filter(Boolean)) {
+  for (const s of j.steps || []) {
     const li = document.createElement('li');
-    li.className = 'done';
-    li.textContent = tx(s);
+    li.className = s.state === 'now' && !running ? 'done' : s.state;
+    const icon = document.createElement('span');
+    icon.className = 'icon';
+    icon.setAttribute('aria-hidden', 'true');
+    const name = document.createElement('span');
+    name.textContent = tx(s.label);
+    li.append(icon, name);
+    if (s.state === 'failed') {
+      const note = document.createElement('span');
+      note.className = 'muted';
+      note.textContent = ' · ' + tx('not set up');
+      li.append(note);
+    }
+    if (s.state === 'now' && running) {
+      const box = document.createElement('div');
+      box.className = 'now-box';
+      const bar = j.bar && j.bar.total ? j.bar : null;
+      const track = document.createElement('div');
+      track.className = bar ? 'track' : 'track busy';
+      const fill = document.createElement('div');
+      fill.className = 'fill';
+      if (bar) fill.style.width = `${Math.min(100, (bar.done * 100) / bar.total)}%`;
+      track.append(fill);
+      const meta = document.createElement('p');
+      meta.className = 'meta muted';
+      let text = '';
+      if (bar && bar.estimated) text = tx('about {done} of {total} GB so far', { done: gb1(bar.done), total: gb1(bar.total) });
+      else if (bar) text = `${bar.label} · ${tx('{done} of {total} MB', { done: bar.done >> 20, total: bar.total >> 20 })}`;
+      text += (text ? ' · ' : '') + tx('running for {t}', { t: since(j.elapsed || 0) });
+      meta.textContent = text;
+      box.append(track, meta);
+      if (j.last) {
+        const last = document.createElement('p');
+        last.className = 'last muted';
+        last.textContent = j.last;
+        box.append(last);
+      }
+      li.append(box);
+    }
     steps.append(li);
-  }
-  if (j.step) {
-    const li = document.createElement('li');
-    li.className = j.state === 'running' ? 'now' : '';
-    li.textContent = tx(j.step);
-    steps.append(li);
-  }
-  const bar = j.state === 'running' && j.bar && j.bar.total ? j.bar : null;
-  $('bar').hidden = !bar;
-  if (bar) {
-    document.querySelector('#bar .fill').style.width = `${Math.min(100, (bar.done * 100) / bar.total)}%`;
-    $('bar-text').textContent = `${bar.label} · ${tx('{done} of {total} MB', { done: bar.done >> 20, total: bar.total >> 20 })}`;
   }
   $('failed').hidden = j.state !== 'failed';
   $('retry-row').hidden = j.state !== 'failed';

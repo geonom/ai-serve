@@ -8,11 +8,28 @@ set -euo pipefail
 APP="$(cd "$(dirname "$0")/.." && pwd -P)"   # .../ai-serve.app/Contents (a translocated copy works the same)
 RES="$APP/Resources"
 DATA="${AI_SERVE_HOME:-$HOME/Library/Application Support/ai-serve}"
+# what plugins download through Hugging Face or torch stays in ai-serve's folder, so deleting ai-serve deletes it too
+# (owner's Mac test 2026-12-08: Whisper's model landed in ~/.cache); a cache set beforehand is used as it is
+export HF_HOME="${HF_HOME:-$DATA/cache/huggingface}"
+export TORCH_HOME="${TORCH_HOME:-$DATA/cache/torch}"
 # Finder starts apps with PATH=/usr/bin:/bin:/usr/sbin:/sbin -- Homebrew's tools (ffmpeg, a newer git) live elsewhere
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 mkdir -p "$DATA/logs"
 [ -n "${AI_SERVE_APP_LOG_TO_TERMINAL:-}" ] || exec >>"$DATA/logs/app.log" 2>&1
 echo "--- $(date '+%Y-%m-%d %H:%M:%S') ai-serve.app from $APP"
+# started from the disk image or from a copy macOS didn't see moved (owner's Mac test 2026-12-08): macOS runs it from a
+# random read-only folder, and there its menu bar icon stayed invisible. ai-serve works, but says how to fix it.
+case "$APP" in
+    */AppTranslocation/*)
+        echo "translocated: macOS runs this app from $APP -- move ai-serve to Applications in the Finder and open it from there"
+        if [ -z "${AI_SERVE_APP_LOG_TO_TERMINAL:-}" ]; then
+            case "$(defaults read -g AppleLanguages 2>/dev/null | sed -n 2p)" in
+                *de*) msg='ai-serve läuft gerade aus einem Ersatzordner von macOS, dort fehlt sein Symbol in der Menüleiste. Bitte ai-serve im Finder in „Programme“ ziehen und von dort öffnen.' ;;
+                *) msg='macOS runs ai-serve from a stand-in folder right now, where its menu bar icon is missing. Please drag ai-serve into Applications in the Finder and open it from there.' ;;
+            esac
+            osascript -e "display dialog \"$msg\" buttons {\"OK\"} default button 1 with title \"ai-serve\"" >/dev/null 2>&1 &
+        fi ;;
+esac
 new="$(cat "$RES/ai-serve/.bundle")"
 old="$(cat "$DATA/.bundle" 2>/dev/null || true)"
 if [ "$new" != "$old" ]; then

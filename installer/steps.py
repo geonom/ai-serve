@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import os
 import shutil
+import stat
 import subprocess
+import threading
 import sys
 from pathlib import Path
 from typing import Callable, List, Optional
@@ -26,11 +28,18 @@ class Report:
     def log(self, text: str) -> None:
         print(text, flush=True)
 
-    def progress(self, label: str, done: int, total: int) -> None:
+    def progress(self, label: str, done: int, total: int, estimated: bool = False) -> None:
+        """`estimated`: bytes that landed in the folders a plugin's setup writes to, against the offer's size -- a
+        plugin's own downloads report nothing we could read (faster_whisper hides its bar)."""
         if total:
-            print(f"\r  {label}: {done >> 20} / {total >> 20} MB ({done * 100 // total} %)", end="", flush=True)
-            if done >= total:
+            about = "about " if estimated else ""
+            print(f"\r  {label}: {about}{done >> 20} / {total >> 20} MB ({done * 100 // total} %)", end="", flush=True)
+            if done >= total and not estimated:
                 print()
+
+    def fail(self, label: str, msg: str) -> None:
+        """An offer that didn't install (the others go on)."""
+        self.log(f"!! {label}: {msg}")
 
 
 def venv_python() -> Path:
@@ -45,14 +54,73 @@ def find_uv() -> Optional[str]:
     return shutil.which("uv")
 
 
-def run(cmd: List[str], cwd: Path, report: Report, env: Optional[dict] = None) -> None:
-    """A command with its output passed on line by line; CalledProcessError when it fails."""
+def run(cmd: List[str], cwd: Path, report: Report, env: Optional[dict] = None,
+        watch: Optional[Callable[[], None]] = None, every: float = 3.0) -> None:
+    """A command with its output passed on line by line; CalledProcessError when it fails. `watch` is called every
+    `every` seconds while it runs, and once at its end (an estimated progress bar, estimate())."""
     p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                          text=True, errors="replace", bufsize=1, env=env)
-    for line in p.stdout:
-        report.log(line.rstrip("\n"))
-    if p.wait() != 0:
-        raise subprocess.CalledProcessError(p.returncode, cmd)
+    stop = threading.Event()
+    if watch is not None:
+        def loop():
+            while not stop.wait(every):
+                watch()
+        threading.Thread(target=loop, daemon=True).start()
+    try:
+        for line in p.stdout:
+            report.log(line.rstrip("\n"))
+        code = p.wait()
+    finally:
+        stop.set()
+    if watch is not None:
+        watch()
+    if code != 0:
+        raise subprocess.CalledProcessError(code, cmd)
+
+
+def _size(path: Path) -> int:
+    """Bytes of the regular files below `path` (links not followed, so a cache's link to its blob counts once)."""
+    total = 0
+    for root, _dirs, files in os.walk(path):
+        for f in files:
+            try:
+                st = os.lstat(os.path.join(root, f))
+            except OSError:
+                continue
+            if stat.S_ISREG(st.st_mode):
+                total += st.st_size
+    return total
+
+
+class Growth:
+    """How many bytes landed in some folders since it was made (a folder made later counts from nothing)."""
+
+    def __init__(self, dirs: List[Path]):
+        self.dirs = [Path(d) for d in dirs]
+        self.base = sum(_size(d) for d in self.dirs)
+
+    def grown(self) -> int:
+        return max(0, sum(_size(d) for d in self.dirs) - self.base)
+
+
+def estimate(dirs: List[Path], progress: Callable[..., None], label: str, total: int) -> Callable[[], None]:
+    """A watch for run(): what landed in `dirs`, against what the offer said it downloads. More than announced moves
+    the end along, so the bar never shows 250 of 100."""
+    g = Growth(dirs)
+
+    def watch():
+        done = g.grown()
+        progress(label, done, max(total, done), estimated=True)
+    return watch
+
+
+def download_dirs(plugin_dir: Path) -> List[Path]:
+    """Where a plugin's setup puts what it downloads: its own folder, Hugging Face's cache and torch's."""
+    home = Path.home()
+    cache = Path(os.environ.get("XDG_CACHE_HOME") or home / ".cache")
+    hf = Path(os.environ.get("HF_HUB_CACHE") or Path(os.environ.get("HF_HOME") or cache / "huggingface") / "hub")
+    torch = Path(os.environ.get("TORCH_HOME") or cache / "torch")
+    return [plugin_dir, hf, torch]
 
 
 def core_environment(report: Report) -> None:
@@ -102,7 +170,11 @@ def setup_plugin(offer: O.Offer, report: Report) -> None:
     uv = find_uv()
     if uv:   # the plugins' setup scripts call `uv`; a bundled one is put first on their PATH
         env["PATH"] = os.path.dirname(uv) + os.pathsep + env.get("PATH", "")
-    run(["bash", str(d / script), *args], d, report, env)
+    progress = getattr(report, "progress", None)
+    watch = (estimate(download_dirs(d), progress, offer.label, int(offer.size_gb * 1e9))
+             if offer.size_gb and progress else None)
+    run(["bash", str(d / script), *args], d, report, env, watch=watch)
+    P.mark_set_up(d)   # ran through: no longer "downloaded, not set up yet" (as cli.py and the dashboard do)
 
 
 def install(picked: List[O.Offer], report: Report, skip_llamacpp: bool = False,
@@ -134,7 +206,7 @@ def install(picked: List[O.Offer], report: Report, skip_llamacpp: bool = False,
             done.append(o)
         except (Exception, SystemExit) as e:   # KeyboardInterrupt still stops everything
             msg = str(e) or type(e).__name__
-            report.log(f"!! {o.label}: {msg}")
+            report.fail(o.label, msg)
             failed.append((o, msg))
     text = ENV_FILE.read_text(encoding="utf-8") if ENV_FILE.exists() else \
         "# this machine's settings (ai-serve.example.env lists them all)\n"

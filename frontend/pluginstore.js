@@ -11,7 +11,7 @@ function pluginSize(gb) {
 
 const PLUGIN_STATE = () => ({
     installed: tx('installed'), missing: '', unsupported: tx('not for this system'),
-    not_set_up: tx('downloaded, not set up yet -- run its setup.sh, or delete its folder'),
+    not_set_up: tx('downloaded, but its setup did not finish -- delete its folder in plugins/ and install it again'),
     unpublished: tx('not published yet'),
 });
 

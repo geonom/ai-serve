@@ -148,6 +148,15 @@ if CommandLine.arguments.contains("--once") {
     exit(0)
 }
 
+/// One icon per ai-serve folder, whichever path it was started from (owner's Mac test 2026-12-08: opening the app
+/// again from a translocated copy started a second, invisible one): a lock on a file in the folder, held while it runs.
+func onlyOne() -> Bool {
+    let fd = open(home.appendingPathComponent(".status-icon.lock").path, O_CREAT | O_RDWR, 0o600)
+    if fd < 0 { return true }   // can't tell: rather an icon too many than none
+    if flock(fd, LOCK_EX | LOCK_NB) != 0 { close(fd); return false }
+    return true                 // the descriptor stays open, so the lock lasts as long as this process
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let menu = NSMenu()
@@ -170,6 +179,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         show()
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.refresh() }
+        // into logs/app.log (the launcher sends this process's output there): whether the icon really is in the menu bar
+        print("menu bar icon: created, button \(item.button != nil ? "yes" : "no"), from \(Bundle.main.bundlePath)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            let w = self?.item.button?.window
+            let seen = w.map { $0.occlusionState.contains(.visible) } ?? false
+            print("menu bar icon after 2 s: window \(w != nil ? "yes" : "no"), visible \(seen ? "yes" : "no")")
+        }
     }
 
     // ai-serve opened again while this runs: as the launcher does, the dashboard (started first when needed)
@@ -226,12 +242,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         add(t("Open dashboard", "Dashboard öffnen"), #selector(openDashboard), enabled: pending == nil)
         if snap.up {
-            add(t("Stop ai-serve", "ai-serve beenden"), #selector(stopServe), enabled: pending == nil)
+            // "beenden" read as "end the whole app, icon included"; this only pauses the gateway (owner's Mac test)
+            add(t("Pause ai-serve", "ai-serve anhalten"), #selector(stopServe), enabled: pending == nil)
         } else {
             add(t("Start ai-serve", "ai-serve starten"), #selector(startServe), enabled: pending == nil)
         }
         menu.addItem(.separator())
         add(t("Hide this icon", "Dieses Symbol ausblenden"), #selector(quit), enabled: true)
+        add(t("Quit ai-serve", "ai-serve beenden"), #selector(quitAll), enabled: pending == nil)
     }
 
     func add(_ title: String, _ action: Selector, enabled: Bool) {
@@ -259,8 +277,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func quit() { NSApp.terminate(nil) }
 
+    /// the gateway paused, then the icon gone: everything of ai-serve ends
+    @objc func quitAll() {
+        if !snap.up { NSApp.terminate(nil); return }
+        cli(["stop"], t("ai-serve is stopping …", "ai-serve wird beendet …")) { NSApp.terminate(nil) }
+    }
+
     /// ./ai-serve <args> in ai-serve's folder, its output into logs/app.log
-    func cli(_ args: [String], _ note: String) {
+    func cli(_ args: [String], _ note: String, then: (() -> Void)? = nil) {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/bash")
         p.arguments = [home.appendingPathComponent("ai-serve").path] + args
@@ -278,6 +302,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.async {
                 self?.pending = nil
                 self?.refresh()
+                then?()
             }
         }
         do {
@@ -290,6 +315,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 }
 
+setvbuf(stdout, nil, _IOLBF, 0)   // line by line into logs/app.log, not when the buffer happens to fill
+if !onlyOne() {
+    print("menu bar icon: another one runs for \(home.path) -- this one ends")
+    exit(0)
+}
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate

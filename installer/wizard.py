@@ -34,7 +34,8 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
 
 
 class PageReport(S.Report):
-    """Keeps what the steps report for the page: the current step, the last lines, one progress bar."""
+    """Keeps what the steps report for the page: the whole plan with each step's state (done / failed / now / wait),
+    how long the running step runs, its last message, one progress bar, and the last lines for "Details"."""
 
     def __init__(self):
         self.lock = threading.Lock()
@@ -43,25 +44,57 @@ class PageReport(S.Report):
         self.offer = ""
         self.bar = None
         self.finished = []
+        self.failed = set()
+        self.planned = []
+        self.started = time.monotonic()
+        self.last = ""
+
+    def plan(self, labels):
+        with self.lock:
+            self.planned = [x for x in labels if x]
 
     def step(self, label):
         with self.lock:
             if self.current:
                 self.finished.append(self.current)
-            self.current, self.bar = label, None
-            self.lines.append(f"== {label}")
+            self.current, self.bar, self.last = label, None, ""
+            self.started = time.monotonic()
+            if label:
+                self.lines.append(f"== {label}")
 
     def log(self, text):
         with self.lock:
             self.lines.append(text)
+            if self.current and text.strip() and not text.startswith("plugins/"):
+                self.last = text.strip()[:200]
 
-    def progress(self, label, done, total):
+    def progress(self, label, done, total, estimated=False):
         with self.lock:
-            self.bar = {"label": label, "done": done, "total": total}
+            self.bar = {"label": label, "done": done, "total": total, "estimated": bool(estimated)}
+
+    def fail(self, label, msg):
+        with self.lock:
+            self.failed.add(label)
+            self.lines.append(f"!! {label}: {msg}")
 
     def snapshot(self):
         with self.lock:
-            return {"step": self.current, "offer": self.offer, "finished": list(self.finished),
+            labels = list(self.planned)
+            for x in self.finished + [self.current]:
+                if x and x not in labels:
+                    labels.append(x)
+
+            def state(x):
+                if x in self.failed:
+                    return "failed"
+                if x == self.current:
+                    return "now"
+                return "done" if x in self.finished else "wait"
+            steps = [{"label": x, "state": state(x)} for x in labels]
+            now = [i for i, st in enumerate(steps) if st["state"] == "now"]
+            return {"step": self.current, "offer": self.offer, "finished": list(self.finished), "steps": steps,
+                    "position": [now[0] + 1, len(steps)] if now else None,
+                    "elapsed": int(time.monotonic() - self.started), "last": self.last,
                     "bar": self.bar, "log": list(self.lines)[-80:]}
 
 
@@ -91,6 +124,8 @@ class Wizard:
     def install(self, ids):
         picked = [o for o in O.offers(self.machine) if o.id in ids]
         r = self.report
+        r.plan(([] if self.skip_core else ["ai-serve's Python environment"]) + ["llama.cpp for this machine"]
+               + [o.label for o in picked] + ["Starting ai-serve"])
         try:
             if not self.skip_core:
                 S.core_environment(r)

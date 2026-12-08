@@ -90,5 +90,11 @@ jobs:
           pid=$!
           sleep 8
           kill -0 "$pid"
+          # a second icon for the same folder ends at once (one per folder, whatever path it starts from)
+          "$mnt/ai-serve.app/Contents/MacOS/ai-serve-status" --home "$RUNNER_TEMP/home" > "$RUNNER_TEMP/second.txt" 2>&1 &
+          second=$!
+          sleep 3
+          if kill -0 "$second" 2>/dev/null; then echo "a second icon still runs"; kill "$second"; exit 1; fi
+          grep -q "another one runs" "$RUNNER_TEMP/second.txt"
           kill "$pid"
           hdiutil detach -force "$mnt"

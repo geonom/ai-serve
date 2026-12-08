@@ -31,7 +31,8 @@ the [release page](https://github.com/geonom/ai-serve/releases) -- `ai-serve-arm
    that ai-serve is being set up and opens the page again if its tab was closed. Afterwards, opening ai-serve opens
    its dashboard, and the icon shows whether ai-serve runs and what it is doing, and starts or stops it.
 
-Everything lives in `~/Library/Application Support/ai-serve` (log: `logs/app.log` there). Plugins are fetched with
+Everything lives in `~/Library/Application Support/ai-serve` (log: `logs/app.log` there), also what the plugins
+download from Hugging Face or for torch (`cache/` there) -- deleting that folder removes all of it. Plugins are fetched with
 git: when macOS offers the "command line developer tools", say yes. So far the image has been built and started only
 on GitHub's macOS runner (the Apple Silicon one; the Intel one is built, not started) -- not yet on a real Mac.
 

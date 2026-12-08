@@ -34,7 +34,7 @@ def plugins(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(S.P, "add", lambda url, d, name: calls.append(("clone", url, name)) or (d / name).mkdir(parents=True))
     monkeypatch.setattr(S.P, "adopt", lambda url, folder, d: calls.append(("adopt", url, folder.name)))
-    monkeypatch.setattr(S, "run", lambda cmd, cwd, report, env=None: calls.append(("run", Path(cwd).name, cmd[1:])))
+    monkeypatch.setattr(S, "run", lambda cmd, cwd, report, env=None, **kw: calls.append(("run", Path(cwd).name, cmd[1:])))
     return tmp_path / "plugins", calls
 
 
@@ -64,3 +64,25 @@ def test_a_bundled_folder_without_its_code_is_adopted(plugins):
     S.setup_plugin(by_id()["image-comfyui"], R())
     assert calls[0] == ("adopt", "https://github.com/geonom/ai-serve-image", "image-serve")
     assert calls[1][:2] == ("run", "image-serve")
+
+
+def test_a_setup_that_ran_through_takes_the_not_set_up_mark_away(plugins, monkeypatch):
+    # owner's Mac test 2026-12-08: Piper, Iris and Whisper ran, but the dashboard called them "downloaded, not set up
+    # yet" -- the terminal and the dashboard took the mark away after setup.sh, the setup page didn't
+    root, calls = plugins
+    monkeypatch.setattr(S.P, "add", lambda url, d, name: (d / name).mkdir(parents=True) or S.P.mark_not_set_up(d / name))
+    S.setup_plugin(by_id()["stt-whisper"], R())
+    assert S.P.is_set_up(root / "ai-serve-stt")
+
+
+def test_a_setup_that_failed_keeps_the_mark(plugins, monkeypatch):
+    import subprocess
+    root, _ = plugins
+    monkeypatch.setattr(S.P, "add", lambda url, d, name: (d / name).mkdir(parents=True) or S.P.mark_not_set_up(d / name))
+
+    def broken(cmd, cwd, report, env=None, **kw):
+        raise subprocess.CalledProcessError(1, cmd)
+    monkeypatch.setattr(S, "run", broken)
+    with pytest.raises(subprocess.CalledProcessError):
+        S.setup_plugin(by_id()["stt-whisper"], R())
+    assert not S.P.is_set_up(root / "ai-serve-stt")

@@ -108,3 +108,26 @@ def test_the_icon_shows_up_while_the_setup_runs_and_the_runner_checks_it():
     assert ".setup-url" in swift and ".setup-done" in swift and "Open the setup page" in swift
     wf = (here / ".github/workflows/macos-app.yml").read_text()
     assert 'grep -q "being set up"' in wf and 'test ! -f "$AI_SERVE_HOME/.setup-url"' in wf
+
+
+def test_the_mac_app_keeps_downloaded_models_in_its_own_folder():
+    # owner's Mac test 2026-12-08: Whisper's 1.5 GB landed in ~/.cache/huggingface -- deleting ai-serve would have
+    # left it behind unseen. The app points Hugging Face's and torch's caches into its folder (one set beforehand wins)
+    launcher = (Path(__file__).resolve().parents[2] / "packaging/macos/launcher").read_text()
+    assert 'export HF_HOME="${HF_HOME:-$DATA/cache/huggingface}"' in launcher
+    assert 'export TORCH_HOME="${TORCH_HOME:-$DATA/cache/torch}"' in launcher
+    assert launcher.index("export HF_HOME") < launcher.index("installer/wizard.py")
+
+
+def test_one_icon_per_folder_a_clear_menu_and_a_word_on_translocation():
+    # owner's Mac test 2026-12-08: a second, invisible icon when opened again from a translocated copy; "beenden"
+    # only stopped the gateway; translocated, the icon stayed invisible
+    here = Path(__file__).resolve().parents[2]
+    swift = (here / "packaging/macos/StatusItem.swift").read_text()
+    assert ".status-icon.lock" in swift and "LOCK_EX | LOCK_NB" in swift
+    assert '"ai-serve anhalten"' in swift and '"ai-serve beenden"), #selector(quitAll)' in swift
+    assert "visible" in swift and "menu bar icon: created" in swift                  # app.log says if it shows
+    launcher = (here / "packaging/macos/launcher").read_text()
+    assert "*/AppTranslocation/*)" in launcher and "Applications" in launcher
+    wf = (here / ".github/workflows/macos-app.yml").read_text()
+    assert 'grep -q "another one runs"' in wf

@@ -40,3 +40,11 @@ def test_every_offer_text_has_its_german():
             if t and t not in keys and not any(p.search(t) for p in pats):
                 missing.add(t)
     assert not missing, "no German for:\n" + "\n".join(sorted(missing))
+
+
+def test_every_text_the_page_writes_itself_has_its_german():
+    keys, _ = _de()
+    used = set(re.findall(r"\btx\('((?:[^'\\]|\\.)*)'", JS)) | set(re.findall(r'\btx\("((?:[^"\\]|\\.)*)"', JS))
+    html = (Path(__file__).resolve().parents[2] / "installer/wizard_page/wizard.html").read_text(encoding="utf-8")
+    used |= set(re.findall(r'data-t="([^"]+)"', html))
+    assert not sorted(t for t in used if t not in keys)

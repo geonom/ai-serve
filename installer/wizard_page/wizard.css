@@ -36,14 +36,31 @@ button.primary { font: inherit; background: var(--accent); color: var(--accent-f
 button.primary:disabled { opacity: .5; cursor: default; }
 button#retry { font: inherit; background: none; border: 1px solid var(--line); color: inherit; border-radius: 6px;
                padding: .45rem 1rem; cursor: pointer; }
-ol#steps { padding-left: 1.4rem; }
-ol#steps li { margin: .3rem 0; }
+/* the plan: done ✓, failed ✗, running (a turning ring, its bar below), waiting ○ */
+ol#steps { list-style: none; padding-left: 0; }
+ol#steps li { margin: .45rem 0; padding-left: 1.6rem; position: relative; }
+ol#steps .icon { position: absolute; left: 0; top: .1rem; width: 1rem; text-align: center; }
 ol#steps li.done { color: var(--muted); }
-ol#steps li.done::marker { content: "✓  "; }
+ol#steps li.done .icon::before { content: "✓"; color: var(--accent); }
+ol#steps li.failed .icon::before { content: "✗"; color: var(--problem); }
+ol#steps li.wait { color: var(--muted); }
+ol#steps li.wait .icon::before { content: "○"; }
 ol#steps li.now { font-weight: 600; }
+ol#steps li.now .icon::before { content: ""; display: inline-block; width: .75rem; height: .75rem; border-radius: 50%;
+  border: 2px solid var(--track); border-top-color: var(--accent); animation: turn .9s linear infinite; }
+.now-box { font-weight: normal; margin: .4rem 0 .2rem; }
+.now-box .meta, .now-box .last { font-size: .9rem; margin: .3rem 0 0; }
+.now-box .last { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: ui-monospace, monospace;
+  font-size: .8rem; }
 .track { height: 6px; background: var(--track); border-radius: 3px; overflow: hidden; }
 .fill { height: 100%; width: 0; background: var(--accent); transition: width .4s; }
-#bar-text { font-size: .9rem; margin-top: .3rem; }
+.track.busy .fill { width: 30%; animation: slide 1.4s ease-in-out infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) {
+  ol#steps li.now .icon::before, .track.busy .fill { animation: none; }
+  .track.busy .fill { width: 100%; opacity: .35; }
+}
 details { margin-top: 1.5rem; }
 summary { color: var(--muted); cursor: pointer; }
 pre#log { white-space: pre-wrap; word-break: break-word; font-size: .8rem; max-height: 22rem; overflow: auto;

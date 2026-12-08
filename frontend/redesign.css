@@ -354,3 +354,6 @@ dialog.welcome::backdrop { background: rgba(10, 12, 18, 0.45); }
   background: var(--card-bg); font-size: 15px; line-height: 1.45; }
 .offline-banner strong { display: block; margin-bottom: 2px; }
 body.gateway-down main.container > :not(#offline-banner) { opacity: .45; filter: grayscale(1); }
+.offline-banner .pkg-mac-app { display: none; }
+body[data-package="mac-app"] .offline-banner .pkg-mac-app { display: inline; }
+body[data-package="mac-app"] .offline-banner .pkg-other { display: none; }

@@ -1,4 +1,5 @@
-# The Mac disk images (packaging/build_dmg.py) for Apple Silicon and Intel, built on GitHub's macOS runner, by hand
+# The Mac disk image (packaging/build_dmg.py) for Apple Silicon -- none for Intel (owner 2026-12-08: no GPU memory and
+# no MLX for the offers there; it was never started anyway) -- built on GitHub's macOS runner, by hand
 # (Actions -> macos-app -> Run workflow) or for a pushed tag v*, whose release then carries them. Before upload, the Apple Silicon app is started from
 # its mounted image in a clean home: its setup page must answer and describe the machine, and the menu bar icon (the
 # app's own program, packaging/macos/StatusItem.swift, which starts the launcher) must read ai-serve's status and stay up.
@@ -30,7 +31,6 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}   # GitHub's API only (installer/download.py github_auth): the shared runners hit the anonymous limit
         run: |
           python3 packaging/build_dmg.py --tree . --out dist --arch arm64
-          python3 packaging/build_dmg.py --tree . --out dist --arch x86_64
           ls -l dist
 
       - name: Start the app from its image (setup page answers)
@@ -80,18 +80,18 @@ jobs:
           set -euo pipefail
           gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 \
             || gh release create "$GITHUB_REF_NAME" --prerelease --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md."
-          gh release upload "$GITHUB_REF_NAME" dist/ai-serve-arm64.dmg dist/ai-serve-x86_64.dmg --clobber
+          gh release upload "$GITHUB_REF_NAME" dist/ai-serve-arm64.dmg --clobber
 
       # after the upload: a runner's screen session may refuse a status item -- then the image is there to try by hand
       - name: Menu bar icon stays up
         run: |
           mnt="$(hdiutil attach -nobrowse -readonly dist/ai-serve-arm64.dmg | awk -F'\t' '/\/Volumes\//{print $NF}')"
-          "$mnt/ai-serve.app/Contents/MacOS/ai-serve" --no-launch --home "$RUNNER_TEMP/home" &
+          AI_SERVE_APP_LOG_TO_TERMINAL=1 "$mnt/ai-serve.app/Contents/MacOS/ai-serve" --no-launch --home "$RUNNER_TEMP/home" &
           pid=$!
           sleep 8
           kill -0 "$pid"
           # a second icon for the same folder ends at once (one per folder, whatever path it starts from)
-          "$mnt/ai-serve.app/Contents/MacOS/ai-serve" --no-launch --home "$RUNNER_TEMP/home" > "$RUNNER_TEMP/second.txt" 2>&1 &
+          AI_SERVE_APP_LOG_TO_TERMINAL=1 "$mnt/ai-serve.app/Contents/MacOS/ai-serve" --no-launch --home "$RUNNER_TEMP/home" > "$RUNNER_TEMP/second.txt" 2>&1 &
           second=$!
           sleep 3
           if kill -0 "$second" 2>/dev/null; then echo "a second icon still runs"; kill "$second"; exit 1; fi

@@ -1971,6 +1971,8 @@ else loadUiExtras();
     setInterval(pollSystemStatus, 3000);
     try {
         lastApiData.version = await api('/api/version');
+        // how ai-serve was installed: the "isn't running" banner names the menu bar icon only to the Mac app's users
+        document.body.dataset.package = lastApiData.version.package || '';
         renderAPIExplorer();
     } catch (err) {
         console.error('Failed to load version info', err);

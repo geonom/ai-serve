@@ -61,7 +61,8 @@ def test_a_tag_puts_the_images_on_its_release_and_nothing_else_may_write():
     i = names.index("Attach the images to the tag's release")
     step = steps[i]
     assert step["if"] == "startsWith(github.ref, 'refs/tags/v')"       # a run by hand never publishes
-    assert "gh release upload" in step["run"] and "dist/ai-serve-arm64.dmg dist/ai-serve-x86_64.dmg" in step["run"]
+    assert "gh release upload" in step["run"] and "dist/ai-serve-arm64.dmg" in step["run"]
+    assert "x86_64" not in step["run"] and "--arch x86_64" not in str(wf)      # no Intel image (owner 2026-12-08)
     assert i > names.index("Start the app from its image (setup page answers)")   # only an image that started
     assert i < names.index("Menu bar icon stays up")                    # before the step a runner may refuse
 
@@ -139,3 +140,13 @@ def test_one_icon_per_folder_a_clear_menu_and_a_word_on_translocation():
     assert "func offerMove()" in swift and '"--noqtn"' in swift                  # the app offers to move itself
     wf = (here / ".github/workflows/macos-app.yml").read_text()
     assert 'grep -q "another one runs"' in wf
+
+
+def test_the_icon_logs_to_app_log_and_hands_its_settings_to_what_it_starts():
+    # owner's Mac test of alpha.5: no "visible yes/no" in app.log any more; and ./ai-serve start from the menu
+    # would not have had the launcher's HF_HOME (models in ~/.cache again)
+    swift = (Path(__file__).resolve().parents[2] / "packaging/macos/StatusItem.swift").read_text()
+    assert 'freopen(logs.appendingPathComponent("app.log").path, "a", stdout)' in swift
+    for name in ("AI_SERVE_PACKAGE", "HF_HOME", "TORCH_HOME"):
+        assert f'setenv("{name}"' in swift
+    assert swift.index("freopen(") < swift.index("if !onlyOne()")

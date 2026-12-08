@@ -400,7 +400,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 }
 
-setvbuf(stdout, nil, _IOLBF, 0)   // line by line into logs/app.log, not when the buffer happens to fill
+// into logs/app.log, as the launcher's lines (in alpha.5 this program's lines went nowhere: no "visible yes/no")
+if ProcessInfo.processInfo.environment["AI_SERVE_APP_LOG_TO_TERMINAL"] == nil {
+    let logs = home.appendingPathComponent("logs")
+    try? FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+    freopen(logs.appendingPathComponent("app.log").path, "a", stdout)
+    freopen(logs.appendingPathComponent("app.log").path, "a", stderr)
+}
+setvbuf(stdout, nil, _IOLBF, 0)   // line by line, not when the buffer happens to fill
+// for everything started from here -- the launcher, and ./ai-serve start from the menu, which the launcher's own
+// exports don't reach: models stay in ai-serve's folder, and the dashboard knows it runs from the Mac app
+setenv("AI_SERVE_PACKAGE", "mac-app", 1)
+setenv("HF_HOME", ProcessInfo.processInfo.environment["HF_HOME"] ?? home.appendingPathComponent("cache/huggingface").path, 1)
+setenv("TORCH_HOME", ProcessInfo.processInfo.environment["TORCH_HOME"] ?? home.appendingPathComponent("cache/torch").path, 1)
 if !onlyOne() {
     // ai-serve runs already (maybe from another copy of the app): its page, then this one ends
     print("menu bar icon: another one runs for \(home.path) -- opening its page, this one ends")

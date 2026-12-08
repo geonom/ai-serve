@@ -4,7 +4,7 @@ and opens the setup page in the browser (packaging/macos/launcher) -- the Mac co
 a standalone Python for the setup page (python-build-standalone), uv for ai-serve's own environments, and the ai-serve
 tree. Every download is checked against the sha256 GitHub's release API gives for it. stdlib only.
 
-    packaging/build_dmg.py --tree <ai-serve tree> [--out dist] [--arch arm64|x86_64] [--app-only]
+    packaging/build_dmg.py --tree <ai-serve tree> [--out dist] [--app-only]      (Apple Silicon only, owner 2026-12-08)
 
 The image is not signed with an Apple Developer ID (owner 2026-12-08: unsigned first); the app is signed ad hoc, so
 macOS asks once: System Settings -> Privacy & Security -> "Open Anyway". The .dmg needs macOS (hdiutil, codesign);
@@ -16,7 +16,6 @@ from __future__ import annotations
 import argparse
 import datetime
 import os
-import platform
 import plistlib
 import re
 import shutil
@@ -30,7 +29,7 @@ sys.path.insert(0, str(HERE))
 
 import build_appimage as B  # noqa: E402   asset/get/unpack/copy_tree, the same pinned uv and Python
 
-TRIPLES = {"arm64": "aarch64-apple-darwin", "x86_64": "x86_64-apple-darwin"}
+TRIPLES = {"arm64": "aarch64-apple-darwin"}   # no Intel image: no GPU memory and no MLX for the offers there
 BUNDLE_ID = "io.github.geonom.ai-serve"
 MIN_MACOS = "11.0"
 
@@ -182,8 +181,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--tree", required=True, type=Path, help="the ai-serve tree to package")
     ap.add_argument("--out", type=Path, default=Path("dist"))
-    ap.add_argument("--arch", default="arm64" if platform.machine() in ("arm64", "aarch64") else "x86_64",
-                    choices=sorted(TRIPLES))
+    ap.add_argument("--arch", default="arm64", choices=sorted(TRIPLES))
     ap.add_argument("--cache", type=Path, default=Path.home() / ".cache" / "ai-serve-build")
     ap.add_argument("--app-only", action="store_true", help="only ai-serve.app, no .dmg (works on Linux too)")
     a = ap.parse_args(argv)

@@ -13,6 +13,7 @@ DATA="${AI_SERVE_HOME:-$HOME/Library/Application Support/ai-serve}"
 # (owner's Mac test 2026-12-08: Whisper's model landed in ~/.cache); a cache set beforehand is used as it is
 export HF_HOME="${HF_HOME:-$DATA/cache/huggingface}"
 export TORCH_HOME="${TORCH_HOME:-$DATA/cache/torch}"
+export AI_SERVE_PACKAGE=mac-app   # /api/version says so; the dashboard points to the menu bar icon
 # Finder starts apps with PATH=/usr/bin:/bin:/usr/sbin:/sbin -- Homebrew's tools (ffmpeg, a newer git) live elsewhere
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 mkdir -p "$DATA/logs"

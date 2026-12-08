@@ -20,8 +20,8 @@ Playground are started by you, or with ai-serve (Autostart).
 ## Install
 
 **On a Mac, without a terminal:** a disk image with the app ai-serve, from the first release after v0.2.0-alpha on
-the [release page](https://github.com/geonom/ai-serve/releases) -- `ai-serve-arm64.dmg` for Apple Silicon,
-`ai-serve-x86_64.dmg` for Intel.
+the [release page](https://github.com/geonom/ai-serve/releases) -- `ai-serve-arm64.dmg`, for Macs with Apple Silicon
+only (an Intel Mac has neither the GPU memory nor MLX for the offers; there is no image for it).
 
 1. Open the image and drag ai-serve onto Applications.
 2. Open it. The first time, macOS says it can't check the app: it isn't signed with an Apple Developer ID. Click
@@ -34,8 +34,9 @@ the [release page](https://github.com/geonom/ai-serve/releases) -- `ai-serve-arm
 
 Everything lives in `~/Library/Application Support/ai-serve` (log: `logs/app.log` there), also what the plugins
 download from Hugging Face or for torch (`cache/` there) -- deleting that folder removes all of it. Plugins are fetched with
-git: when macOS offers the "command line developer tools", say yes. So far the image has been built and started only
-on GitHub's macOS runner (the Apple Silicon one; the Intel one is built, not started) -- not yet on a real Mac.
+git: when macOS offers the "command line developer tools", say yes. Run on one Apple Silicon Mac (24 GB, macOS 26)
+from v0.3.0-alpha.2 to alpha.5: setup, menu bar icon, pausing and quitting, opening it again, an update over an
+older version. Not tried yet: the offer to move itself to Applications.
 
 **With a terminal** (Linux, or a Mac): requirements `git` and [uv](https://docs.astral.sh/uv/) (`curl -LsSf https://astral.sh/uv/install.sh | sh`).
 
@@ -187,7 +188,7 @@ means nobody has run it there yet -- not that it can't work:
 | Downloads from the Playground / dashboard | ✅ ComfyUI, Piper (STT and Iris items unit-tested only) | ✅ ComfyUI, Piper | not tried | |
 | Plugins: `plugin add`, install by a click, `plugin adopt` | ✅ (install by a click unit-tested only) | ✅ | not tried | |
 | More machines (Tailscale) | ✅ | ✅ as a device | not tried | [docs/devices.md](docs/devices.md) |
-| Mac app from the disk image (setup page, dashboard, menu bar icon) | – | built and started on GitHub's runner only | – | |
+| Mac app from the disk image (setup page, dashboard, menu bar icon) | – | ✅ (one Mac; moving itself to Applications not tried) | – | |
 | Strata | ✅ | not tried | not tried | [ai-serve-strata](https://github.com/geonom/ai-serve-strata) |
 | Benchmark | ✅ run by hand (install by a click unit-tested only) | not tried | not tried | [ai-serve-benchmark](https://github.com/geonom/ai-serve-benchmark#status) |
 

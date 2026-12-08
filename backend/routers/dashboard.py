@@ -773,6 +773,8 @@ async def get_version():
         "ram_total_mb": round(psutil.virtual_memory().total / (1024 * 1024)),
         "ram_architecture": "unified" if is_unified else "discrete",
         "gpus": gpus,
+        # how it was installed: "mac-app" from the Mac app's launcher, else "" (a plain word only)
+        "package": pkg if re.fullmatch(r"[a-z][a-z0-9-]{0,30}", pkg := os.environ.get("AI_SERVE_PACKAGE", "")) else "",
         "components": {
             "llamacpp": get_llamacpp_version(),
         },

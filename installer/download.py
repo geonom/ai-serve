@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import http.client
 import json
+import os
 import sys
 import time
 import urllib.error
@@ -16,8 +17,21 @@ from typing import Optional
 UA = {"User-Agent": "ai-serve-installer"}
 
 
+def github_auth(url: str) -> Optional[str]:
+    """The Authorization header for GitHub's API when GITHUB_TOKEN is set (CI: the run's own token, else the shared
+    runners hit the anonymous rate limit) -- only for https://api.github.com, never for any other host."""
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    u = urllib.parse.urlsplit(url)
+    if token and u.scheme == "https" and u.hostname == "api.github.com" and u.port in (None, 443):
+        return f"Bearer {token}"
+    return None
+
+
 def get_json(url: str, data: Optional[bytes] = None):
     req = urllib.request.Request(url, data=data, headers={**UA, "Accept": "application/json"})
+    auth = github_auth(url)
+    if auth:
+        req.add_unredirected_header("Authorization", auth)   # not carried along to wherever a redirect points
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.load(r)
 

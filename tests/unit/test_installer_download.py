@@ -143,3 +143,14 @@ def test_a_missing_file_is_not_retried(server, tmp_path):
     with pytest.raises(SystemExit) as e:
         _fetch(s.url.replace("f.gguf", "nope.gguf"), tmp_path / "m.gguf", retries=5)
     assert "404" in str(e.value) and len(s.seen) == 1
+
+
+def test_github_token_only_for_githubs_api(monkeypatch):
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    assert D.github_auth("https://api.github.com/repos/a/b/releases/tags/x") is None
+    monkeypatch.setenv("GITHUB_TOKEN", "tok")
+    assert D.github_auth("https://api.github.com/repos/a/b/releases/tags/x") == "Bearer tok"
+    for url in ("http://api.github.com/repos/a/b", "https://api.github.com.evil.example/x",
+                "https://github.com/a/b/releases/download/x/y", "https://huggingface.co/api/models/a/b",
+                "https://api.github.com:8443/x", "https://user@evil.example/?https://api.github.com/"):
+        assert D.github_auth(url) is None, url

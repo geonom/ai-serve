@@ -24,6 +24,8 @@ jobs:
         run: brew install librsvg
 
       - name: Build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}   # GitHub's API only (installer/download.py github_auth): the shared runners hit the anonymous limit
         run: |
           python3 packaging/build_dmg.py --tree . --out dist --arch arm64
           python3 packaging/build_dmg.py --tree . --out dist --arch x86_64

@@ -14,7 +14,7 @@ Threat model: an entry is acted on -- cloned, and (after the owner's yes) its se
 from __future__ import annotations
 
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from backend.plugins.contracts import CAPABILITIES
@@ -42,6 +42,10 @@ class PluginSource:
     published: bool = True
     setup_args: Tuple[str, ...] = ()  # for its setup.sh (run only after the owner's yes); its models come later
     legacy_folder: str = ""           # its folder under plugins/ when it still came bundled (before 2026-12-03)
+    # what it does on this kind of machine ("apple", "nvidia", "cpu"), from what was measured (owner's Mac test
+    # 2026-12-08: nothing said what runs on a Mac), and a word on its models' licences
+    here: Dict[str, str] = field(default_factory=dict, hash=False, compare=False)
+    model_licenses: str = ""
 
 
 def _gh(name: str) -> str:
@@ -52,36 +56,66 @@ def _gh(name: str) -> str:
 # doesn't exist yet would say published=False: listed, not installable.
 OFFICIAL: Tuple[PluginSource, ...] = (
     PluginSource("ai-serve-tts", "Speech (TTS)", _gh("ai-serve-tts"), ("tts",),
-                 "Text to speech with voice cloning: CosyVoice 3, Chatterbox, OmniVoice, Qwen3-TTS, VoxCPM2.",
-                 6.5, "AGPL-3.0", manifest_id="tts-serve", official=True, legacy_folder="tts-serve"),
+                 "Reads text aloud in natural voices, also in a voice you record yourself (voice cloning).",
+                 6.5, "AGPL-3.0", manifest_id="tts-serve", official=True, legacy_folder="tts-serve",
+                 here={"apple": "On this Mac: Chatterbox through MLX, a sentence in a few seconds; the other voices are "
+                                "made for NVIDIA cards.",
+                       "nvidia": "With this NVIDIA card: every voice engine, a sentence in about a second.",
+                       "cpu": "Without a graphics card: very slow -- Piper (below) is the better choice."},
+                 model_licenses="Each voice engine has its own licence (OmniVoice: non-commercial)."),
     PluginSource("ai-serve-stt", "Transcription (STT)", _gh("ai-serve-stt"), ("stt",),
-                 "Speech to text: WhisperX with speakers, Nemotron, MOSS-Transcribe.",
+                 "Turns recordings into text, tells speakers apart, makes subtitles.",
                  8.0, "AGPL-3.0", manifest_id="stt-serve", official=True, legacy_folder="stt-serve",
-                 setup_args=("--download",)),
+                 setup_args=("--download",),
+                 here={"apple": "On this Mac: Whisper through MLX on the Mac's GPU (new, not yet tried on a Mac).",
+                       "nvidia": "With this NVIDIA card: WhisperX, faster than real time.",
+                       "cpu": "Without a graphics card: Whisper medium on the processor, slower than real time."}),
     PluginSource("ai-serve-image", "Images, video, music (ComfyUI)", _gh("ai-serve-image"), ("image", "video", "audio"),
-                 "ComfyUI for images, editing, background removal, upscaling, video, music and sound effects. "
-                 "Its models are chosen after setting it up.",
+                 "Makes pictures from descriptions, edits photos, cuts out backgrounds, turns pictures into short "
+                 "videos, and makes music and sound effects. Its models are chosen after setting it up.",
                  6.0, "AGPL-3.0", manifest_id="comfyui", official=True, legacy_folder="image-serve",
-                 setup_args=()),   # no model unasked (owner 2026-12-08): they're picked from its download list
+                 setup_args=(),   # no model unasked (owner 2026-12-08): they're picked from its download list
+                 here={"apple": "On this Mac: pictures (~1 min), editing with FLUX.2 klein, sound effects; video slow "
+                                "(LTX: 4 s at 512x512 in ~4 min); Qwen-Image-Edit doesn't run here.",
+                       "nvidia": "With this NVIDIA card: pictures in seconds, editing, video (16 GB or more), music and "
+                                 "sound effects.",
+                       "cpu": "Without a graphics card: pictures very slowly, no video."},
+                 model_licenses="Its models have their own licences, shown before each download -- e.g. LTX-2: free "
+                                "below USD 10 million annual revenue; Wan 2.2: Apache-2.0."),
     PluginSource("ai-serve-sd", "Images (Iris)", _gh("ai-serve-sd"), ("image",),
-                 "Image generation with Iris (stable-diffusion.cpp), small and quick to set up.",
+                 "Makes pictures from descriptions -- small and quick to set up.",
                  5.5, "AGPL-3.0", manifest_id="sd-serve", official=True, legacy_folder="sd-serve",
-                 setup_args=("--models",)),
+                 setup_args=("--models",),
+                 here={"apple": "On this Mac: a picture in well under a minute.",
+                       "nvidia": "With this NVIDIA card: a picture in seconds.",
+                       "cpu": "Without a graphics card: works, a picture takes minutes."},
+                 model_licenses="Iris-3B Turbo: Apache-2.0."),
     PluginSource("ai-serve-vision", "Image analysis", _gh("ai-serve-vision"), ("vision",),
-                 "Faces (YuNet + AuraFace) and objects in photos.",
-                 0.5, "AGPL-3.0", manifest_id="vision-serve", official=True, legacy_folder="vision-serve"),
+                 "Finds faces in photos and tells them apart, finds objects.",
+                 0.5, "AGPL-3.0", manifest_id="vision-serve", official=True, legacy_folder="vision-serve",
+                 here={"apple": "On this Mac: yes, on the processor.", "nvidia": "With this NVIDIA card: yes.",
+                       "cpu": "Without a graphics card: yes."}),
     PluginSource("ai-serve-piper", "Speech (Piper)", _gh("ai-serve-piper"), ("tts",),
-                 "Piper text to speech: small, runs on any CPU, no voice cloning.",
+                 "Reads text aloud quickly in fixed voices -- runs on any processor, even a Raspberry Pi.",
                  0.3, "MIT", manifest_id="piper", official=True,
-                 setup_args=("--voices", "de_DE-thorsten-medium,en_US-ljspeech-medium")),
+                 setup_args=("--voices", "de_DE-thorsten-medium,en_US-ljspeech-medium"),
+                 here={"apple": "On this Mac: yes, quickly.", "nvidia": "Here: yes, quickly (no graphics card needed).",
+                       "cpu": "Without a graphics card: yes, quickly."},
+                 model_licenses="Each voice says its licence (some are non-commercial)."),
     PluginSource("ai-serve-strata", "Strata", _gh("ai-serve-strata"), ("llm",),
-                 "Qwen3.8-Flash-Next across all GPUs (takes every GPU while it runs).",
-                 None, "AGPL-3.0", platforms=("linux",), manifest_id="strata", official=True),
+                 "A very large language model spread over all graphics cards of this computer.",
+                 None, "AGPL-3.0", platforms=("linux",), manifest_id="strata", official=True,
+                 here={"apple": "Not on a Mac.", "nvidia": "With NVIDIA cards and a lot of RAM; takes every card while "
+                                                           "it runs.",
+                       "cpu": "Needs NVIDIA cards."}),
     # an app, not a capability (owner 2026-12-08): its results pages; it measures the models through /v1
     PluginSource("ai-serve-benchmark", "Benchmark", _gh("ai-serve-benchmark"), (),
-                 "Everyday tasks for the local models, scored exactly: which model can do what, how reliably and how "
-                 "fast. Early alpha.",
-                 0.4, "AGPL-3.0", manifest_id="benchmark", official=True),
+                 "Tests which of your language models can do which everyday task, how reliably and how fast. Early "
+                 "alpha.",
+                 0.4, "AGPL-3.0", manifest_id="benchmark", official=True,
+                 here={"apple": "On this Mac: yes (a quick test of one model takes about an hour).",
+                       "nvidia": "Here: yes (a quick test of one model takes about an hour).",
+                       "cpu": "Without a graphics card: yes, but slowly."}),
 )
 
 
@@ -154,6 +188,13 @@ def load(data: Any) -> Tuple[List[PluginSource], List[str]]:
     return out, errors
 
 
+def machine_kind(platform: str, machine: str, nvidia: bool) -> str:
+    """The kind of machine for PluginSource.here: an Apple Silicon Mac, one with an NVIDIA card, or the processor."""
+    if platform == "darwin" and machine in ("arm64", "aarch64"):
+        return "apple"
+    return "nvidia" if nvidia else "cpu"
+
+
 def state(s: PluginSource, installed: Iterable[str], platform: str, not_set_up: Iterable[str] = ()) -> str:
     """installed | not_set_up (cloned, its setup.sh hasn't run through) | missing | unsupported (not for this
     platform) | unpublished (official, no repository yet)."""
@@ -169,11 +210,13 @@ def state(s: PluginSource, installed: Iterable[str], platform: str, not_set_up: 
 
 
 def listing(sources: Sequence[PluginSource], installed: Iterable[str], platform: str,
-            not_set_up: Iterable[str] = ()) -> List[Dict[str, Any]]:
+            not_set_up: Iterable[str] = (), machine: str = "") -> List[Dict[str, Any]]:
+    """`machine` (machine_kind()): `here` becomes what the plugin does on this kind of machine, one sentence."""
     inst, waiting = set(installed), set(not_set_up)
     rows = []
     for s in sources:
         row = {k: v for k, v in asdict(s).items()}
+        row["here"] = s.here.get(machine, "")
         row["capabilities"] = list(s.capabilities)
         row["platforms"] = list(s.platforms)
         row["setup_args"] = list(s.setup_args)

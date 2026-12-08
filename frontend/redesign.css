@@ -367,3 +367,4 @@ body[data-package="mac-app"] .offline-banner .pkg-other { display: none; }
   background: var(--primary-light, rgba(53,80,216,.08)); color: var(--primary); font-weight: 600; text-decoration: none; }
 .overview-plugins-note:hover { text-decoration: underline; }
 .side-version { padding: 2px 2px 0; line-height: 1.35; overflow-wrap: anywhere; }
+.plugin-here { margin-top: 2px; color: var(--text-main); }

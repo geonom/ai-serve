@@ -36,6 +36,7 @@ class RoomPlan:
     exclusive_holder: Optional[str] = None   # refused because this holds the GPU exclusively
 
 
+UNIFIED_SYSTEM_MB = 4096   # unified memory: what the system keeps when a job goes past the GPU limit
 UNIFIED_MIN_MB = 32   # below this a process is just an idle runtime, not a model
 
 
@@ -145,6 +146,12 @@ def plan_room(gpu_index: int, need_mb: int, gpus: Sequence[Mapping[str, Any]], c
         freed += l.mb
         if free + freed >= need_mb:
             return RoomPlan(True, evict)
+    limit = gpu.get("gpu_limit_mb")
+    if limit and need_mb <= free + freed + max(0, int(gpu["total"]) - int(limit) - UNIFIED_SYSTEM_MB):
+        # unified memory (Apple): past the GPU limit the Mac swaps, it doesn't fail -- slow, not refused (owner
+        # 2026-12-08: "LTX würde laufen, aber halt lange brauchen"); every idle user goes first
+        return RoomPlan(True, evict, f"GPU {gpu_index}: needs {need_mb} MB, the GPU limit leaves "
+                                     f"{free + freed} MB -- runs, but slow (the rest swaps)")
     blockers = [l for l in held if not l.evictable]
     why = ", ".join(f"{l.label} ({_blocked(l, spent, recent.get(l.id))}, {l.mb} MB)" for l in blockers)
     other = att.get((OTHER, gpu_index), 0)

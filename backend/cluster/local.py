@@ -376,6 +376,8 @@ class LocalGpuManager:
                         break
                 else:
                     return None, [], plan.reason
+            if plan.reason:   # granted with a remark: a Mac past its GPU limit (slow)
+                logger.info("GPU manager: %s for %s", plan.reason, purpose)
             done: List[str] = []
             tried: set = set()
             exited: set = set()

@@ -31,11 +31,14 @@ def test_a_page_stopped_from_outside_takes_its_address_away(tmp_path):
     p = subprocess.Popen([sys.executable, str(ROOT / "installer/wizard.py"), "--no-browser", "--url-file", str(f)],
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=tmp_path, text=True)
     try:
-        for _ in range(100):
-            if f.exists():
+        for _ in range(600):              # up to 60 s: on GitHub's macOS runner the page takes longer to look at
+            if f.exists() or p.poll() is not None:   # the machine (CI 2026-12-08: 10 s weren't enough)
                 break
             time.sleep(0.1)
-        assert f.exists() and "#t=" in f.read_text()
+        if not f.exists():
+            p.kill()
+            raise AssertionError("no address file; the page said:\n" + (p.communicate()[0] or "")[-2000:])
+        assert "#t=" in f.read_text()
         p.send_signal(signal.SIGTERM)
         p.wait(timeout=20)
     finally:

@@ -149,3 +149,35 @@ def test_the_benchmark_is_an_official_plugin_that_provides_no_capability():
     assert b.repo == "https://github.com/geonom/ai-serve-benchmark" and b.license == "AGPL-3.0"
     assert all(b not in S.providing(srcs, c) for c in ("tts", "stt", "image", "llm", "vision"))
     assert S.state(b, [], "linux") == "missing" and S.state(b, ["benchmark"], "linux") == "installed"
+
+
+def test_each_plugin_says_what_it_does_on_this_kind_of_machine_and_about_model_licences():
+    # owner's Mac test 2026-12-08: descriptions listed model names in English; nothing said what runs on this Mac
+    # (video was documented for 16/24 GB cards only), and LTX's licence limit wasn't visible before installing
+    srcs, _ = S.load(None)
+    image = S.find(srcs, "ai-serve-image")
+    rows = {r["id"]: r for r in S.listing(srcs, [], "darwin", machine="apple")}
+    assert "4 min" in rows["ai-serve-image"]["here"] and "video" in rows["ai-serve-image"]["here"].lower()
+    assert "10 million" in rows["ai-serve-image"]["model_licenses"]
+    nv = {r["id"]: r for r in S.listing(srcs, [], "linux", machine="nvidia")}
+    assert nv["ai-serve-image"]["here"] != rows["ai-serve-image"]["here"]
+    assert {r["id"]: r for r in S.listing(srcs, [], "linux", machine="cpu")}["ai-serve-image"]["here"]
+    for s in srcs:                                                     # every official one says it in plain words
+        if s.official:
+            assert s.description and not any(w in s.description for w in ("Qwen-Image(-Edit)", "OmniVoice"))
+            assert all(s.here.get(k) for k in ("apple", "nvidia", "cpu")), s.id
+    assert S.machine_kind("darwin", "arm64", nvidia=False) == "apple"
+    assert S.machine_kind("linux", "x86_64", nvidia=True) == "nvidia" and S.machine_kind("linux", "x86_64", False) == "cpu"
+
+
+def test_every_official_plugin_text_has_its_german():
+    # the dashboard translates them with tx() (frontend/i18n.de.js); owner's Mac test: they stood in English
+    import json, re
+    from pathlib import Path
+    de = (Path(__file__).resolve().parents[2] / "frontend/i18n.de.js").read_text(encoding="utf-8")
+    keys = {json.loads(m) for m in re.findall(r'^\s*("(?:[^"\\\\]|\\\\.)*")\s*:', de, re.M)}
+    srcs, _ = S.load(None)
+    for s in srcs:
+        if s.official:
+            for t in [s.name, s.description, s.model_licenses, *s.here.values()]:
+                assert not t or t in keys or t in ("Strata", "Benchmark"), t

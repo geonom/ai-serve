@@ -103,9 +103,12 @@ async function fetchPluginStore() {
         const btn = p.state === 'missing' && !busy.has(p.id)
             ? el('button', { class: 'btn btn-primary', text: tx('Install'), onclick: (e) => { e.target.disabled = true; pluginAdd({ id: p.id }, p.name); } })
             : el('span', { class: 'muted small', text: busy.has(p.id) ? tx('installing …') : states[p.state] });
+        // what it does in plain words, what it does on this kind of machine, its models' licences (owner's Mac test)
         rows.push(el('div', { class: 'ms-row plugin-missing' },
-            el('div', {}, el('strong', { text: p.name }), el('span', { class: 'muted', text: `  ${meta}` }),
-               p.description ? el('div', { class: 'muted small', text: p.description }) : null),
+            el('div', {}, el('strong', { text: tx(p.name) }), el('span', { class: 'muted', text: `  ${meta}` }),
+               p.description ? el('div', { class: 'small', text: tx(p.description) }) : null,
+               p.here ? el('div', { class: 'small plugin-here', text: tx(p.here) }) : null,
+               p.model_licenses ? el('div', { class: 'muted small', text: tx(p.model_licenses) }) : null),
             btn));
     }
     // installed ones as a list with each one's version (the state of its repository)
@@ -113,7 +116,8 @@ async function fetchPluginStore() {
         const v = p.version;
         const version = v ? (v.tag || `${v.commit} · ${v.date}`) : tx('version unknown');
         rows.push(el('div', { class: 'ms-row plugin-installed' },
-            el('div', {}, el('strong', { text: p.name }), el('span', { class: 'muted small', text: `  ${tx('installed')} · ${version}` }))));
+            el('div', {}, el('strong', { text: tx(p.name) }), el('span', { class: 'muted small', text: `  ${tx('installed')} · ${version}` }),
+               p.here ? el('div', { class: 'muted small', text: tx(p.here) }) : null)));
     }
     for (const e of avail.errors || []) rows.push(el('div', { class: 'tone-bad small', text: e }));
 
@@ -134,20 +138,24 @@ async function fetchPluginStore() {
     if (busy.size) pluginStorePoll = setTimeout(fetchPluginStore, 2000);
 }
 
-// the overview's line "N plugins not installed yet" -> this card
+// the overview's and Apps & Services' line "N more plugins available" -> this card (in Apps & Services, where the
+// installed ones stand -- owner's Mac test 2026-12-08: it was looked for there, not under Compute & models)
 function showPluginsNote(n) {
-    const a = document.getElementById('overview-plugins-note');
-    if (!a) return;
-    a.hidden = !n;
-    a.textContent = tx('{n} official plugins not installed yet -- install them under Compute & models', { n });
-    a.onclick = (e) => {
-        e.preventDefault();
-        document.querySelector('.tab-link[data-tab="compute"]')?.click();
-        setTimeout(() => document.getElementById('plugins-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
-    };
+    for (const [id, text] of [['overview-plugins-note', tx('{n} more official plugins available -- install them under Apps & Services', { n })],
+                              ['services-plugins-note', tx('{n} more official plugins available -- install', { n })]]) {
+        const a = document.getElementById(id);
+        if (!a) continue;
+        a.hidden = !n;
+        a.textContent = text;
+        a.onclick = (e) => {
+            e.preventDefault();
+            document.querySelector('.tab-link[data-tab="services"]')?.click();
+            setTimeout(() => document.getElementById('plugins-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+        };
+    }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
     fetchPluginStore();
-    document.querySelector('.tab-link[data-tab="compute"]')?.addEventListener('click', fetchPluginStore);
+    document.querySelector('.tab-link[data-tab="services"]')?.addEventListener('click', fetchPluginStore);
 });

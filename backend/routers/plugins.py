@@ -45,7 +45,10 @@ async def available_plugins():
     # what is there at all -- also through plugins not in the list (added by URL, dropped in): a page then suggests
     # nothing for that ability (the Playground, step B4)
     present = sorted({c for m in manifests for c in (getattr(m, "provides", None) or {})})
-    rows = sources.listing(srcs, installed, sys.platform, not_set_up)
+    import platform as _platform
+    import shutil as _shutil
+    kind = sources.machine_kind(sys.platform, _platform.machine(), bool(_shutil.which("nvidia-smi")))
+    rows = sources.listing(srcs, installed, sys.platform, not_set_up, machine=kind)
     # each installed plugin's version: the state of its repository (backend/release.py; git, cached)
     from backend import release
     folders = {m.id: getattr(m, "project_dir", None) for m in manifests}

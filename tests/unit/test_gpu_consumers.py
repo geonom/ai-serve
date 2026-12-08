@@ -17,7 +17,7 @@ even when an idle ComfyUI held 10 GB next to them). Now one view per GPU:
   nothing is evicted and the blockers are named."""
 import pytest
 
-from backend.cluster.consumers import NeedBook, Consumer, attribute_vram, plan_room, gpu_view
+from backend.cluster.consumers import NeedBook, Consumer, RoomPlan, attribute_vram, plan_room, gpu_view
 
 GPUS = [{"index": 0, "name": "RTX 3090", "total": 24576, "free": 2000},
         {"index": 1, "name": "RTX 4060 Ti", "total": 16380, "free": 14000}]
@@ -440,3 +440,16 @@ def test_one_process_on_two_cards_learns_each_cards_own_peak():
     assert rs.outstanding(0, 2, {77}, {77: 20924}) == 22000 - 20924
     assert rs.outstanding(1, 2, {77}, {77: 7466}) == 8000 - 7466
     assert (a.peak_mb, b.peak_mb) == (20924, 7466)
+
+
+def test_a_mac_runs_a_need_past_its_gpu_limit_slowly_instead_of_refusing_it():
+    # owner's Mac test 2026-12-08: LTX Q3 ran on a 24 GB Mac (~14 min, peak ~18.5 GB learned); the next job was
+    # refused against the ~16 GB GPU limit. Owner: "LTX würde laufen, aber halt lange brauchen" -- past the limit a
+    # Mac swaps, it doesn't fail: granted (every idle user unloaded first), the reason says it will be slow
+    mac = [{"index": 0, "total": 24576, "free": 15297, "gpu_limit_mb": 16384}]
+    plan = plan_room(0, 18516, mac, [], {})
+    assert plan.ok and plan.evict == [] and "slow" in plan.reason
+    assert not plan_room(0, 21000, mac, [], {}).ok           # the system keeps 4 GB: more than RAM - 4 GB is refused
+    assert plan_room(0, 15000, mac, [], {}) == RoomPlan(True, [])   # within the limit: as before, no remark
+    nvidia = [{"index": 0, "total": 16384, "free": 15297}]   # a card has no swap: refused as before
+    assert not plan_room(0, 18516, nvidia, [], {}).ok

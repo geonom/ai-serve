@@ -1,0 +1,46 @@
+#!/bin/bash
+# ai-serve.app's start (Contents/MacOS/ai-serve), the Mac counterpart of packaging/linux/AppRun. First start: copies
+# ai-serve into ~/Library/Application Support/ai-serve (AI_SERVE_HOME picks another place) and opens the setup page in
+# the browser. Later starts: run ai-serve there and open its dashboard. Then the app stays as a small icon in the menu
+# bar. A newer app replaces the code there and keeps everything else (settings, models, environments). Output goes to
+# logs/app.log there (Finder shows no terminal).
+set -euo pipefail
+APP="$(cd "$(dirname "$0")/.." && pwd -P)"   # .../ai-serve.app/Contents (a translocated copy works the same)
+RES="$APP/Resources"
+DATA="${AI_SERVE_HOME:-$HOME/Library/Application Support/ai-serve}"
+# Finder starts apps with PATH=/usr/bin:/bin:/usr/sbin:/sbin -- Homebrew's tools (ffmpeg, a newer git) live elsewhere
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+mkdir -p "$DATA/logs"
+[ -n "${AI_SERVE_APP_LOG_TO_TERMINAL:-}" ] || exec >>"$DATA/logs/app.log" 2>&1
+echo "--- $(date '+%Y-%m-%d %H:%M:%S') ai-serve.app from $APP"
+new="$(cat "$RES/ai-serve/.bundle")"
+old="$(cat "$DATA/.bundle" 2>/dev/null || true)"
+if [ "$new" != "$old" ]; then
+    mkdir -p "$DATA/bin"
+    cp -a "$RES/ai-serve/." "$DATA/"   # the bundle holds code only, so nothing set up there is overwritten
+    cp "$RES/bin/uv" "$DATA/bin/uv"     # stays usable without the app (launcher.sh, plugin setups)
+    # copies of a downloaded app carry its quarantine mark; the owner opened the app, so its own code may run
+    for f in "$RES/ai-serve/"* "$RES/ai-serve/".[!.]*; do
+        [ -e "$f" ] && xattr -dr com.apple.quarantine "$DATA/$(basename "$f")" 2>/dev/null || true
+    done
+    xattr -d com.apple.quarantine "$DATA/bin/uv" 2>/dev/null || true
+fi
+export AI_SERVE_UV="$DATA/bin/uv"
+cd "$DATA"
+if [ ! -f .setup-done ]; then
+    # shellcheck disable=SC2086   # the test's extra arguments, split on purpose
+    "$RES/python/bin/python3" installer/wizard.py ${AI_SERVE_APP_WIZARD_ARGS:-}
+    [ -f .setup-done ] || exit 0   # closed before the end: the next start shows the page again
+else
+    if [ "$new" != "$old" ]; then   # new code: its requirements, and a restart if it runs
+        "$AI_SERVE_UV" pip install -q --python venv/bin/python -r backend/requirements.txt
+        if ./ai-serve status >/dev/null 2>&1; then ./ai-serve restart; fi
+    fi
+    ./ai-serve start -d --open || true   # didn't come up: the icon says so and offers Start
+fi
+# the icon in the menu bar (packaging/macos/StatusItem.swift) becomes this app's process: opening ai-serve again while
+# it runs opens the dashboard there
+STATUS="$APP/MacOS/ai-serve-status"
+if [ -x "$STATUS" ] && [ -z "${AI_SERVE_APP_NO_STATUS_ICON:-}" ]; then
+    exec "$STATUS" --home "$DATA"
+fi

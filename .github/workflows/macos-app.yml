@@ -1,0 +1,71 @@
+# The Mac disk images (packaging/build_dmg.py) for Apple Silicon and Intel, built on GitHub's macOS runner, by hand
+# (Actions -> macos-app -> Run workflow) or for a pushed tag v*. Before upload, the Apple Silicon app is started from
+# its mounted image in a clean home: its setup page must answer and describe the machine, and the menu bar icon
+# (packaging/macos/StatusItem.swift) must read ai-serve's status and stay up.
+# Unsigned (ad hoc): macOS asks once, System Settings -> Privacy & Security -> "Open Anyway".
+name: macos-app
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  dmg:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Icon tools
+        run: brew install librsvg
+
+      - name: Build
+        run: |
+          python3 packaging/build_dmg.py --tree . --out dist --arch arm64
+          python3 packaging/build_dmg.py --tree . --out dist --arch x86_64
+          ls -l dist
+
+      - name: Start the app from its image (setup page answers)
+        run: |
+          set -euo pipefail
+          mnt="$(hdiutil attach -nobrowse -readonly dist/ai-serve-arm64.dmg | awk -F'\t' '/\/Volumes\//{print $NF}')"
+          test -e "$mnt/Applications" && test -f "$mnt/Read me first.txt"
+          codesign --verify --deep --strict "$mnt/ai-serve.app"
+          export AI_SERVE_HOME="$RUNNER_TEMP/home" AI_SERVE_APP_LOG_TO_TERMINAL=1 AI_SERVE_APP_WIZARD_ARGS=--no-browser
+          "$mnt/ai-serve.app/Contents/MacOS/ai-serve" > "$RUNNER_TEMP/app.out" 2>&1 &
+          pid=$!
+          for _ in $(seq 60); do grep -q "ai-serve setup: http" "$RUNNER_TEMP/app.out" && break; sleep 1; done
+          cat "$RUNNER_TEMP/app.out"
+          url="$(grep -o 'http://127.0.0.1:[0-9]*/#t=[^ ]*' "$RUNNER_TEMP/app.out" | head -1)"
+          base="${url%%/#*}"; token="${url#*#t=}"
+          curl -fsS "$base/" | grep -qi "<html"
+          curl -fsS -H "X-Setup-Token: $token" "$base/api/state" | tee "$RUNNER_TEMP/state.json"
+          grep -q '"machine"' "$RUNNER_TEMP/state.json"
+          test -x "$AI_SERVE_HOME/bin/uv" && "$AI_SERVE_HOME/bin/uv" --version
+          children="$(pgrep -P "$pid" || true)"   # the setup page's Python, started by the launcher
+          kill "$pid" $children || true
+          # the menu bar icon: no gateway runs here, so it must say so
+          "$mnt/ai-serve.app/Contents/MacOS/ai-serve-status" --once | tee "$RUNNER_TEMP/once.txt"
+          grep -q "ai-serve is not running" "$RUNNER_TEMP/once.txt"
+          hdiutil detach -force "$mnt"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ai-serve-macos
+          path: dist/*.dmg
+          if-no-files-found: error
+
+      # after the upload: a runner's screen session may refuse a status item -- then the image is there to try by hand
+      - name: Menu bar icon stays up
+        run: |
+          mnt="$(hdiutil attach -nobrowse -readonly dist/ai-serve-arm64.dmg | awk -F'\t' '/\/Volumes\//{print $NF}')"
+          "$mnt/ai-serve.app/Contents/MacOS/ai-serve-status" --home "$RUNNER_TEMP/home" &
+          pid=$!
+          sleep 8
+          kill -0 "$pid"
+          kill "$pid"
+          hdiutil detach -force "$mnt"

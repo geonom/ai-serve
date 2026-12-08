@@ -1,0 +1,262 @@
+// ai-serve's icon in the macOS menu bar (owner 2026-12-08: a short status, up with the other small icons). The app's
+// launcher (packaging/macos/launcher) execs this binary once ai-serve is set up, so it is the app's own process: opening
+// ai-serve again (Finder, Launchpad) opens the dashboard here. It only reads ai-serve's /api/status and
+// /api/gpu/status from 127.0.0.1 every 5 s and runs `./ai-serve start|stop` when asked; it holds no secrets.
+//
+//   ai-serve-status [--home <dir>] [--once]      --once: print the status lines and end (no menu bar; for CI)
+//
+// Built by packaging/build_dmg.py with swiftc (macOS only): no package, no dependencies beyond AppKit.
+import AppKit
+import Foundation
+
+let german = (Locale.preferredLanguages.first ?? "en").hasPrefix("de")
+func t(_ en: String, _ de: String) -> String { german ? de : en }
+
+struct Instance { let model: String; let ready: Bool; let generating: Bool; let tps: Double? }
+struct Gpu { let name: String; let usedMB: Double; let totalMB: Double }
+struct Snapshot {
+    var up = false
+    var instances: [Instance] = []
+    var gpus: [Gpu] = []
+    var generating: Bool { instances.contains { $0.generating } }
+    var tps: Double { instances.compactMap { $0.generating ? $0.tps : nil }.reduce(0, +) }
+}
+
+func argValue(_ name: String) -> String? {
+    let a = CommandLine.arguments
+    guard let i = a.firstIndex(of: name), i + 1 < a.count else { return nil }
+    return a[i + 1]
+}
+
+let home: URL = {
+    if let h = argValue("--home") ?? ProcessInfo.processInfo.environment["AI_SERVE_HOME"] {
+        return URL(fileURLWithPath: h, isDirectory: true)
+    }
+    return FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Application Support/ai-serve", isDirectory: true)
+}()
+
+/// AI_SERVE_PORT from the environment, else from ai-serve.local.env, else 8030 (as installer/cli.py gateway_port()).
+let port: Int = {
+    if let v = ProcessInfo.processInfo.environment["AI_SERVE_PORT"], let p = Int(v) { return p }
+    if let text = try? String(contentsOf: home.appendingPathComponent("ai-serve.local.env"), encoding: .utf8) {
+        for line in text.split(separator: "\n") {
+            let s = line.trimmingCharacters(in: .whitespaces)
+            if s.hasPrefix("AI_SERVE_PORT=") {
+                let v = s.dropFirst("AI_SERVE_PORT=".count).trimmingCharacters(in: CharacterSet(charactersIn: "\"' "))
+                if let p = Int(v) { return p }
+            }
+        }
+    }
+    return 8030
+}()
+
+let base = URL(string: "http://127.0.0.1:\(port)/")!
+
+func fetchJSON(_ path: String, done: @escaping (Any?) -> Void) {
+    let req = URLRequest(url: base.appendingPathComponent(path), cachePolicy: .reloadIgnoringLocalCacheData,
+                         timeoutInterval: 3)
+    URLSession.shared.dataTask(with: req) { data, resp, _ in
+        guard let data = data, let http = resp as? HTTPURLResponse, http.statusCode == 200 else { done(nil); return }
+        done(try? JSONSerialization.jsonObject(with: data))
+    }.resume()
+}
+
+func number(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue }
+
+func parse(status: Any?, gpu: Any?) -> Snapshot {
+    guard let s = status as? [String: Any] else { return Snapshot() }
+    var snap = Snapshot(up: true)
+    for d in s["instances"] as? [[String: Any]] ?? [] {
+        guard let m = d["model"] as? String, (d["running"] as? Bool) ?? true else { continue }
+        var name = (m as NSString).lastPathComponent
+        if name.hasSuffix(".gguf") { name = String(name.dropLast(5)) }
+        snap.instances.append(Instance(model: name, ready: (d["ready"] as? Bool) ?? false,
+                                       generating: (d["generating"] as? Bool) ?? false, tps: number(d["tps"])))
+    }
+    for d in (gpu as? [String: Any])?["gpus"] as? [[String: Any]] ?? [] {
+        guard let used = number(d["used"]), let total = number(d["total"]), total > 0 else { continue }
+        snap.gpus.append(Gpu(name: (d["name"] as? String) ?? "GPU", usedMB: used, totalMB: total))
+    }
+    return snap
+}
+
+func snapshot(on queue: DispatchQueue, done: @escaping (Snapshot) -> Void) {
+    let group = DispatchGroup()
+    let got = Answers()   // a box: the callbacks run concurrently and may not mutate captured vars
+    group.enter()
+    fetchJSON("api/status") { v in got.set(\.status, v); group.leave() }
+    group.enter()
+    fetchJSON("api/gpu/status") { v in got.set(\.gpu, v); group.leave() }
+    group.notify(queue: queue) { done(parse(status: got.status, gpu: got.gpu)) }
+}
+
+final class Answers: @unchecked Sendable {
+    private let lock = NSLock()
+    var status: Any?
+    var gpu: Any?
+    func set(_ key: ReferenceWritableKeyPath<Answers, Any?>, _ v: Any?) {
+        lock.lock()
+        self[keyPath: key] = v
+        lock.unlock()
+    }
+}
+
+func gb(_ mb: Double) -> String { String(format: "%.1f", mb / 1024) }
+
+/// What the menu (and --once) says, top to bottom.
+func lines(_ s: Snapshot, pending: String?) -> [String] {
+    if let p = pending { return [p] }
+    guard s.up else { return [t("ai-serve is not running", "ai-serve läuft nicht")] }
+    var out = [t("ai-serve is running", "ai-serve läuft")]
+    if s.instances.isEmpty { out.append(t("No model loaded", "Kein Modell geladen")) }
+    for i in s.instances {
+        let what: String
+        if i.generating {
+            what = i.tps.map { t("working, ", "rechnet, ") + String(format: "%.0f t/s", $0) } ?? t("working", "rechnet")
+        } else {
+            what = i.ready ? t("idle", "bereit") : t("loading", "lädt")
+        }
+        out.append("\(i.model) – \(what)")
+    }
+    for g in s.gpus {
+        out.append("\(g.name): " + t("\(gb(g.usedMB)) of \(gb(g.totalMB)) GB in use", "\(gb(g.usedMB)) von \(gb(g.totalMB)) GB belegt"))
+    }
+    return out
+}
+
+if CommandLine.arguments.contains("--once") {
+    let done = DispatchSemaphore(value: 0)
+    snapshot(on: .global()) { s in
+        print("\(base) (\(home.path))")
+        lines(s, pending: nil).forEach { print($0) }
+        done.signal()
+    }
+    done.wait()
+    exit(0)
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    let menu = NSMenu()
+    var snap = Snapshot()
+    var pending: String?   // a start/stop that runs right now
+    var timer: Timer?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if let button = item.button {
+            let img = NSImage(systemSymbolName: "cpu", accessibilityDescription: "ai-serve")
+            img?.isTemplate = true
+            button.image = img
+            button.imagePosition = .imageLeft
+            if img == nil { button.title = "ai" }
+            button.toolTip = "ai-serve"
+        }
+        menu.delegate = self
+        menu.autoenablesItems = false
+        item.menu = menu
+        show()
+        refresh()
+        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.refresh() }
+    }
+
+    // ai-serve opened again while this runs: as the launcher does, the dashboard (started first when needed)
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openDashboard()
+        return false
+    }
+
+    func refresh() {
+        snapshot(on: .main) { [weak self] s in
+            self?.snap = s
+            self?.show()
+        }
+    }
+
+    func show() {
+        guard let button = item.button else { return }
+        button.appearsDisabled = !snap.up && pending == nil
+        if snap.generating {
+            button.title = snap.tps > 0 ? String(format: " %.0f t/s", snap.tps) : " …"
+        } else {
+            button.title = button.image == nil ? "ai" : ""
+        }
+        button.toolTip = lines(snap, pending: pending).joined(separator: "\n")
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        for (n, line) in lines(snap, pending: pending).enumerated() {
+            let mi = NSMenuItem(title: line, action: nil, keyEquivalent: "")
+            mi.isEnabled = false
+            if n == 0 { mi.attributedTitle = NSAttributedString(string: line, attributes: [.font: NSFont.boldSystemFont(ofSize: 0)]) }
+            menu.addItem(mi)
+        }
+        menu.addItem(.separator())
+        add(t("Open dashboard", "Dashboard öffnen"), #selector(openDashboard), enabled: pending == nil)
+        if snap.up {
+            add(t("Stop ai-serve", "ai-serve beenden"), #selector(stopServe), enabled: pending == nil)
+        } else {
+            add(t("Start ai-serve", "ai-serve starten"), #selector(startServe), enabled: pending == nil)
+        }
+        menu.addItem(.separator())
+        add(t("Hide this icon", "Dieses Symbol ausblenden"), #selector(quit), enabled: true)
+    }
+
+    func add(_ title: String, _ action: Selector, enabled: Bool) {
+        let mi = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        mi.target = self
+        mi.isEnabled = enabled
+        menu.addItem(mi)
+    }
+
+    @objc func openDashboard() {
+        if snap.up {
+            NSWorkspace.shared.open(URL(string: "http://localhost:\(port)/")!)
+        } else if pending == nil {
+            cli(["start", "-d", "--open"], t("ai-serve is starting …", "ai-serve startet …"))
+        }
+    }
+
+    @objc func startServe() { cli(["start", "-d"], t("ai-serve is starting …", "ai-serve startet …")) }
+
+    @objc func stopServe() { cli(["stop"], t("ai-serve is stopping …", "ai-serve wird beendet …")) }
+
+    @objc func quit() { NSApp.terminate(nil) }
+
+    /// ./ai-serve <args> in ai-serve's folder, its output into logs/app.log
+    func cli(_ args: [String], _ note: String) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/bash")
+        p.arguments = [home.appendingPathComponent("ai-serve").path] + args
+        p.currentDirectoryURL = home
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + (env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")
+        env["AI_SERVE_UV"] = home.appendingPathComponent("bin/uv").path
+        p.environment = env
+        if let log = FileHandle(forWritingAtPath: home.appendingPathComponent("logs/app.log").path) {
+            log.seekToEndOfFile()
+            p.standardOutput = log
+            p.standardError = log
+        }
+        p.terminationHandler = { [weak self] _ in
+            DispatchQueue.main.async {
+                self?.pending = nil
+                self?.refresh()
+            }
+        }
+        do {
+            try p.run()
+            pending = note
+        } catch {
+            pending = nil
+        }
+        show()
+    }
+}
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()

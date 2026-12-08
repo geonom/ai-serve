@@ -207,6 +207,16 @@ function cmpRender() {
         cmpSay(failed ? tx('Finished: {done} of {n} images – the others could not be made (see the tiles).', { done, n: job.cells.length })
                       : tx('Finished: all {n} images are below and in “My images”.', { n: job.cells.length }), failed ? 'error' : 'ok');
     }
+    // a running comparison's block (progress.js): since when, how far, a model the image plugin is loading
+    if (job.status === 'running') {
+        if (!cmp.wait || cmp.waitFor !== job.id) {
+            if (cmp.wait) cmp.wait.stop();
+            cmp.wait = Waiting.start(document.getElementById('cmp-wait'), { label: tx('Comparison running'), capability: 'image',
+                                                                           startedAt: job.created ? job.created * 1000 : null });
+            cmp.waitFor = job.id;
+        }
+        cmp.wait.update({ fraction: job.cells.length ? done / job.cells.length : null });
+    } else if (cmp.wait) { cmp.wait.stop(); cmp.wait = null; cmp.waitFor = null; }
     if (job.status === 'running' && document.getElementById('cmp-status').classList.contains('ok')) {
         cmpSay(tx('Running: {done} of {n} images done – keeps going on the server even if you close the page.', { done, n: job.cells.length }), 'ok');
     }
@@ -255,8 +265,9 @@ function cmpCell(c, job, title) {
                            'data-id': c.image, style: `aspect-ratio:${ratio(own)}`,
                            onclick: () => { const set = cmpSet(job); openViewer(set, Math.max(0, set.findIndex(x => x.id === c.image))); } });
     } else {
-        const text = c.waiting ? tx('waiting for a free GPU or the gateway …')
-            : { pending: tx('waiting'), running: tx('generating …'), cancelled: tx('cancelled') }[c.status] || c.error || c.status;
+        const text = c.waiting === 'getting ready' ? tx('getting ready …')
+            : c.waiting ? tx('waiting for a free GPU or the gateway …')
+            : { pending: tx('waiting'), running: tx('generating …'), cancelled: tx('cancelled') }[c.status] || (c.error && tx(c.error)) || c.status;
         body = el('div', { class: `ph${c.status === 'failed' ? ' failed' : ''}`, style: `aspect-ratio:${ratio(own)}`, text });
     }
     return el('figure', { class: 'cmp-tile' }, el('figcaption', { class: 'cmp-tile-title', text: title }), body,

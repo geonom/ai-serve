@@ -458,7 +458,7 @@ def normalize_status(raw: Any) -> Dict[str, Any]:
     `workers` are the plugin's processes holding models (the GPU manager attributes VRAM by them); `domain` and
     `overview`: a plugin's own public name and page, shown to the owner."""
     if not isinstance(raw, dict):
-        return {"busy": True, "ready": False, "facts": [], "workers": [], "domain": None, "overview": None}
+        return {"busy": True, "ready": False, "facts": [], "workers": [], "domain": None, "overview": None, "loading": None}
     facts = []
     for f in raw.get("facts") if isinstance(raw.get("facts"), list) else []:
         if isinstance(f, dict):
@@ -479,9 +479,18 @@ def normalize_status(raw: Any) -> Dict[str, Any]:
     overview = raw.get("overview") if isinstance(raw.get("overview"), str) and _HTTPS.match(raw["overview"]) else None
     # ready: serving right now without loading first (missing = ready) -- a model server that is stopped or still
     # loading says false
+    # loading: what the plugin is loading right now (a model download or load can take minutes; its status keeps
+    # answering meanwhile -- owner's Mac test 2026-12-08), for a progress display instead of "not reachable"
+    ld = raw.get("loading")
+    loading = None
+    if isinstance(ld, dict):
+        def mb(v):
+            return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 10**7 else None
+        loading = {"what": _text(ld.get("what"), 120), "done_mb": mb(ld.get("done_mb")), "total_mb": mb(ld.get("total_mb")),
+                   "since_s": mb(ld.get("since_s")), "message": _text(ld.get("message"), 200)}
     return {"busy": raw.get("busy") is True, "ready": raw.get("ready") is not False, "facts": facts[:6],
             "workers": workers[:50], "domain": domain,
-            "overview": overview}
+            "overview": overview, "loading": loading}
 
 
 # ------------------------------------------------------------------ downloads a plugin offers

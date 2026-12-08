@@ -4,7 +4,7 @@
 // Prompt helper (models with a `prompt_guide`): camera/look settings + the description -> POST /v1/video/prompt writes
 // a detailed prompt, shown and editable; that text (when present) is what the video job gets.
 
-const VIDEO = { models: [], image: null, job: null, timer: null, started: 0, options: null, written: null };
+const VIDEO = { models: [], image: null, job: null, timer: null, started: 0, options: null, written: null, wait: null };
 
 function videoModel() {
     return VIDEO.models.find(m => m.id === document.getElementById('video-model').value) || null;
@@ -129,9 +129,9 @@ document.getElementById('video-write-btn').addEventListener('click', async (e) =
     if (takesPicture(m) && VIDEO.image) body.image_base64 = VIDEO.image;
     e.target.disabled = true;
     const t0 = performance.now();
-    status.textContent = tx('Writing the prompt… (the first time loads the language model)');
+    const wait = Waiting.start(status, { label: tx('Writing the prompt… (the first time loads the language model)'), capability: 'llm' });
     try {
-        const r = await api('/v1/video/prompt', 'POST', body);
+        const r = await api('/v1/video/prompt', 'POST', body, { wait });
         const parts = [tx('Written by {llm} in {s} s', { llm: r.llm, s: r.runtime_seconds })];
         if (body.image_base64) parts.push(r.used_image ? tx('it looked at the start picture') : tx('it could not see the start picture – written from the words only'));
         const note = parts.join(' · ') + '. ' + tx('This text is what the video model gets.');
@@ -143,6 +143,7 @@ document.getElementById('video-write-btn').addEventListener('click', async (e) =
     } catch (err) {
         status.textContent = tx('Failed: {err}', { err: err.message });
     }
+    wait.stop();
     e.target.disabled = false;
 });
 
@@ -225,21 +226,27 @@ document.getElementById('video-image-generate').addEventListener('click', async 
     const [w, h] = res.split('x').map(Number);
     const aspect = w > h ? '16:9' : w < h ? '9:16' : '1:1';
     e.target.disabled = true;
-    document.getElementById('video-image-note').textContent = tx('Creating the start picture…');
+    const wait = Waiting.start(document.getElementById('video-image-note'), { label: tx('Creating the start picture…'), capability: 'image' });
     try {
-        const r = await api('/v1/images/generations', 'POST', { prompt, aspect_ratio: aspect, response_format: 'b64_json' });
+        const r = await api('/v1/images/generations', 'POST', { prompt, aspect_ratio: aspect, response_format: 'b64_json' }, { wait });
         showVideoPicture(r.data[0].b64_json, tx('Created with {model}', { model: r.model || tx('the default image model') }));
         if (typeof saveToGallery === 'function') saveToGallery(r.data[0].b64_json, { prompt, model: r.model, aspect_ratio: aspect, source: 'bild' });
     } catch (err) {
         document.getElementById('video-image-note').textContent = tx('Failed: {err}', { err: err.message });
     }
+    wait.stop();
     e.target.disabled = false;
 });
 
+// the running job's block (progress.js): time, the job's progress and message, a model the plugin is loading
 function videoBusy(on) {
     document.getElementById('video-run-btn').disabled = on;
     document.getElementById('video-cancel-btn').hidden = !on;
-    document.getElementById('video-progress').hidden = !on;
+    if (on && !VIDEO.wait) {
+        VIDEO.wait = Waiting.start(document.getElementById('video-status'),
+                                   { label: tx('Starting… (the first video loads the model, about a minute more)'), capability: 'video' });
+    }
+    if (!on && VIDEO.wait) { VIDEO.wait.stop(); VIDEO.wait = null; }
 }
 
 async function pollVideo() {
@@ -247,8 +254,8 @@ async function pollVideo() {
     try {
         const st = await api(`/v1/video/jobs/${encodeURIComponent(VIDEO.job)}`);
         const secs = Math.round((performance.now() - VIDEO.started) / 1000);
-        document.getElementById('video-progress').value = st.progress || 0;
         if (st.status === 'done') {
+            videoBusy(false);
             const f = st.result.files[0];
             const player = document.getElementById('video-player');
             player.src = f.url;
@@ -266,19 +273,18 @@ async function pollVideo() {
             status.textContent = tx('Done after {s} s.', { s: secs });
             addLog(tx('Video ready: {model}', { model: d.model || '' }), 'info');
             VIDEO.job = null;
-            videoBusy(false);
             return;
         }
         if (st.status === 'failed' || st.status === 'cancelled') {
+            videoBusy(false);
             if (st.status === 'failed') videoProblem(tx('Failed: {err}', { err: st.error || '' }), 'error');
             else status.textContent = tx('Cancelled.');
             VIDEO.job = null;
-            videoBusy(false);
             return;
         }
-        status.textContent = `${st.message || tx('waiting')} · ${secs} s`;
+        if (VIDEO.wait) VIDEO.wait.update({ label: tx('The video is being made…'), fraction: st.progress, message: st.message || tx('waiting') });
     } catch (err) {
-        status.textContent = tx('Status not reachable: {err}', { err: err.message });
+        if (VIDEO.wait) VIDEO.wait.update({ message: tx('Status not reachable: {err}', { err: err.message }) });
     }
     VIDEO.timer = setTimeout(pollVideo, 2000);
 }
@@ -312,21 +318,21 @@ document.getElementById('video-run-btn').addEventListener('click', async () => {
     if (typeof m.sage_attention === 'boolean') body.sage_attention = document.getElementById('video-sage').checked;
     if (takesPicture(m) && VIDEO.image) body.image_base64 = VIDEO.image;
     VIDEO.usedWritten = !!written;
-    videoBusy(true);
     document.getElementById('video-player').hidden = true;
     document.getElementById('video-download').hidden = true;
     document.getElementById('video-meta').textContent = '';
-    status.textContent = tx('Starting… (the first video loads the model, about a minute more)');
+    status.textContent = '';
+    videoBusy(true);
     try {
-        const r = await api('/v1/video/jobs', 'POST', body);
+        const r = await api('/v1/video/jobs', 'POST', body, { wait: VIDEO.wait });
         VIDEO.job = r.id;
         VIDEO.started = performance.now();
         pollVideo();
     } catch (err) {
-        const f = errorText.friendly(err.status || 0, err.message);
+        videoBusy(false);
+        const f = errorText.friendly(err.status || 0, err.details || err.message, err.state);
         videoProblem(f.text, 'error');
         if (f.details && f.details !== f.text) addLog(tx('Video: {err}', { err: f.details }), 'error');
-        videoBusy(false);
     }
 });
 

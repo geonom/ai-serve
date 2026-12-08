@@ -658,6 +658,19 @@ def plan_start(m: ServiceManifest, processes: Iterable[ObservedProcess]) -> Laun
     return LaunchPlan(argv=m.argv(), cwd=m.project_dir, env=m.environment())
 
 
+def port_owner(m: ServiceManifest, processes: Iterable[ObservedProcess]) -> Tuple[str, str]:
+    """Whose is the app's port: ("ours", "") -- an instance of this app (from this folder) listens; ("foreign", who) --
+    another program does, perhaps another ai-serve on this machine (owner's Mac test 2026-12-08: the app used another
+    installation's plugins without noticing); ("none", "") -- nobody."""
+    processes = list(processes)
+    if any(m.port in i.ports for i in discover_instances(m, processes)):
+        return "ours", ""
+    for p in processes:
+        if m.port in p.listening_ports:
+            return "foreign", f"pid {p.pid} ({' '.join(p.cmdline)[:80]}) in {p.cwd}"
+    return "none", ""
+
+
 def plan_stop(m: ServiceManifest, instances: Sequence[ServiceInstance], pid: Optional[int]) -> FrozenSet[int]:
     if not instances:
         raise UnknownService(f"{m.name} is not running.")

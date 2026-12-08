@@ -226,29 +226,46 @@ const UI = {
 // Core API Fetch Helper
 // Accept: application/json -- a sign-in proxy in front then answers a lost sign-in with 401 instead of redirecting
 // every background poll to its login page.
+// options.wait (a Waiting block, progress.js): a plugin that answers "busy" (503 + X-AI-Serve-Plugin-State) is asked
+// again after its Retry-After while the block says "getting ready …" -- only for a step the page shows as running.
 async function swFetch(url, options = {}) {
-    try {
-        return await fetch(url, { ...options, headers: { Accept: 'application/json', ...(options.headers || {}) } });
-    } catch (err) {
-        throw new Error(tx('No connection to the Playground.'));
-    }
+    const { wait, ...rest } = options;
+    const once = async () => {
+        if (wait && wait.resume) wait.resume();
+        try {
+            return await fetch(url, { ...rest, headers: { Accept: 'application/json', ...(rest.headers || {}) } });
+        } catch (err) {
+            throw new Error(tx('No connection to the Playground.'));
+        }
+    };
+    if (!wait) return once();
+    return WaitRules.sendRetrying(once, { onBusy: s => wait.preparing(s) });
 }
 
-async function api(path, method = 'GET', body = null) {
+// an error out of a failed answer: the readable message, its status and -- when the gateway said why a plugin can't
+// serve -- that reason in plain words (the technical text stays in .details, for the log)
+async function responseError(resp) {
+    const errData = await resp.json().catch(() => ({}));
+    const raw = errorText(errData, resp.status);
+    const state = errorText.pluginState(resp.status, resp.headers.get('X-AI-Serve-Plugin-State'));
+    const e = new Error(state ? errorText.friendly(resp.status, raw, state).text : raw);
+    e.status = resp.status;
+    e.state = state;
+    e.details = raw;
+    return e;
+}
+
+async function api(path, method = 'GET', body = null, opts = {}) {
     const options = {
         method,
-        headers: { 'Content-Type': 'application/json' }
+        headers: { 'Content-Type': 'application/json' },
+        wait: opts.wait,
     };
     if (body) {
         options.body = JSON.stringify(body);
     }
     const resp = await swFetch(`${BASE_URL}${path}`, options);
-    if (!resp.ok) {
-        const errData = await resp.json().catch(() => ({}));
-        const e = new Error(errorText(errData, resp.status));
-        e.status = resp.status;
-        throw e;
-    }
+    if (!resp.ok) throw await responseError(resp);
     return resp.json();
 }
 
@@ -845,6 +862,7 @@ function reRenderChat() {
     });
 }
 
+let chatWait = null;   // the running answer's waiting block (progress.js), until its first word
 async function sendGatewayChatMessage() {
     const userText = UI.chatUserInput.value.trim();
     if (!userText && !currentMultimodalBase64) return;
@@ -978,9 +996,10 @@ async function sendGatewayChatMessage() {
             streamDiv.className = 'chat-message assistant';
             const streamBubble = document.createElement('div');
             streamBubble.className = 'message-bubble';
-            streamBubble.textContent = '…';
             streamDiv.appendChild(streamBubble);
             UI.chatMessages.appendChild(streamDiv);
+            // until the first word: time, and a model a plugin (e.g. Strata) is loading (progress.js)
+            chatWait = Waiting.start(streamBubble, { label: tx('Waiting for the first word … (the first time, the model is loaded)'), capability: 'llm' });
             UI.chatMessages.scrollTop = UI.chatMessages.scrollHeight;
 
             const streamStart = performance.now();
@@ -995,13 +1014,13 @@ async function sendGatewayChatMessage() {
                     stream: true,
                     thinking: thinking,
                     keep_alive: keepalive
-                })
+                }),
+                wait: chatWait,
             });
 
             if (!fetchResp.ok) {
-                const errText = await fetchResp.text();
                 UI.chatMessages.removeChild(streamDiv);
-                throw new Error(`HTTP ${fetchResp.status}: ${errText}`);
+                throw await responseError(fetchResp);
             }
 
             const reader = fetchResp.body.getReader();
@@ -1024,6 +1043,7 @@ async function sendGatewayChatMessage() {
                         const chunk = JSON.parse(payload);
                         fullReasoning += chunk.choices?.[0]?.delta?.reasoning_content || '';
                         const delta = chunk.choices?.[0]?.delta?.content || '';
+                        if ((delta || fullReasoning) && chatWait) { chatWait.stop(); chatWait = null; }
                         if (!fullContent && !delta && fullReasoning) streamBubble.textContent = tx('… thinking …');
                         if (delta) {
                             fullContent += delta;
@@ -1044,17 +1064,30 @@ async function sendGatewayChatMessage() {
             gatewayChatHistory.push({ role: 'assistant', content: fullContent, meta: assistantMeta });
             addLog(tx('Answer received.'), 'info');
         } else {
-            const response = await api('/api/chat/completions', 'POST', {
-                model_name: modelName,
-                messages: gatewayChatHistory.map(m => ({ role: m.role, content: m.content })),
-                system_prompt: systemPrompt || null,
-                temperature: temp,
-                max_tokens: maxTokens,
-                thinking: thinking,
-                keep_alive: keepalive,
-                response_format: responseFormat,
-                retries: retries
-            });
+            const waitDiv = document.createElement('div');
+            waitDiv.className = 'chat-message assistant';
+            const waitBubble = document.createElement('div');
+            waitBubble.className = 'message-bubble';
+            waitDiv.appendChild(waitBubble);
+            UI.chatMessages.appendChild(waitDiv);
+            chatWait = Waiting.start(waitBubble, { label: tx('Waiting for the answer … (the first time, the model is loaded)'), capability: 'llm' });
+            UI.chatMessages.scrollTop = UI.chatMessages.scrollHeight;
+            let response;
+            try {
+                response = await api('/api/chat/completions', 'POST', {
+                    model_name: modelName,
+                    messages: gatewayChatHistory.map(m => ({ role: m.role, content: m.content })),
+                    system_prompt: systemPrompt || null,
+                    temperature: temp,
+                    max_tokens: maxTokens,
+                    thinking: thinking,
+                    keep_alive: keepalive,
+                    response_format: responseFormat,
+                    retries: retries
+                }, { wait: chatWait });
+            } finally {
+                waitDiv.remove();
+            }
 
             const assistantMeta = {
                 thinking: response.thinking,
@@ -1071,9 +1104,10 @@ async function sendGatewayChatMessage() {
     } catch (err) {
         // Remove the failed user message from history to prevent corrupting future attempts
         gatewayChatHistory.pop();
-        addLog(tx('Chat failed: {err}', { err: err.message }), 'error');
+        addLog(tx('Chat failed: {err}', { err: err.details || err.message }), 'error');
         appendChatMessage('assistant', '⚠️ ' + tx('Error: {err}', { err: err.message }), { error: true });
     } finally {
+        if (chatWait) { chatWait.stop(); chatWait = null; }
         UI.chatSendBtn.disabled = false;
         UI.chatUserInput.disabled = false;
         UI.chatUserInput.focus();
@@ -1453,10 +1487,9 @@ async function startStyleTransfer() {
     if (!comfyStyleRefBase64) return addLog(tx('Please attach a style reference.'), 'warn');
 
     UI.comfyGenerateBtn.disabled = true;
-    UI.comfyLoading.style.display = 'flex';
+    imageWaiting(true, tx('Transferring the style …'));
     UI.imagePlaceholderBox.style.display = 'none';
     UI.comfyResultImg.style.display = 'none';
-    UI.comfyProgressPanel.style.display = 'block';
     resetImageProgress();
 
     addLog(tx('Starting the style transfer…'), 'system');
@@ -1475,7 +1508,7 @@ async function startStyleTransfer() {
         pendingGalleryMeta = PictureUse.galleryMeta('style', { prompt, model: payload.model_name,
             label: (UI.comfyStyleModel.selectedOptions[0] || {}).textContent, steps: payload.steps, seed: payload.seed });
         pendingResultMode = 'style';
-        const resp = await api('/api/comfyui/style-transfer', 'POST', payload);
+        const resp = await api('/api/comfyui/style-transfer', 'POST', payload, { wait: imageWait });
 
         addLog(tx('Task queued: {id}. Following its progress…', { id: resp.task_id }), 'system');
 
@@ -1484,7 +1517,7 @@ async function startStyleTransfer() {
     } catch (err) {
         showImageFailure(err, tx('Style transfer failed'));
         UI.comfyGenerateBtn.disabled = false;
-        UI.comfyLoading.style.display = 'none';
+        imageWaiting(false);
         UI.comfyProgressPanel.style.display = 'none';
     }
 }
@@ -1495,10 +1528,9 @@ async function startImageEdit() {
     if (!comfyEditImageBase64) return addLog(tx('Please attach an image to edit.'), 'warn');
 
     UI.comfyGenerateBtn.disabled = true;
-    UI.comfyLoading.style.display = 'flex';
+    imageWaiting(true, tx('Editing the picture …'));
     UI.imagePlaceholderBox.style.display = 'none';
     UI.comfyResultImg.style.display = 'none';
-    UI.comfyProgressPanel.style.display = 'block';
     resetImageProgress();
 
     addLog(tx('Editing started …'), 'system');
@@ -1517,7 +1549,7 @@ async function startImageEdit() {
             denoise: UI.comfyDenoise.value ? parseFloat(UI.comfyDenoise.value) : null,
             filename: UI.comfyFilename.value.trim() || null,
             ...EditImages.request(comfyEditExtra.map(p => p.b64), UI.comfyEditAspect.value)
-        });
+        }, { wait: imageWait });
 
         addLog(tx('Task queued: {id}. Following its progress…', { id: resp.task_id }), 'system');
 
@@ -1526,7 +1558,7 @@ async function startImageEdit() {
     } catch (err) {
         showImageFailure(err, tx('Editing failed'));
         UI.comfyGenerateBtn.disabled = false;
-        UI.comfyLoading.style.display = 'none';
+        imageWaiting(false);
         UI.comfyProgressPanel.style.display = 'none';
     }
 }
@@ -1536,10 +1568,9 @@ async function startImageGeneration() {
     if (!prompt) return addLog(tx('Please describe what should be in the picture.'), 'warn');
     
     UI.comfyGenerateBtn.disabled = true;
-    UI.comfyLoading.style.display = 'flex';
+    imageWaiting(true);
     UI.imagePlaceholderBox.style.display = 'none';
     UI.comfyResultImg.style.display = 'none';
-    UI.comfyProgressPanel.style.display = 'block';
     resetImageProgress();
     
     const gatewayOpt = UI.comfyModel.selectedOptions[0];
@@ -1564,7 +1595,7 @@ async function startImageGeneration() {
             lora_name: UI.comfyLora.value || null,
             lora_strength: UI.comfyLora.value ? parseFloat(UI.comfyLoraStrength.value) : null,
             filename: UI.comfyFilename.value.trim() || null
-        });
+        }, { wait: imageWait });
         
         addLog(tx('Task queued: {id}. Following its progress…', { id: resp.task_id }), 'system');
         
@@ -1573,7 +1604,7 @@ async function startImageGeneration() {
     } catch (err) {
         showImageFailure(err, tx('Generating failed'));
         UI.comfyGenerateBtn.disabled = false;
-        UI.comfyLoading.style.display = 'none';
+        imageWaiting(false);
         UI.comfyProgressPanel.style.display = 'none';
     }
 }
@@ -1678,13 +1709,14 @@ async function loadImageModels() {
 
 async function generateViaGateway(prompt, model, label) {
     addLog(tx('{label}: generating … (the first image loads the model)', { label }), 'system');
+    if (imageWait) imageWait.update({ label: tx('{label}: generating … (the first image loads the model)', { label }) });
     const t0 = Date.now();
     try {
         const body = { model, prompt, aspect_ratio: UI.comfyAspectRatio.value, response_format: 'b64_json' };
         if (UI.comfySeed.value) body.seed = parseInt(UI.comfySeed.value);
         const steps = stepsForRequest();
         if (steps) body.steps = steps;   // a fixed schedule (Iris) sends none
-        const data = await api('/v1/images/generations', 'POST', body);
+        const data = await api('/v1/images/generations', 'POST', body, { wait: imageWait });
         UI.comfyResultImg.src = `data:image/png;base64,${data.data[0].b64_json}`;
         UI.comfyResultImg.style.display = 'inline-block';
         lastResultPrompt = prompt;
@@ -1698,7 +1730,7 @@ async function generateViaGateway(prompt, model, label) {
         showImageFailure(err, label);
     } finally {
         UI.comfyGenerateBtn.disabled = false;
-        UI.comfyLoading.style.display = 'none';
+        imageWaiting(false);
         UI.comfyProgressPanel.style.display = 'none';
     }
 }
@@ -1713,12 +1745,20 @@ let lastResultPrompt = '';   // pictures.js passes it on with "Use this picture"
 // a failed picture: a plain sentence where the picture would be, the technical message in the log (apierror.js)
 function showImageFailure(err, label) {
     const status = err && err.status ? err.status : (/no room|507/i.test(String(err && err.message)) ? 507 : 0);
-    const f = errorText.friendly(status, err && err.message);
+    const f = errorText.friendly(status, err && (err.details || err.message), err && err.state);
     addLog((label ? label + ': ' : '') + (f.details || f.text), 'error');
     UI.imagePlaceholderBox.style.display = 'block';
     UI.imagePlaceholderBox.textContent = '❌ ' + f.text;
     UI.comfyResultImg.style.display = 'none';
     document.getElementById('comfy-result-actions').hidden = true;
+}
+// The running picture's block (progress.js): time, ComfyUI's percentage, a model the image plugin is loading
+// (owner's Mac test 2026-12-08: a spinner alone didn't say whether anything happened). Replaces the old progress panel.
+let imageWait = null;
+function imageWaiting(on, label) {
+    UI.comfyLoading.style.display = on ? 'flex' : 'none';
+    if (imageWait) { imageWait.stop(); imageWait = null; }
+    if (on) imageWait = Waiting.start(document.getElementById('comfy-wait'), { label: label || tx('Generating the image …'), capability: 'image' });
 }
 // a new job starts: progress from zero, no buttons that point at the previous picture
 function resetImageProgress() {
@@ -1766,7 +1806,7 @@ async function startPictureTool(mode) {
     const model = document.getElementById('comfy-tool-model').value || undefined;
     const label = (document.getElementById('comfy-tool-model').selectedOptions[0] || {}).textContent || model;
     UI.comfyGenerateBtn.disabled = true;
-    UI.comfyLoading.style.display = 'flex';
+    imageWaiting(true, mode === 'upscale' ? tx('Enlarging the picture …') : tx('Cutting out …'));
     UI.imagePlaceholderBox.style.display = 'none';
     UI.comfyResultImg.style.display = 'none';
     document.getElementById('comfy-result-actions').hidden = true;
@@ -1776,7 +1816,7 @@ async function startPictureTool(mode) {
         let data;
         if (mode === 'upscale') {
             const scale = parseInt(document.getElementById('comfy-upscale-factor').value) || 2;
-            data = await api('/v1/images/upscale', 'POST', { image: comfyEditImageBase64, scale, model });
+            data = await api('/v1/images/upscale', 'POST', { image: comfyEditImageBase64, scale, model }, { wait: imageWait });
         } else {
             const form = new FormData();
             const bytes = Uint8Array.from(atob(comfyEditImageBase64), c => c.charCodeAt(0));
@@ -1784,9 +1824,9 @@ async function startPictureTool(mode) {
             form.append('task', 'remove_background');
             if (model) form.append('model', model);
             form.append('response_format', 'b64_json');
-            const res = await swFetch(`${BASE_URL}/v1/images/edits`, { method: 'POST', body: form });
+            const res = await swFetch(`${BASE_URL}/v1/images/edits`, { method: 'POST', body: form, wait: imageWait });
+            if (!res.ok) throw await responseError(res);
             data = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(errorText(data, res.status));
         }
         const b64 = data.data[0].b64_json;
         UI.comfyResultImg.src = PictureUse.dataUrl(b64);
@@ -1800,7 +1840,7 @@ async function startPictureTool(mode) {
         showImageFailure(err, label);
     } finally {
         UI.comfyGenerateBtn.disabled = false;
-        UI.comfyLoading.style.display = 'none';
+        imageWaiting(false);
     }
 }
 
@@ -1813,8 +1853,11 @@ async function pollComfyTask(taskId) {
         if (data.status === 'processing') {
             const prog = data.progress;
             UI.comfyProgressNode.textContent = tx('Generating…');   // ComfyUI's node numbers mean nothing to a visitor
+            if (imageWait) imageWait.update({ fraction: prog.value, message: tx('Generating…') });
             UI.comfyProgressPercentage.textContent = `${prog.value}%`;
             UI.comfyProgressFill.style.width = `${prog.value}%`;
+        } else if (data.status === 'queued' || data.status === 'pending') {
+            if (imageWait) imageWait.update({ message: tx('waiting') });
         } else if (data.status === 'completed') {
             clearInterval(comfyPollInterval);
             addLog(tx('Done after {s} s.', { s: data.runtime_seconds }), 'success');
@@ -1827,13 +1870,13 @@ async function pollComfyTask(taskId) {
                 saveToGallery(data.image_base64, { ...pendingGalleryMeta, seconds: data.runtime_seconds });
             }
             pendingGalleryMeta = null;
-            UI.comfyLoading.style.display = 'none';
+            imageWaiting(false);
             UI.comfyGenerateBtn.disabled = false;
             UI.comfyProgressPanel.style.display = 'none';
         } else if (data.status === 'failed') {
             clearInterval(comfyPollInterval);
             showImageFailure({ message: data.error }, '');
-            UI.comfyLoading.style.display = 'none';
+            imageWaiting(false);
             UI.comfyGenerateBtn.disabled = false;
             UI.comfyProgressPanel.style.display = 'none';
         }

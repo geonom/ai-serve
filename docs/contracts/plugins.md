@@ -37,7 +37,9 @@ answer the gateway at those paths. Gateway and plugins are updated independently
   with at least `id` (`[a-z0-9][a-z0-9._-]{0,63}`), plus per capability `tasks`, `languages`, `aspect_ratios`,
   `resolutions`, `steps`, ...; `license`, `commercial_use`.
 - **status**: `busy` bool, `ready` bool, `facts` [{`label`, `value`}], `workers` [{`id`, `label`, `pid`, `busy`,
-  `loaded`, `gpu`, `last_used`}].
+  `loaded`, `gpu`, `last_used`}]; optional `loading` {`what`, `done_mb`, `total_mb`, `since_s`, `message`} while a
+  model downloads or loads (added 2026-12-08). The status keeps answering during a load -- a plugin loads in the
+  background, so the gateway can tell "busy loading" from "not running" and show the progress.
 - **install**: `items` [{`id`, `state` (`missing` `downloading` `installed` `failed`), ...}]; `POST {"id"}` starts one.
 - **jobs**: `POST` -> 202 `{id}`; `GET {id}` -> `status` (`queued` `running` `done` `failed` `cancelled`),
   `progress`, `message`, `error`, `result.files` [{`name`, `url`}] under the plugin's own paths; `POST {id}/cancel`.

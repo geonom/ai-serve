@@ -277,10 +277,11 @@ if (typeof document !== 'undefined' && document.getElementById('speech-tab')) ((
         const body = R.ttsPayload(tts.engine, m, { ...tts, text });
         const btn = document.getElementById('tts-generate-btn');
         btn.disabled = true;
-        status.textContent = tx('{engine} is speaking… (the first time, the engine is loaded)', { engine: tts.engine.label });
+        const wait = Waiting.start(status, { label: tx('{engine} is speaking… (the first time, the engine is loaded)', { engine: tts.engine.label }),
+                                             capability: 'tts' });
         const t0 = performance.now();
         try {
-            const r = await api('/api/tts/generate', 'POST', body);
+            const r = await api('/api/tts/generate', 'POST', body, { wait });
             const src = r.audio_base64.startsWith('data:') ? r.audio_base64 : `data:audio/wav;base64,${r.audio_base64}`;
             document.getElementById('tts-result-audio').src = src;
             document.getElementById('tts-download').href = src;
@@ -289,8 +290,9 @@ if (typeof document !== 'undefined' && document.getElementById('speech-tab')) ((
             addLog(tx('Speech generated ({engine}, {mode})', { engine: tts.engine.label, mode: tx(m.label) }), 'success');
         } catch (err) {
             status.textContent = tx('Failed: {err}', { err: err.message });
-            addLog(tx('Speech: {err}', { err: err.message }), 'error');
+            addLog(tx('Speech: {err}', { err: err.details || err.message }), 'error');
         } finally {
+            wait.stop();
             btn.disabled = false;
         }
     });
@@ -364,10 +366,12 @@ if (typeof document !== 'undefined' && document.getElementById('speech-tab')) ((
         if (!stt.audioPath && !stt.audioBase64) { status.textContent = tx('Choose or upload a recording first.'); return; }
         const audio = stt.audioPath ? { audio_path: stt.audioPath } : { audio_base64: stt.audioBase64 };
         const body = R.sttPayload(stt.engine, stt.values, audio);
-        status.textContent = tx('{engine} is transcribing… (the first time, the model is loaded)', { engine: stt.engine.label });
+        sttRun.disabled = true;   // one at a time
+        const wait = Waiting.start(status, { label: tx('{engine} is transcribing… (the first time, the model is loaded)', { engine: stt.engine.label }),
+                                             capability: 'stt' });
         const t0 = performance.now();
         try {
-            const r = await api('/api/stt/transcribe', 'POST', body);
+            const r = await api('/api/stt/transcribe', 'POST', body, { wait });
             stt.last = r;
             out.textContent = R.readable(r) || tx('(nothing recognised)');
             const speakers = new Set((r.segments || []).map(x => x.speaker).filter(Boolean));
@@ -378,7 +382,10 @@ if (typeof document !== 'undefined' && document.getElementById('speech-tab')) ((
             addLog(tx('Transcribed ({engine})', { engine: stt.engine.label }), 'success');
         } catch (err) {
             status.textContent = tx('Failed: {err}', { err: err.message });
-            addLog(tx('Transcribing: {err}', { err: err.message }), 'error');
+            addLog(tx('Transcribing: {err}', { err: err.details || err.message }), 'error');
+        } finally {
+            wait.stop();
+            sttRun.disabled = false;
         }
     }
 

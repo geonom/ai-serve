@@ -167,6 +167,83 @@ func onlyOne() -> Bool {
     return true
 }
 
+/// This app's own version, as the person sees it: 0.3.0 (its build)
+let appVersion: String = {
+    let info = Bundle.main.infoDictionary ?? [:]
+    let v = info["CFBundleShortVersionString"] as? String ?? "?"
+    if let b = info["CFBundleVersion"] as? String, !b.isEmpty, b != v { return "\(v) (\(b))" }
+    return v
+}()
+
+/// The code this app brings differs from the one in ai-serve's folder: opening it means an update (or a change back)
+func bringsOtherCode() -> Bool {
+    guard let res = Bundle.main.resourceURL,
+          let mine = try? String(contentsOf: res.appendingPathComponent("ai-serve/.bundle"), encoding: .utf8) else { return false }
+    let there = (try? String(contentsOf: home.appendingPathComponent(".bundle"), encoding: .utf8)) ?? ""
+    return mine.trimmingCharacters(in: .whitespacesAndNewlines) != there.trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+/// Who holds the icon's lock (any version of the app: lsof, not a pid file only newer ones would write)
+func lockHolders() -> [pid_t] {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/sbin/lsof")
+    p.arguments = ["-t", home.appendingPathComponent(".status-icon.lock").path]
+    let out = Pipe()
+    p.standardOutput = out
+    p.standardError = FileHandle.nullDevice
+    try? p.run()
+    p.waitUntilExit()
+    let text = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+    return text.split(separator: "\n").compactMap { pid_t($0.trimmingCharacters(in: .whitespaces)) }
+        .filter { $0 != getpid() }
+}
+
+/// The running ai-serve is another version than this app (owner's Mac test of alpha.6: the new app saw the old one
+/// run, opened its dashboard and ended -- no update happened, and nobody noticed): asked, the old one is stopped with
+/// its apps and models, its icon ends, and this app goes on as the only one. False: not asked, or "not now".
+func replaceRunning() -> Bool {
+    if !bringsOtherCode() { return false }
+    let alert = NSAlert()
+    alert.messageText = t("Update ai-serve to version \(appVersion)?", "ai-serve auf Version \(appVersion) aktualisieren?")
+    alert.informativeText = t("The ai-serve running now is stopped for it, with its apps and loaded models; they start again afterwards. Models and settings stay.",
+                              "Das laufende ai-serve wird dafür beendet, mit seinen Apps und geladenen Modellen; danach startet es wieder. Modelle und Einstellungen bleiben.")
+    alert.addButton(withTitle: t("Update", "Aktualisieren"))
+    alert.addButton(withTitle: t("Not now", "Nicht jetzt"))
+    NSApp.activate(ignoringOtherApps: true)
+    if alert.runModal() != .alertFirstButtonReturn { return false }
+    print("update to \(appVersion): stopping the running ai-serve")
+    runCLI(["stop", "--all"])
+    for pid in lockHolders() { kill(pid, SIGTERM) }
+    for _ in 0..<30 {                       // its icon ends; then the lock is free
+        if onlyOne() { return true }
+        usleep(500_000)
+    }
+    print("the running icon didn't end -- no update now")
+    return false
+}
+
+/// Another ai-serve of this user runs from another folder (backend/instance_lock.py: its gateway holds
+/// ~/.ai-serve-running and wrote its folder and port there): (folder, port), or nil
+func otherAiServe() -> (String, Int)? {
+    let file = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".ai-serve-running")
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/sbin/lsof")
+    p.arguments = ["-t", file.path]
+    let out = Pipe()
+    p.standardOutput = out
+    p.standardError = FileHandle.nullDevice
+    try? p.run()
+    p.waitUntilExit()
+    let holders = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+    if holders.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return nil }
+    guard let data = try? Data(contentsOf: file),
+          let info = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let folder = info["home"] as? String else { return nil }
+    let mine = home.resolvingSymlinksInPath().path
+    if URL(fileURLWithPath: folder).resolvingSymlinksInPath().path == mine { return nil }
+    return (folder, info["port"] as? Int ?? 0)
+}
+
 /// ./ai-serve <args> in ai-serve's folder, waited for (the second start, which then ends)
 func runCLI(_ args: [String]) {
     let p = Process()
@@ -187,8 +264,12 @@ func offerMove() -> Bool {
     if ProcessInfo.processInfo.environment["AI_SERVE_HOME"] != nil { return false }   // a test's own folder
     let alert = NSAlert()
     alert.messageText = t("Move ai-serve to Applications?", "ai-serve in „Programme“ verschieben?")
-    alert.informativeText = t("It runs from here: \(here)\n\nIn Applications it can be found again, and macOS asks only once.",
-                              "Es läuft gerade von hier: \(here)\n\nIn „Programme“ findet man es wieder, und macOS fragt nur einmal nach.")
+    let fromImage = here.contains("/AppTranslocation/") || here.hasPrefix("/Volumes/")
+    let whereNow = fromImage ? t("It runs straight from the downloaded disk image.", "Es läuft gerade direkt aus dem heruntergeladenen Image.")
+                             : t("It runs from here: \(here)", "Es läuft gerade von hier: \(here)")
+    alert.informativeText = whereNow + "\n\n" + t(
+        "In Applications it can be found again, and macOS asks only once. An older ai-serve there is replaced (it goes to the Bin); models and settings stay.",
+        "In „Programme“ findet man es wieder, und macOS fragt nur einmal nach. Ein älteres ai-serve dort wird ersetzt (es kommt in den Papierkorb); Modelle und Einstellungen bleiben.")
     alert.addButton(withTitle: t("Move", "Verschieben"))
     alert.addButton(withTitle: t("Not now", "Nicht jetzt"))
     NSApp.activate(ignoringOtherApps: true)
@@ -208,11 +289,15 @@ func offerMove() -> Bool {
             return false
         }
     }
-    print("moved to \(dest.path) -- opening that one")
+    print("moved to \(dest.path) -- opening that one once this one has ended")
     if lockFD >= 0 { close(lockFD); lockFD = -1 }   // the moved one takes the lock
-    let done = DispatchSemaphore(value: 0)
-    NSWorkspace.shared.openApplication(at: dest, configuration: NSWorkspace.OpenConfiguration()) { _, _ in done.signal() }
-    _ = done.wait(timeout: .now() + 10)
+    // not NSWorkspace.openApplication: with this app still running under the same bundle id, macOS only activated
+    // this one and the moved copy never started (owner's Mac test of alpha.6). A helper outlives this process and
+    // opens a new instance after it ended.
+    let helper = Process()
+    helper.executableURL = URL(fileURLWithPath: "/bin/sh")
+    helper.arguments = ["-c", "sleep 2; /usr/bin/open -n \"$0\"", dest.path]
+    try? helper.run()
     return true
 }
 
@@ -268,9 +353,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     NSApp.terminate(nil)
                 }
                 self?.refresh()
+                self?.tellUpdated()
+                self?.offerReplaceOther()
             }
         }
         do { try p.run(); launcher = p } catch { print("launcher didn't start: \(error)") }
+    }
+
+    /// once after the launcher brought new code in (it leaves .just-updated): say so -- an update was silent before
+    /// One ai-serve per user (owner 2026-12-08): ours didn't come up because another installation runs -- say so and
+    /// offer to stop that one (with its apps and models) and start this one.
+    func offerReplaceOther() {
+        guard !snap.up, pending == nil, let other = otherAiServe() else { return }
+        let (folder, port) = other
+        let alert = NSAlert()
+        alert.messageText = t("Another ai-serve runs on this Mac", "Ein anderes ai-serve läuft auf diesem Mac")
+        alert.informativeText = t("In the folder \(folder) (port \(port)). Only one can run at a time. Stop that one, with its apps and models, and start this one?",
+                                  "Im Ordner \(folder) (Port \(port)). Es kann nur eines laufen. Das andere mit seinen Apps und Modellen beenden und dieses starten?")
+        alert.addButton(withTitle: t("Stop it and start this one", "Beenden und dieses starten"))
+        alert.addButton(withTitle: t("Not now", "Nicht jetzt"))
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn {
+            cli(["start", "-d", "--open", "--replace-other"], t("ai-serve is starting …", "ai-serve startet …"))
+        }
+    }
+
+    func tellUpdated() {
+        let mark = home.appendingPathComponent(".just-updated")
+        guard FileManager.default.fileExists(atPath: mark.path) else { return }
+        try? FileManager.default.removeItem(at: mark)
+        let alert = NSAlert()
+        alert.messageText = t("ai-serve was updated to version \(appVersion).", "ai-serve wurde auf Version \(appVersion) aktualisiert.")
+        alert.informativeText = t("Models and settings stayed.", "Modelle und Einstellungen sind geblieben.")
+        alert.addButton(withTitle: "OK")
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -355,7 +472,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let url = setupPage() { NSWorkspace.shared.open(url) }
     }
 
-    @objc func startServe() { cli(["start", "-d"], t("ai-serve is starting …", "ai-serve startet …")) }
+    @objc func startServe() {
+        if otherAiServe() != nil { offerReplaceOther(); return }
+        cli(["start", "-d"], t("ai-serve is starting …", "ai-serve startet …"))
+    }
 
     @objc func stopServe() { cli(["stop"], t("ai-serve is pausing …", "ai-serve wird angehalten …")) }
 
@@ -413,16 +533,20 @@ setvbuf(stdout, nil, _IOLBF, 0)   // line by line, not when the buffer happens t
 setenv("AI_SERVE_PACKAGE", "mac-app", 1)
 setenv("HF_HOME", ProcessInfo.processInfo.environment["HF_HOME"] ?? home.appendingPathComponent("cache/huggingface").path, 1)
 setenv("TORCH_HOME", ProcessInfo.processInfo.environment["TORCH_HOME"] ?? home.appendingPathComponent("cache/torch").path, 1)
-if !onlyOne() {
-    // ai-serve runs already (maybe from another copy of the app): its page, then this one ends
-    print("menu bar icon: another one runs for \(home.path) -- opening its page, this one ends")
-    if !CommandLine.arguments.contains("--no-launch") {
-        if let url = setupPage() { NSWorkspace.shared.open(url) } else { runCLI(["start", "-d", "--open"]) }
-    }
-    exit(0)
-}
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
+if !onlyOne() {
+    // ai-serve runs already (maybe from another copy of the app). This app brings other code: an update, asked for.
+    // Else: its page, and this one ends.
+    let launching = !CommandLine.arguments.contains("--no-launch")
+    if !(launching && replaceRunning()) {
+        print("menu bar icon: another one runs for \(home.path) -- opening its page, this one ends")
+        if launching {
+            if let url = setupPage() { NSWorkspace.shared.open(url) } else { runCLI(["start", "-d", "--open"]) }
+        }
+        exit(0)
+    }
+}
 if !CommandLine.arguments.contains("--no-launch") && offerMove() { exit(0) }
 let delegate = AppDelegate()
 app.delegate = delegate

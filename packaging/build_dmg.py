@@ -40,7 +40,8 @@ ai-serve -- local AI models and apps on your own computer
 2. Open it. The first time, macOS says it can't check the app (it isn't signed with an Apple Developer ID).
    In that message, click "Done" WITH THE MOUSE -- don't press Enter: the blue button is "Move to Bin".
    Then System Settings -> Privacy & Security -> scroll down -> "Open Anyway" next to "ai-serve.app was
-   blocked", and open it again. (Opened from somewhere else, ai-serve offers to move itself to Applications.)
+   blocked". macOS asks once more ("Open ai-serve.app?"): "Open Anyway" again, then Touch ID or your password.
+   (Opened from somewhere else, ai-serve offers to move itself to Applications.)
 3. The setup page opens in your browser, then the dashboard. A small icon in the menu bar (top right) shows
    whether ai-serve runs and what it is doing; there it can be paused and quit.
 
@@ -56,7 +57,8 @@ ai-serve -- lokale KI-Modelle und Apps auf dem eigenen Rechner
    In dieser Meldung MIT DER MAUS auf „Fertig“ klicken – nicht Enter drücken: Der blaue Knopf ist
    „In den Papierkorb legen“.
    Dann Systemeinstellungen -> Datenschutz & Sicherheit -> nach unten -> bei „ai-serve.app wurde blockiert“
-   auf „Dennoch öffnen“ klicken und erneut öffnen. (Von woanders geöffnet, bietet ai-serve an, sich nach
+   auf „Dennoch öffnen“ klicken. macOS fragt noch einmal („ai-serve.app öffnen?“): wieder „Dennoch öffnen“,
+   dann Touch ID oder das Passwort. (Von woanders geöffnet, bietet ai-serve an, sich nach
    „Programme“ zu verschieben.)
 3. Die Einrichtungsseite öffnet sich im Browser, danach das Dashboard. Ein kleines Symbol oben rechts in der
    Menüleiste zeigt, ob ai-serve läuft und was es gerade tut; dort lässt es sich anhalten und beenden.

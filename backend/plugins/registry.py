@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
@@ -91,6 +91,25 @@ async def status(p: Plugin) -> Optional[Dict[str, Any]]:
         return None
 
 
+def _observe_owner(m: Any) -> Tuple[str, str]:
+    """Whose is the plugin's port right now (services.domain.port_owner over a fresh process view)."""
+    from backend.services import runtime
+    from backend.services.domain import port_owner
+    return port_owner(m, runtime.recent_snapshot())
+
+
+async def owner(p: Plugin) -> Tuple[str, str]:
+    """("ours"|"foreign"|"none", who). An app ai-serve doesn't start (external) or without a folder: "none"."""
+    m = p.manifest
+    if getattr(m, "external", False) or not getattr(m, "project_dir", None):
+        return "none", ""
+    try:
+        return await asyncio.to_thread(_observe_owner, m)
+    except Exception as e:   # can't look: rather use it as before than refuse it
+        logger.debug(f"port owner of {p.id} unknown: {e}")
+        return "none", ""
+
+
 async def running(p: Plugin) -> bool:
     if getattr(p.manifest, "external", False):        # a standard OpenAI server: does it list its models?
         try:
@@ -98,6 +117,10 @@ async def running(p: Plugin) -> bool:
                 return (await c.get(url(p, "openai", "/models"))).status_code == 200
         except httpx.HTTPError:
             return False
+    # an answer on its port from another program (another ai-serve on this machine) is not this plugin
+    # (owner's Mac test 2026-12-08: the app used another installation's tts-serve and piper without noticing)
+    if (await owner(p))[0] == "foreign":
+        return False
     if "status" in p.provision.endpoints:
         return await status(p) is not None
     health = getattr(p.manifest, "health_path", None) or "/"
@@ -147,6 +170,27 @@ async def ensure_running(p: Plugin, timeout_s: float = 40.0) -> bool:
             await asyncio.sleep(0.5)
         logger.warning(f"plugin {p.id} did not come up in time")
         return False
+
+
+async def unavailable(found: List[Plugin]) -> "HTTPException":
+    """Why these plugins can't serve, as a 503 a person and a program can act on (owner's Mac test 2026-12-08: while
+    stt-serve loaded a model, \"not reachable -- start it\" was wrong). Header X-AI-Serve-Plugin-State:
+    busy (it runs but doesn't answer now, e.g. loading a model: try again -- Retry-After), port_taken (another program,
+    perhaps another ai-serve, holds its port), down (not running, couldn't be started)."""
+    from fastapi import HTTPException
+    names = ", ".join(p.name for p in found) or "the plugin"
+    taken = None
+    for p in found:
+        state, who = await owner(p)
+        if state == "ours":
+            return HTTPException(503, f"{p.name} is busy right now (loading a model, perhaps) -- try again in a moment.",
+                                 headers={"X-AI-Serve-Plugin-State": "busy", "Retry-After": "5"})
+        if state == "foreign" and taken is None:
+            taken = HTTPException(503, f"{p.name} can't start: its port {p.port} is used by another program -- {who}. "
+                                       f"Perhaps another ai-serve runs on this machine.",
+                                  headers={"X-AI-Serve-Plugin-State": "port_taken"})
+    return taken or HTTPException(503, f"{names} isn't running and couldn't be started -- its log is in Apps & Services.",
+                                  headers={"X-AI-Serve-Plugin-State": "down"})
 
 
 # ------------------------------------------------------------------ for the GPU manager

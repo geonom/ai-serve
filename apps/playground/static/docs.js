@@ -44,10 +44,11 @@ document.getElementById('ocr-run-btn').addEventListener('click', async () => {
     const model = document.getElementById('ocr-model').value;
     if (model) body.model = model;
     btn.disabled = true;
-    status.textContent = tx('Reading… (the first time, the model is loaded)');
+    // a language model on this machine (no plugin): the clock only
+    const wait = Waiting.start(status, { label: tx('Reading… (the first time, the model is loaded)') });
     const t0 = performance.now();
     try {
-        const r = await api('/api/ocr', 'POST', body);
+        const r = await api('/api/ocr', 'POST', body, { wait });
         const pages = (r.pages || []).length;
         ocrResultText = r.content != null ? r.content : JSON.stringify(r.parsed, null, 2);
         out.textContent = ocrResultText || tx('(empty)');
@@ -60,8 +61,9 @@ document.getElementById('ocr-run-btn').addEventListener('click', async () => {
         addLog(tx('Document read: {name}', { name: file.name }), 'info');
     } catch (err) {
         status.textContent = tx('Failed: {err}', { err: err.message });
-        addLog(tx('Document: {err}', { err: err.message }), 'error');
+        addLog(tx('Document: {err}', { err: err.details || err.message }), 'error');
     }
+    wait.stop();
     btn.disabled = false;
 });
 

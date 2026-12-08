@@ -178,11 +178,11 @@ async function layGenerate() {
     const btn = document.getElementById('lay-run-btn');
     btn.disabled = true;
     const t0 = Date.now();
-    layStatus.textContent = tx('Generating … (the first call loads the model, which takes longer)');
+    const wait = Waiting.start(layStatus, { label: tx('Generating … (the first call loads the model, which takes longer)'), capability: 'image' });
     try {
-        const res = await swFetch('/v1/images/generations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const res = await swFetch('/v1/images/generations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), wait });
+        if (!res.ok) throw await responseError(res);
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.detail ? (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)) : `HTTP ${res.status}`);
         const src = `data:image/png;base64,${data.data[0].b64_json}`;
         layCanvas.style.backgroundImage = `url("${src}")`;
         layCanvas.classList.add('has-image');
@@ -197,8 +197,9 @@ async function layGenerate() {
         if (typeof addLog === 'function') addLog(tx('MOSS-Image: image with {n} boxes generated', { n: body.layout.length }), 'system');
     } catch (err) {
         layStatus.textContent = tx('Error: {err}', { err: err.message });
-        if (typeof addLog === 'function') addLog(`MOSS-Image: ${err.message}`, 'error');
+        if (typeof addLog === 'function') addLog(`MOSS-Image: ${err.details || err.message}`, 'error');
     } finally {
+        wait.stop();
         btn.disabled = false;
     }
 }

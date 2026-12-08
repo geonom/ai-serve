@@ -638,7 +638,7 @@ async def generate_tts(req: TTSGenerateRequest, request: Request = None):
     transcript."""
     view = await tts_client.engines() if await tts_client.ensure_running() else None
     if view is None:
-        raise HTTPException(status_code=503, detail=tts_client.unavailable_reason())
+        raise await tts_client.unavailable()
     name = (req.engine or DEFAULT_TTS_ENGINE or view.get("default_engine") or "").strip().lower()
     engine = _tts_serve_engine(name, view)
 

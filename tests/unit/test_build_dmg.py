@@ -150,3 +150,31 @@ def test_the_icon_logs_to_app_log_and_hands_its_settings_to_what_it_starts():
     for name in ("AI_SERVE_PACKAGE", "HF_HOME", "TORCH_HOME"):
         assert f'setenv("{name}"' in swift
     assert swift.index("freopen(") < swift.index("if !onlyOne()")
+
+
+def test_an_update_replaces_the_running_version_and_the_moved_copy_starts():
+    # owner's Mac test of alpha.6: the new app saw the running alpha.5, opened its dashboard and ended (no update);
+    # after "Move" the copy in /Applications never started (macOS only activated the running instance)
+    here = Path(__file__).resolve().parents[2]
+    swift = (here / "packaging/macos/StatusItem.swift").read_text()
+    assert "func replaceRunning()" in swift and '"stop", "--all"' in swift and "/usr/sbin/lsof" in swift
+    assert swift.index("replaceRunning()") < swift.index("offerMove()")             # stop the old one, then move
+    assert "/usr/bin/open -n" in swift and "openApplication(" not in swift
+    assert "heruntergeladenen Image" in swift and "Papierkorb" in swift           # plain words, what happens
+    assert ".just-updated" in swift and "func tellUpdated()" in swift
+    launcher = (here / "packaging/macos/launcher").read_text()
+    assert 'touch "$DATA/.just-updated"' in launcher
+    assert "Touch ID" in D.README and "„ai-serve.app öffnen?“" in D.README       # the third question of macOS
+
+
+def test_the_mac_app_names_another_running_ai_serve_and_offers_to_replace_it():
+    # owner 2026-12-08: one ai-serve per user; the app beside a checkout mixed ports, plugins and memory
+    swift = (Path(__file__).resolve().parents[2] / "packaging/macos/StatusItem.swift").read_text()
+    assert ".ai-serve-running" in swift and '"--replace-other"' in swift and "func offerReplaceOther()" in swift
+
+
+def test_models_in_the_shared_cache_are_linked_not_loaded_again():
+    # owner's Mac test 2026-12-08: after the update Whisper's 1.5 GB came again (it lay in ~/.cache/huggingface)
+    launcher = (Path(__file__).resolve().parents[2] / "packaging/macos/launcher").read_text()
+    part = launcher[launcher.index('shared_hub="$HOME/.cache/huggingface/hub"'):]
+    assert 'ln -s "$d"' in part and "mv " not in part.split("\nfi")[0]          # linked, never moved

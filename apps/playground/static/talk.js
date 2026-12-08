@@ -323,14 +323,16 @@ if (typeof document !== 'undefined') (function () {
         if (kind === 'write' && title) $('talk-title').value = title;
         const lang = $('talk-lang').value;
         state.writing = { kind };
-        $('talk-writing').textContent = { write: tx('writing…'), continue: tx('continuing…'), change: tx('changing…') }[kind];
+        // until the writer's first word: its time (the writer model may still be loading; progress.js)
+        const writing = { write: tx('writing…'), continue: tx('continuing…'), change: tx('changing…') }[kind];
+        let wait = Waiting.start($('talk-writing'), { label: writing });
         (async () => {
             let out = '';
             try {
                 const r = await fetch('/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ model, messages: R.writerMessages(kind, before, instruction, lang), stream: true,
                                            thinking: false, max_tokens: 2000, temperature: 0.8 }) });
-                if (!r.ok) throw new Error(((await r.json().catch(() => ({}))).detail) || `HTTP ${r.status}`);
+                if (!r.ok) throw await responseError(r);   // app.js: plain words when the gateway says why
                 const reader = r.body.getReader();
                 const dec = new TextDecoder();
                 let buf = '';
@@ -345,6 +347,7 @@ if (typeof document !== 'undefined') (function () {
                         if (!line.startsWith('data:') || line === 'data: [DONE]') continue;
                         try {
                             const d = JSON.parse(line.slice(5)).choices?.[0]?.delta?.content;
+                            if (d && wait) { wait.stop(); wait = null; $('talk-writing').textContent = writing; }
                             if (d) { out += d; setText(R.applyWriter(kind, before, out)); }
                         } catch (e) { /* a keep-alive line */ }
                     }
@@ -356,6 +359,7 @@ if (typeof document !== 'undefined') (function () {
                 setText(before);
                 note(tx('The writer failed: {err}', { err: err.message }), 'error');
             } finally {
+                if (wait) { wait.stop(); wait = null; }
                 state.writing = null;
                 $('talk-writing').textContent = '';
             }
@@ -570,8 +574,9 @@ if (typeof document !== 'undefined') (function () {
             state.ctx = state.ctx || new AudioContext();
             // not awaited: without an audio output device resume() never settles, and the page would just sit there
             state.ctx.resume().catch(() => {});
-            note(tx('Connecting… (the first time the model loads, a few seconds)'));
-            state.ws = await connect();
+            note('');
+            const wait = Waiting.start($('talk-status'), { label: tx('Connecting… (the first time the model loads, a few seconds)') });
+            try { state.ws = await connect(); } finally { wait.stop(); }
             if (!state.mic) await startMic();
             state.turns = new R.Turns();
             updateLine();

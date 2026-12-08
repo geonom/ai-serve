@@ -127,3 +127,45 @@ async def test_stop_a_plugin_process_only_when_nothing_of_it_is_busy(plugins, mo
     monkeypatch.setattr(registry, "status", status)
     await registry.stop("tts-a")
     assert stopped == ["tts-a"]
+
+
+# --- whose port, and why a plugin can't serve (owner's Mac test 2026-12-08) ---
+
+class OwnedManifest(FakeManifest):
+    project_dir = "/here/plugins/tts-a"
+
+
+@pytest.fixture
+def owned(plugins, monkeypatch):
+    seen, up = plugins
+    m = OwnedManifest("tts-a", 9001, {"tts": TTS})
+    monkeypatch.setattr(registry, "_manifests", lambda: [m])
+    owner = {"now": ("ours", "")}
+    monkeypatch.setattr(registry, "_observe_owner", lambda manifest: owner["now"])
+    return up, owner
+
+
+async def test_a_plugin_on_a_port_another_program_holds_is_never_used(owned):
+    # the app talked to another ai-serve's tts-serve and piper on the same Mac without noticing
+    up, owner = owned
+    p = registry.provider("tts")
+    owner["now"] = ("foreign", "pid 41629 (python -m tts_serve) in /other/ai-serve/plugins/tts")
+    assert await registry.running(p) is False                     # it answers -- but it isn't ours
+    owner["now"] = ("ours", "")
+    assert await registry.running(p) is True
+
+
+async def test_why_a_plugin_cant_serve_busy_taken_or_down(owned):
+    up, owner = owned
+    p = registry.provider("tts")
+    up["tts-a"] = False                                            # doesn't answer
+    owner["now"] = ("ours", "")
+    e = await registry.unavailable([p])
+    assert e.status_code == 503 and e.headers["X-AI-Serve-Plugin-State"] == "busy" and e.headers["Retry-After"] == "5"
+    assert "busy" in e.detail
+    owner["now"] = ("foreign", "pid 41629 (python -m playground.server) in /other")
+    e = await registry.unavailable([p])
+    assert e.headers["X-AI-Serve-Plugin-State"] == "port_taken" and "41629" in e.detail and "another" in e.detail
+    owner["now"] = ("none", "")
+    e = await registry.unavailable([p])
+    assert e.headers["X-AI-Serve-Plugin-State"] == "down" and "Retry-After" not in e.headers

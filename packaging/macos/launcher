@@ -14,6 +14,17 @@ DATA="${AI_SERVE_HOME:-$HOME/Library/Application Support/ai-serve}"
 export HF_HOME="${HF_HOME:-$DATA/cache/huggingface}"
 export TORCH_HOME="${TORCH_HOME:-$DATA/cache/torch}"
 export AI_SERVE_PACKAGE=mac-app   # /api/version says so; the dashboard points to the menu bar icon
+# models an older version (before alpha.4) or another program put into the shared Hugging Face cache: linked into
+# ours, not loaded again (owner's Mac test 2026-12-08: Whisper's 1.5 GB came again after the update). Linked, not
+# moved: other programs may use that cache; deleting ai-serve leaves them there.
+shared_hub="$HOME/.cache/huggingface/hub"
+if [ -d "$shared_hub" ] && [ "$HF_HOME" != "$HOME/.cache/huggingface" ]; then
+    mkdir -p "$HF_HOME/hub"
+    for d in "$shared_hub"/models--*; do
+        [ -d "$d" ] || continue
+        [ -e "$HF_HOME/hub/$(basename "$d")" ] || ln -s "$d" "$HF_HOME/hub/$(basename "$d")"
+    done
+fi
 # Finder starts apps with PATH=/usr/bin:/bin:/usr/sbin:/sbin -- Homebrew's tools (ffmpeg, a newer git) live elsewhere
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 mkdir -p "$DATA/logs"
@@ -25,6 +36,8 @@ case "$APP" in */AppTranslocation/*) echo "translocated: macOS runs this app fro
 new="$(cat "$RES/ai-serve/.bundle")"
 old="$(cat "$DATA/.bundle" 2>/dev/null || true)"
 if [ "$new" != "$old" ]; then
+    # an update (not the first start): the icon says so once (StatusItem.swift tellUpdated)
+    if [ -n "$old" ]; then touch "$DATA/.just-updated"; fi
     mkdir -p "$DATA/bin"
     cp -a "$RES/ai-serve/." "$DATA/"   # the bundle holds code only, so nothing set up there is overwritten
     cp "$RES/bin/uv" "$DATA/bin/uv"     # stays usable without the app (launcher.sh, plugin setups)

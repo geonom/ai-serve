@@ -271,3 +271,14 @@ select.say-pick:focus { box-shadow: none; }
 .doc-rendered hr { border: none; border-top: 1px dashed var(--border-strong); margin: 16px 0; }
 .dl-warn { margin-top: 4px; color: #b36b00; }
 .dl-text code { font-size: 0.85em; word-break: break-all; }
+
+/* A long step's feedback (progress.js Waiting): what runs · running for 1:23, a bar when the whole is known, the last message */
+.pg-wait { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; font-size: 13px; color: var(--text-dim); max-width: 520px; }
+.pg-wait-line { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.pg-wait-time { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.pg-wait-bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.pg-wait-fill { height: 100%; width: 0; background: var(--primary); transition: width .6s ease; }
+.pg-wait-msg { color: var(--text-muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.message-bubble .pg-wait { padding: 0; }
+.loading-state .pg-wait { font-weight: 400; align-items: center; text-align: center; width: min(520px, 100%); }
+.loading-state .pg-wait-bar { align-self: stretch; }

@@ -29,6 +29,8 @@ def _plugins_unreachable(monkeypatch):
 
     monkeypatch.setattr(registry, "_transport", httpx.MockTransport(_down))
     monkeypatch.setattr(registry, "ensure_running", _no_start)
+    # nor this machine's processes: whose a plugin's port is (registry.owner) is "nobody's" unless a test says
+    monkeypatch.setattr(registry, "_observe_owner", lambda m: ("none", ""))
     from backend.plugins import external     # never this machine's own added model servers (model_servers.json)
     monkeypatch.setattr(external, "FILE", os.devnull + ".none")
 

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from backend.services.domain import (
+from backend.services.domain import (port_owner, 
     is_vite_dev_server,
     MANIFEST_NAME,
     ManifestError,
@@ -796,3 +796,23 @@ class TestDevServer:
                  _proc(11, m.project_dir, ["node", "node_modules/.bin/vite", "--port", "8008"], ports=[8008], ppid=10),
                  _proc(20, m.project_dir, ["node", "server/prod.js"], ports=[8018], started=2000.0)]
         assert [(i.root_pid, i.dev_server) for i in discover_instances(m, procs)] == [(10, True), (20, False)]
+
+
+# --------------------------------------------------------------------------- whose port (owner's Mac test 2026-12-08)
+
+class TestPortOwner:
+    """A plugin's port: its own process (silent = busy, e.g. loading a model), another program's (perhaps another
+    ai-serve on the same machine -- never used as ours), or nobody's (not running)."""
+
+    def test_its_own_instance(self, tmp_path):
+        m = _manifest(tmp_path)
+        assert port_owner(m, [_proc(10, m.project_dir, ["python", "main.py"], ports=[8008])]) == ("ours", "")
+
+    def test_another_program_on_its_port(self, tmp_path):
+        m = _manifest(tmp_path)
+        who = port_owner(m, [_proc(11, "/elsewhere/ai-serve/plugins/x", ["python", "main.py"], ports=[8008])])
+        assert who[0] == "foreign" and "pid 11" in who[1] and "/elsewhere" in who[1]
+
+    def test_nobody(self, tmp_path):
+        m = _manifest(tmp_path)
+        assert port_owner(m, [_proc(12, m.project_dir, ["python", "main.py"], ports=[9999])]) == ("none", "")

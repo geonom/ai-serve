@@ -58,6 +58,20 @@ const Downloads = (() => {
     let installPoll = null;
     const starting = new Set();
     const panels = new Map();          // element -> {capability, hint, only, plugins}
+    const since = new Map();           // download / install started from this page -> when (for "running for 1:23")
+
+    // a bar (when the whole is known) and the time since this page started it -- the same look as progress.js
+    function progressRow(fraction, key) {
+        const box = el('div', 'pg-wait');
+        if (fraction !== null && fraction !== undefined) {
+            const bar = el('div', 'pg-wait-bar'), fill = el('div', 'pg-wait-fill');
+            fill.style.width = `${Math.round(Math.min(1, fraction) * 1000) / 10}%`;
+            bar.append(fill);
+            box.append(bar);
+        }
+        if (since.has(key)) box.append(el('div', 'pg-wait-time', WaitRules.runningFor((Date.now() - since.get(key)) / 1000)));
+        return box.childNodes.length ? box : null;
+    }
 
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
@@ -100,6 +114,7 @@ const Downloads = (() => {
         btn.disabled = true;
         try {
             await api(`/api/plugins/${encodeURIComponent(i.plugin)}/install`, 'POST', { id: i.id });
+            since.set(`item:${i.plugin}/${i.id}`, Date.now());
             addLog(tx('{label}: download started ({size}).', { label: i.label, size: DownloadRules.sizeText(i.size_mb) || '?' }), 'system');
         } catch (err) {
             addLog(tx('{label}: download not started: {err}', { label: i.label, err: err.message }), 'error');
@@ -113,6 +128,7 @@ const Downloads = (() => {
         try {
             const job = await api('/api/plugins/add', 'POST', { id: p.id });
             installs.set(p.id, job);
+            since.set(`plugin:${p.id}`, Date.now());
             addLog(tx('{name}: cloning …', { name: p.name }), 'system');
         } catch (err) {
             addLog(tx('{name}: not installed: {err}', { name: p.name, err: err.message }), 'error');
@@ -126,6 +142,7 @@ const Downloads = (() => {
         btn.disabled = true;
         try {
             installs.set(p.id, await api(`/api/plugins/add/${encodeURIComponent(job.id)}/${action}`, 'POST', {}));
+            if (action === 'confirm') since.set(`plugin:${p.id}`, Date.now());   // the setup's own time
         } catch (err) {
             addLog(tx('{name}: {err}', { name: p.name, err: err.message }), 'error');
         }
@@ -185,7 +202,11 @@ const Downloads = (() => {
                 no.type = 'button';
                 no.addEventListener('click', () => installAction(p, 'decline', no));
                 row.append(yes, no);
-            } else if (job.state === 'setting_up') {
+            } else if (job.state === 'setting_up' || job.state === 'cloning') {
+                const prog = progressRow(null, `plugin:${p.id}`);
+                if (prog) text.append(prog);
+            }
+            if (job.state === 'setting_up') {
                 if (job.output && job.output.length) text.append(el('div', 'muted small', job.output[job.output.length - 1]));
                 const stop = el('button', 'btn btn-secondary btn-sm', tx('Stop'));
                 stop.type = 'button';
@@ -211,15 +232,17 @@ const Downloads = (() => {
     async function startPlugin(d, btn, note) {
         btn.disabled = true;
         starting.add(d.plugin);
-        note.textContent = tx('Starting {name} … the first start can take a few minutes.', { name: d.plugin_name });
+        const wait = Waiting.start(note, { label: tx('Starting {name} … the first start can take a few minutes.', { name: d.plugin_name }),
+                                           capability: d.capability });
         try {
-            await api(`/api/plugins/${encodeURIComponent(d.plugin)}/start`, 'POST', {});
+            await api(`/api/plugins/${encodeURIComponent(d.plugin)}/start`, 'POST', {}, { wait });
             addLog(tx('{name} is running.', { name: d.plugin_name }), 'success');
             // its models and downloads are there now: pages of that capability load their lists again
             window.dispatchEvent(new CustomEvent('sw-installed', { detail: { capability: d.capability } }));
         } catch (err) {
             addLog(tx('{name} didn\'t start: {err}', { name: d.plugin_name, err: err.message }), 'error');
         }
+        wait.stop();
         starting.delete(d.plugin);
         loading = null;
         await refresh();
@@ -247,6 +270,10 @@ const Downloads = (() => {
             if (i.description) text.append(el('div', 'muted small', tx(i.description)));
             const state = DownloadRules.stateText(i);
             if (state) text.append(el('div', 'small dl-state', state));
+            if (i.state === 'downloading') {
+                const prog = progressRow(i.done_mb != null && i.size_mb ? i.done_mb / i.size_mb : null, `item:${i.plugin}/${i.id}`);
+                if (prog) text.append(prog);
+            }
             row.append(text);
             if (i.state !== 'downloading') {
                 if (isOwner) {

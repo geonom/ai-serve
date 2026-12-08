@@ -29,6 +29,7 @@ import time
 from playground import additions as additions_mod
 from playground import backends
 from playground import compare as compare_mod
+from playground import loading as loading_mod
 from playground.additions import Additions, Limited, Refusal, page_tags
 from playground.gallery import Gallery, GalleryError, decode_image
 from playground.owner import Unauthenticated
@@ -316,6 +317,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/sw/status" and m == "GET":     # for ai-serve (status_path): busy while comparisons run
                 n = self.runner.running()
                 return self._json_out(200, {"busy": n > 0, "facts": [{"label": "Comparisons running", "value": str(n)}]})
+            if path == "/sw/loading" and m == "GET":   # which plugin is loading what (pages poll it during a long step)
+                status, data = self._upstream_get("/api/plugins", timeout=5.0)
+                return self._json_out(200, loading_mod.summary(data if status == 200 else None))
             if path == "/sw/me" and m == "GET":
                 return self._json_out(200, {"name": person.name or "", "is_owner": bool(person.is_owner),
                                             # at home = at this machine or on the owner's own devices

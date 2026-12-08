@@ -115,6 +115,15 @@ def plan(body: Any, catalog: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
 
 Post = Callable[..., Tuple[int, Dict[str, Any]]]
 
+# Why a plugin can't serve, from the gateway's X-AI-Serve-Plugin-State on a 503 (2026-12-08), in plain words -- the
+# same English as static/apierror.js, so the page translates them. busy = it runs but is getting ready (waited for).
+PLUGIN_STATE_TEXT = {
+    "down": "The service for this is not running and could not be started. It can be started in ai-serve under "
+            "Apps & Services; its log says why.",
+    "port_taken": "The service for this can't start: its port is used by another program (perhaps a second "
+                  "ai-serve). Close that program or give the service another port.",
+}
+
 
 def gateway_post(gateway: Tuple[str, int]) -> Post:
     """POST /v1/images/generations as the person (their client address goes along), tagged with the cell's
@@ -130,9 +139,13 @@ def gateway_post(gateway: Tuple[str, int]) -> Post:
             resp = conn.getresponse()
             raw = resp.read()
             try:
-                return resp.status, json.loads(raw)
+                data = json.loads(raw)
             except ValueError:
-                return resp.status, {"detail": raw[:300].decode("utf-8", "replace")}
+                data = {"detail": raw[:300].decode("utf-8", "replace")}
+            state = (resp.getheader("X-AI-Serve-Plugin-State") or "").strip().lower()
+            if resp.status == 503 and state and isinstance(data, dict):
+                data["_state"] = state
+            return resp.status, data
         finally:
             conn.close()
     return post
@@ -220,11 +233,14 @@ class Runner:
             finally:
                 with self._lock:
                     self._inflight.get(job["id"], {}).pop(rid, None)
+            state = data.pop("_state", None) if isinstance(data, dict) else None
+            if state in PLUGIN_STATE_TEXT:             # won't heal by waiting: say why, in plain words
+                return status, {"detail": PLUGIN_STATE_TEXT[state], "_t0": t0}
             if status not in (503, 507) or waited >= self.busy_wait_s or job["id"] in self._cancel:
                 if isinstance(data, dict):
                     data["_t0"] = t0
                 return status, data
-            cell["waiting"] = "GPU belegt – warte"
+            cell["waiting"] = "getting ready" if state == "busy" else "GPU belegt – warte"
             self._write(sub, job)
             for _ in range(BUSY_RETRY_S):          # 1 s slices: a cancel takes effect at once
                 if job["id"] in self._cancel:

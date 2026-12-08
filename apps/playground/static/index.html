@@ -9,7 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css?v=1">
     <link rel="stylesheet" href="redesign.css?v=1">
-    <link rel="stylesheet" href="playground.css?v=126">
+    <link rel="stylesheet" href="playground.css?v=127">
     <!-- additions:styles -->
 </head>
 <body>
@@ -445,8 +445,7 @@
 
                         <div class="card image-viewer-card" style="margin-top: 1.5rem; text-align: center; justify-content: center; min-height: 300px;">
                             <div id="comfy-loading" style="display: none;" class="loading-state">
-                                <div class="spinner"></div>
-                                <span>Generating the image …</span>
+                                <div id="comfy-wait"></div>
                             </div>
                             <div id="image-placeholder-box" class="image-placeholder-box">
                                 🖼️ Generated image will appear here
@@ -537,7 +536,7 @@
                             </div>
                         </div>
                         <div id="stt-status" class="muted small"></div>
-                        <pre id="stt-result" class="sw-result">Noch nichts abgeschrieben.</pre>
+                        <pre id="stt-result" class="sw-result" data-i18n>Nothing transcribed yet.</pre>
                     </div>
                 </div>
             </div>
@@ -651,7 +650,7 @@ France is known for its cheese.</textarea></div>
                         </div>
                         <div id="ocr-status" class="muted small"></div>
                         <div id="ocr-rendered" class="doc-rendered" hidden></div>
-                        <pre id="ocr-result" class="sw-result">Nothing read yet.</pre>
+                        <pre id="ocr-result" class="sw-result" data-i18n>Nothing read yet.</pre>
                         <button type="button" id="ocr-view-btn" class="btn-link" hidden>Show the raw text</button>
                     </div>
                 </div>
@@ -774,7 +773,7 @@ France is known for its cheese.</textarea></div>
                 <div class="main-content">
                     <div class="card">
                         <div class="card-header"><h2 id="cmp-title">Result</h2>
-                            <p id="cmp-subtitle" class="subtitle"></p></div>
+                            <p id="cmp-subtitle" class="subtitle"></p><div id="cmp-wait"></div></div>
                         <div id="cmp-grid" class="cmp-grid"><p class="muted">Choose models on the left and start a comparison.</p></div>
                     </div>
                 </div>
@@ -873,7 +872,6 @@ France is known for its cheese.</textarea></div>
                     <div class="card">
                         <div class="card-header"><h2>Result</h2></div>
                         <div id="video-status" class="muted small"></div>
-                        <progress id="video-progress" max="1" value="0" hidden></progress>
                         <video id="video-player" controls playsinline hidden></video>
                         <p id="video-meta" class="muted small"></p>
                         <a id="video-download" class="btn btn-secondary btn-sm" hidden download>Download</a>
@@ -1001,25 +999,26 @@ France is known for its cheese.</textarea></div>
     </dialog>
     <script src="errors.js?v=1"></script>
     <script src="i18n.js?v=1"></script>
-    <script src="i18n.de.js?v=18"></script>
+    <script src="i18n.de.js?v=20"></script>
     <!-- additions:early -->
     <script src="models.js?v=3"></script>
     <script src="imagesteps.js?v=1"></script>
     <script src="editimages.js?v=1"></script>
     <script src="imageroute.js?v=1"></script>
     <script src="pictureuse.js?v=1"></script>
-    <script src="apierror.js?v=2"></script>
+    <script src="apierror.js?v=3"></script>
+    <script src="progress.js?v=1"></script>
     <script src="safehtml.js?v=1"></script>
-    <script src="app.js?v=127"></script>
-    <script src="downloads.js?v=7"></script>
+    <script src="app.js?v=128"></script>
+    <script src="downloads.js?v=8"></script>
     <script src="docsrender.js?v=1"></script>
-    <script src="docs.js?v=3"></script>
-    <script src="layout.js?v=23"></script>
-    <script src="compare.js?v=18"></script>
-    <script src="speech.js?v=7"></script>
-    <script src="talk.js?v=15"></script>
-    <script src="texts.js?v=3"></script>
-    <script src="video.js?v=10"></script>
+    <script src="docs.js?v=4"></script>
+    <script src="layout.js?v=24"></script>
+    <script src="compare.js?v=19"></script>
+    <script src="speech.js?v=8"></script>
+    <script src="talk.js?v=16"></script>
+    <script src="texts.js?v=4"></script>
+    <script src="video.js?v=11"></script>
     <script src="pictures.js?v=3"></script>
     <script src="overview.js?v=6"></script>
     <script src="help.js?v=7"></script>

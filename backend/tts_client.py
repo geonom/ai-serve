@@ -32,6 +32,14 @@ def unavailable_reason() -> str:
     return (f"Speech runs in {names}, which is not reachable. Start it in Apps & Services or check "
             f"logs/service-<id>.log.")
 
+async def unavailable(only: Optional[registry.Plugin] = None):
+    """The 503 for "can't serve now", with why (registry.unavailable: busy / port_taken / down)."""
+    found = [only] if only is not None else plugins()
+    if not found:
+        return HTTPException(status_code=503, detail=unavailable_reason(), headers={"X-AI-Serve-Plugin-State": "down"})
+    return await registry.unavailable(found)
+
+
 
 async def health() -> bool:
     for p in plugins():
@@ -118,7 +126,7 @@ async def generate(payload: Dict[str, Any]) -> bytes:
     engine. Returns WAV bytes."""
     p = await _owner_of(str(payload.get("engine") or ""))
     if p is None:
-        raise HTTPException(status_code=503, detail=unavailable_reason())
+        raise await unavailable()
     try:
         r = await registry.call(p, "generate", "POST", timeout=_GENERATE_TIMEOUT, json=payload)
     except httpx.HTTPError as e:

@@ -81,10 +81,10 @@ if (typeof document !== 'undefined' && document.getElementById('texts-tab')) (()
         const texts = R.lines($('emb-texts').value), status = $('emb-status'), out = $('emb-result');
         if (!$('emb-model').value) { status.textContent = tx('No embedding model available.'); return; }
         if (texts.length < 2) { status.textContent = tx('At least two texts, one per line.'); return; }
-        status.textContent = tx('Computing… (the first time, the model is loaded)');
+        const wait = Waiting.start(status, { label: tx('Computing… (the first time, the model is loaded)') });
         const t0 = performance.now();
         try {
-            const r = await api('/v1/embeddings', 'POST', { model: $('emb-model').value, input: texts });
+            const r = await api('/v1/embeddings', 'POST', { model: $('emb-model').value, input: texts }, { wait });
             const vecs = (r.data || []).sort((a, b) => a.index - b.index).map(d => d.embedding);
             const m = R.matrix(vecs);
             const short = s => s.length > 40 ? s.slice(0, 38) + '…' : s;
@@ -110,6 +110,8 @@ if (typeof document !== 'undefined' && document.getElementById('texts-tab')) (()
             status.textContent = tx('Done · {n} vectors of {d} numbers · {s} s', { n: vecs.length, d: vecs[0] ? vecs[0].length : 0, s: ((performance.now() - t0) / 1000).toFixed(1) });
         } catch (err) {
             status.textContent = tx('Failed: {err}', { err: err.message });
+        } finally {
+            wait.stop();
         }
     });
 
@@ -118,15 +120,15 @@ if (typeof document !== 'undefined' && document.getElementById('texts-tab')) (()
         const opt = $('rr-model').selectedOptions[0];
         if (!opt || !opt.value) { status.textContent = tx('No suitable model available.'); return; }
         if (!query || docs.length < 2) { status.textContent = tx('A question and at least two texts (one per line).'); return; }
-        status.textContent = tx('Scoring… (the first time, the model is loaded)');
+        const wait = Waiting.start(status, { label: tx('Scoring… (the first time, the model is loaded)') });
         const t0 = performance.now();
         try {
             let ranked;
             if (opt.dataset.emb) {
-                const r = await api('/v1/embeddings', 'POST', { model: opt.value, input: [query, ...docs] });
+                const r = await api('/v1/embeddings', 'POST', { model: opt.value, input: [query, ...docs] }, { wait });
                 ranked = R.rankByEmbedding((r.data || []).sort((a, b) => a.index - b.index).map(d => d.embedding), docs);
             } else {
-                const r = await api('/v1/rerank', 'POST', { model: opt.value, query, documents: docs });
+                const r = await api('/v1/rerank', 'POST', { model: opt.value, query, documents: docs }, { wait });
                 ranked = R.rankFromRerank(r.results, docs);
             }
             const how = opt.dataset.emb ? 'similarity' : 'rerank';
@@ -135,6 +137,8 @@ if (typeof document !== 'undefined' && document.getElementById('texts-tab')) (()
             status.textContent = tx('Done · {how} · {s} s', { how: opt.dataset.emb ? tx('by similarity') : 'Rerank', s: ((performance.now() - t0) / 1000).toFixed(1) });
         } catch (err) {
             status.textContent = tx('Failed: {err}', { err: err.message });
+        } finally {
+            wait.stop();
         }
     });
 

@@ -27,10 +27,18 @@ only (an Intel Mac has neither the GPU memory nor MLX for the offers; there is n
 2. Open it. The first time, macOS says it can't check the app: it isn't signed with an Apple Developer ID. Click
    "Done" in that message with the mouse -- don't press Enter, the blue default button is "Move to Bin". Go to
    System Settings → Privacy & Security, scroll down, click "Open Anyway" (on a German Mac „Dennoch öffnen“) next to
-   "ai-serve.app was blocked", then open it again.
+   "ai-serve.app was blocked"; macOS asks once more ("Open ai-serve.app?"): "Open Anyway" again, then Touch ID or
+   the password. Opened straight from the disk image, ai-serve offers to move itself to Applications.
 3. The setup page opens in the browser: the same choices as `./install.sh` below. A small icon in the menu bar says
    that ai-serve is being set up and opens the page again if its tab was closed. Afterwards, opening ai-serve opens
    its dashboard, and the icon shows whether ai-serve runs and what it is doing, and starts or stops it.
+
+**One ai-serve at a time:** a second installation on the same Mac (or Linux user) doesn't start while another runs;
+the app (or `./ai-serve start`) names it and offers to stop it. For development, `AI_SERVE_MULTI=1` lets both run.
+
+**Updating:** open the new version's disk image and its app. While an older ai-serve runs, the new one asks to
+replace it (the old one is stopped with its apps and models), moves itself to Applications and says when it is
+done; models and settings stay.
 
 Everything lives in `~/Library/Application Support/ai-serve` (log: `logs/app.log` there), also what the plugins
 download from Hugging Face or for torch (`cache/` there) -- deleting that folder removes all of it. Plugins are fetched with

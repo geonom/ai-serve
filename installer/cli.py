@@ -74,13 +74,15 @@ def wait_for(up: bool, seconds: float) -> bool:
     return running() == up
 
 
-def start(background: bool, open_page: bool = False) -> int:
+def start(background: bool, open_page: bool = False, replace_other: bool = False) -> int:
     url = f"http://localhost:{gateway_port()}"
     if running():
         print(f"ai-serve is already running -> {url}  (./ai-serve stop | restart)")
         if open_page:
             webbrowser.open(url)
         return 0
+    if not other_stopped_or_allowed(replace_other):
+        return 3
     if not background:
         os.execv("/bin/bash", ["bash", str(HERE / "launcher.sh")])
     log = HERE / "logs" / "launcher.log"
@@ -97,6 +99,30 @@ def start(background: bool, open_page: bool = False) -> int:
         return 0
     print("ai-serve didn't come up within 3 minutes -- see logs/launcher.log", file=sys.stderr)
     return 1
+
+
+def other_stopped_or_allowed(replace_other: bool) -> bool:
+    """One ai-serve per user (owner 2026-12-08; backend/instance_lock.py): another installation running is stopped
+    first when asked to (--replace-other, or yes at the terminal) -- else nothing starts. AI_SERVE_MULTI=1 lets both
+    run (development)."""
+    from backend import instance_lock
+    other = instance_lock.running_other(home=str(HERE))
+    if other is None or instance_lock.multi_allowed():
+        return True
+    where = other.get("home") or "?"
+    if not replace_other and sys.stdin.isatty():
+        answer = input(f"Another ai-serve runs on this machine (folder {where}, port {other.get('port')}). "
+                       f"Stop it and start this one? [y/N] ").strip().lower()
+        replace_other = answer in ("y", "yes", "j", "ja")
+    if not replace_other:
+        print(instance_lock.refusal(other), file=sys.stderr)
+        return False
+    print(f"Stopping the ai-serve in {where} (with its apps and models) …")
+    subprocess.run(["bash", str(Path(where) / "ai-serve"), "stop", "--all"], timeout=300)
+    if instance_lock.running_other(home=str(HERE)) is not None:
+        print(f"The ai-serve in {where} is still running -- stop it there and try again.", file=sys.stderr)
+        return False
+    return True
 
 
 def stop(everything: bool) -> int:
@@ -428,6 +454,8 @@ def main(argv=None) -> int:
     st = sub.add_parser("start")
     st.add_argument("-d", "--background", action="store_true", help="run in the background (log: logs/launcher.log)")
     st.add_argument("--open", action="store_true", help="open the dashboard in the browser once it answers (with -d)")
+    st.add_argument("--replace-other", action="store_true",
+                    help="another ai-serve runs (another folder): stop it first, with its apps and models")
     sp = sub.add_parser("stop")
     sp.add_argument("--all", action="store_true", help="also stop the apps it started and unload every model")
     sub.add_parser("restart")
@@ -456,7 +484,7 @@ def main(argv=None) -> int:
             model_add(a.url, a.file, a.mmproj, a.yes)
         elif a.cmd == "start":
             legacy_hint()
-            return start(a.background, a.open)
+            return start(a.background, a.open, a.replace_other)
         elif a.cmd == "stop":
             return stop(a.all)
         elif a.cmd == "restart":

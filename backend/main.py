@@ -242,5 +242,17 @@ if __name__ == "__main__":
     # timeout_graceful_shutdown (2026-12-03): a restart waited without end for a dashboard tab's open connections and
     # took no new requests meanwhile (~4 min down until SIGINT); children survive either way.
     from backend.config import GATEWAY_HOST, GATEWAY_PORT
+    # one ai-serve per user on this machine (owner 2026-12-08); AI_SERVE_MULTI=1 lets a second one run (development).
+    # Exit code 3: launcher.sh doesn't restart a gateway that ended without its restart flag.
+    from pathlib import Path
+    from backend import instance_lock
+    _instance = instance_lock.acquire(home=str(Path(__file__).resolve().parent.parent), port=GATEWAY_PORT)
+    if not _instance.ok:
+        print(instance_lock.refusal(_instance.other), file=sys.stderr, flush=True)
+        logger.error(instance_lock.refusal(_instance.other))
+        sys.exit(3)
+    if _instance.other:
+        logger.warning(f"AI_SERVE_MULTI: another ai-serve runs too (folder {_instance.other.get('home')}, "
+                       f"port {_instance.other.get('port')}) -- each uses only its own plugins")
     uvicorn.run(app, host=GATEWAY_HOST, port=GATEWAY_PORT, proxy_headers=True, forwarded_allow_ips="127.0.0.1",
                 timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_S)

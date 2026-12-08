@@ -43,6 +43,14 @@ def unavailable_reason() -> str:
     names = ", ".join(p.name for p in found)
     return f"Transcription runs in {names}, which is not reachable. Start it in Apps & Services or check its log."
 
+async def unavailable(only: Optional[registry.Plugin] = None):
+    """The 503 for "can't serve now", with why (registry.unavailable: busy / port_taken / down)."""
+    found = [only] if only is not None else plugins()
+    if not found:
+        return HTTPException(status_code=503, detail=unavailable_reason(), headers={"X-AI-Serve-Plugin-State": "down"})
+    return await registry.unavailable(found)
+
+
 
 async def health() -> bool:
     for p in plugins():
@@ -140,7 +148,7 @@ async def call(endpoint: str, method: str = "GET", suffix: str = "", json: Optio
     if endpoint == "catalog":
         view = await engines() if await ensure_running() else None
         if view is None:
-            raise HTTPException(status_code=503, detail=unavailable_reason())
+            raise await unavailable()
         return view
     if endpoint == "live" and suffix == "/sessions":
         out: List[Any] = []
@@ -151,7 +159,7 @@ async def call(endpoint: str, method: str = "GET", suffix: str = "", json: Optio
         return {"sessions": out}
     p = await _pick(endpoint, suffix, json, params)
     if p is None or not await registry.ensure_running(p):
-        raise HTTPException(status_code=503, detail=unavailable_reason())
+        raise await unavailable(p)
     if endpoint not in p.provision.endpoints:
         raise HTTPException(status_code=501, detail=f"{p.name} doesn't offer {endpoint!r}")
     try:

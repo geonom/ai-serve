@@ -20,9 +20,12 @@ class FakeGateway(BaseHTTPRequestHandler):
 
     def do_GET(self):
         SEEN.append((self.command, self.path, dict(self.headers.items())))
-        if self.path == "/v1/stream":
-            pass
-        body = json.dumps({"ok": True, "path": self.path}).encode()
+        if self.path == "/api/plugins":   # GET /sw/loading reads it (summary only)
+            body = json.dumps({"plugins": [{"id": "stt-serve", "name": "STT", "port": 8060, "capabilities": {"stt": {}},
+                                            "running": True, "status": {"workers": [{"pid": 7}], "loading": {
+                                                "what": "WhisperX medium", "done_mb": 897, "total_mb": 1500}}}]}).encode()
+        else:
+            body = json.dumps({"ok": True, "path": self.path}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
@@ -32,6 +35,16 @@ class FakeGateway(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         data = self.rfile.read(n)
         SEEN.append((self.command, self.path, dict(self.headers.items()), data))
+        if data == b"busy":   # a plugin that runs but is loading: the gateway says so in headers
+            body = b'{"detail": "stt-serve is busy"}'
+            self.send_response(503)
+            self.send_header("X-AI-Serve-Plugin-State", "busy")
+            self.send_header("Retry-After", "7")
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
@@ -92,6 +105,29 @@ class TestServer(unittest.TestCase):
         self.assertEqual(st, 200)
         self.assertEqual(data, b"data: 0\n\ndata: 1\n\ndata: 2\n\n")
         self.assertEqual(SEEN[-1][3], b'{"stream": true}')
+
+    def test_plugin_state_and_retry_after_reach_the_page(self):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        c.request("POST", "/api/stt/transcribe", body=b"busy", headers={"Content-Type": "application/json"})
+        r = c.getresponse()
+        self.assertEqual(r.status, 503)
+        self.assertEqual(r.getheader("X-AI-Serve-Plugin-State"), "busy")
+        self.assertEqual(r.getheader("Retry-After"), "7")
+        self.assertEqual(json.loads(r.read())["detail"], "stt-serve is busy")
+        c.close()
+
+    def test_loading_is_a_summary_of_the_plugins(self):
+        st, data = self.req("GET", "/sw/loading")
+        self.assertEqual(st, 200)
+        got = json.loads(data)["plugins"]
+        self.assertEqual([p["id"] for p in got], ["stt-serve"])
+        self.assertEqual(got[0]["capabilities"], ["stt"])
+        self.assertEqual(got[0]["loading"]["done_mb"], 897)
+        self.assertNotIn(b"pid", data)   # the plugin's workers stay out
+        self.assertNotIn(b"8060", data)
+
+    def test_plugins_list_itself_is_not_forwarded(self):
+        self.assertEqual(self.req("GET", "/api/plugins")[0], 403)
 
     def test_static_and_traversal(self):
         st, data = self.req("GET", "/")

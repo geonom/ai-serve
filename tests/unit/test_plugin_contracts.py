@@ -297,3 +297,16 @@ def test_llm_entries_carry_what_a_chat_picker_needs():
     assert not errors
     assert (entries[0]["context_length"], entries[0]["thinking"], entries[0]["aliases"]) == (65536, True, ["Qwen3.8-X-strata.gguf"])
     assert (entries[1]["kind"], entries[1]["context_length"], entries[1]["thinking"]) == ("chat", None, False)
+
+
+def test_a_status_may_say_what_it_is_loading():
+    # owner's Mac test 2026-12-08: while stt-serve loaded WhisperX it answered nothing, the gateway called it "not
+    # reachable" and the Playground showed an error. A plugin keeps answering its status while it loads and says so.
+    st = normalize_status({"busy": True, "ready": False, "loading": {
+        "what": "WhisperX medium", "done_mb": 897, "total_mb": 1500, "since_s": 42, "message": "downloading model.bin"}})
+    assert st["loading"] == {"what": "WhisperX medium", "done_mb": 897.0, "total_mb": 1500.0, "since_s": 42.0,
+                             "message": "downloading model.bin"}
+    assert normalize_status({"busy": False})["loading"] is None                      # not loading: none
+    odd = normalize_status({"loading": {"what": "x" * 500, "done_mb": -5, "total_mb": "lots", "since_s": True}})
+    assert odd["loading"] == {"what": "x" * 120, "done_mb": None, "total_mb": None, "since_s": None, "message": ""}
+    assert normalize_status({"loading": "yes"})["loading"] is None

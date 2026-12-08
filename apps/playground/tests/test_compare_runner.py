@@ -141,6 +141,29 @@ class TestBusyGpu(unittest.TestCase):
         self.assertEqual([c["status"] for c in r.get("anna", job["id"])["cells"]], ["failed", "done"])
         self.assertEqual(self.slept, [])
 
+    def test_a_plugin_that_is_down_or_whose_port_is_taken_is_not_waited_for(self):
+        """The gateway says why a plugin can't serve (X-AI-Serve-Plugin-State, 2026-12-08): down / port_taken won't
+        heal by waiting -- the cell fails at once, in plain words, not with the gateway's raw message."""
+        for state, words in (("down", "not running and could not be started"), ("port_taken", "another program")):
+            raw = (503, {"detail": "Images run in image-serve, which is not reachable.", "_state": state})
+            r = self.runner([raw, (200, {"data": [{"b64_json": base64.b64encode(PNG).decode()}]})])
+            self.slept.clear()
+            job = r.start("anna", "127.0.0.1", plan_of(("z", 4, True), lane="gpu"), wait=True)
+            cell = r.get("anna", job["id"])["cells"][0]
+            self.assertEqual(cell["status"], "failed", state)
+            self.assertIn(words, cell["error"])
+            self.assertEqual(self.slept, [])
+
+    def test_a_busy_plugin_is_waited_for_and_says_so(self):
+        busy = (503, {"detail": "stt-serve is loading", "_state": "busy"})
+        ok = (200, {"data": [{"b64_json": base64.b64encode(PNG).decode()}]})
+        seen = []
+        r = self.runner([busy, ok])
+        r.sleep = lambda s: (seen.append(dict(r.get("anna", r.list("anna")[0]["id"])["cells"][0])), self.slept.append(s))
+        job = r.start("anna", "127.0.0.1", plan_of(("z", 4, True)), wait=True)
+        self.assertEqual(r.get("anna", job["id"])["cells"][0]["status"], "done")
+        self.assertEqual(seen[0]["waiting"], "getting ready")
+
     def test_cancel_while_waiting_stops_at_once(self):
         """Users may rather cancel than wait for the GPU (user, 2026-10-19)."""
         busy = (507, {"detail": "held by ComfyUI (busy)"})
@@ -310,3 +333,31 @@ class TestParallelLanes(unittest.TestCase):
             threading.Event().wait(0.01)
         self.assertEqual(len(set(cancelled)), 2)
         self.assertEqual(r.get("anna", job["id"])["status"], "cancelled")
+
+
+def test_gateway_post_passes_the_plugin_state_on():
+    """gateway_post reads X-AI-Serve-Plugin-State of a 503 into the answer (`_state`), for _post_when_free."""
+    import json
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from playground.compare import gateway_post
+
+    class Gw(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            body = b'{"detail": "image-serve is not reachable"}'
+            self.send_response(503)
+            self.send_header("X-AI-Serve-Plugin-State", "port_taken")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Gw)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        status, data = gateway_post(("127.0.0.1", srv.server_address[1]))({"model": "z"}, "127.0.0.1")
+        assert status == 503 and data["_state"] == "port_taken"
+    finally:
+        srv.shutdown(); srv.server_close()

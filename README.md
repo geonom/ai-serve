@@ -75,6 +75,7 @@ for Kernweiß, a made-up vegan cheesecake bakery; prompts and times are in each 
 | [ai-serve-sd](https://github.com/geonom/ai-serve-sd) | Images with Iris (stable-diffusion.cpp), small and quick | <img src="https://raw.githubusercontent.com/geonom/ai-serve-sd/main/docs/examples/iris.webp" width="140" alt="A lemon and poppy seed cheesecake as a watercolour, made with Iris"> |
 | [ai-serve-vision](https://github.com/geonom/ai-serve-vision) | Faces and objects in photos (`/v1/vision/analyze`) | |
 | [ai-serve-strata](https://github.com/geonom/ai-serve-strata) | Strata, a 125B mixture-of-experts model across all GPUs, for PCs with a graphics card and lots of RAM ([docs/strata.md](docs/strata.md)) | |
+| [ai-serve-benchmark](https://github.com/geonom/ai-serve-benchmark) | Which of your models can do what: everyday tasks for Kernweiß, scored exactly, with how often, how fast and how badly a model fails (early alpha) | [16 models in the quick test](https://github.com/geonom/ai-serve-benchmark#status) |
 
 LTX-2.5 through ai-serve-image, a 4 s video with sound from one sentence:
 
@@ -169,6 +170,7 @@ means nobody has run it there yet -- not that it can't work:
 | Plugins: `plugin add`, install by a click, `plugin adopt` | ✅ (install by a click unit-tested only) | ✅ | not tried | |
 | More machines (Tailscale) | ✅ | ✅ as a device | not tried | [docs/devices.md](docs/devices.md) |
 | Strata | ✅ | not tried | not tried | [ai-serve-strata](https://github.com/geonom/ai-serve-strata) |
+| Benchmark | ✅ run by hand (install by a click unit-tested only) | not tried | not tried | [ai-serve-benchmark](https://github.com/geonom/ai-serve-benchmark#status) |
 
 "Other" means AMD, Vulkan-only, CPU-only, a Raspberry Pi, Android or networks other than Tailscale.
 

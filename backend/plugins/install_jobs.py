@@ -34,8 +34,13 @@ def _logs_dir() -> Path:
     return Path(LOGS_DIR)
 
 
+PROGRESS_EVERY_S = 3.0
+
+
 def public(job: Dict[str, Any]) -> Dict[str, Any]:
     out = {k: v for k, v in job.items() if not k.startswith("_")}
+    if job.get("state") == "setting_up" and job.get("_progress"):
+        out["progress"] = dict(job["_progress"])
     log = job.get("_log")
     if log and os.path.exists(log):
         try:
@@ -114,8 +119,28 @@ async def confirm(job_id: str) -> Dict[str, Any]:
                                 stdin=subprocess.DEVNULL, start_new_session=True)
     _procs[job_id] = proc
     logger.info(f"Plugin {job['folder']}: setup.sh started (pid {proc.pid}), output in {log}")
+    _measure(job, proc, Path(setup["cwd"]))
     asyncio.ensure_future(_wait(job, proc))
     return public(job)
+
+
+def _measure(job: Dict[str, Any], proc: subprocess.Popen, folder: Path) -> None:
+    """While setup.sh runs: what landed in the plugin's folder and the model caches (installer.steps.Growth), against
+    the offer's size when known -- a plugin's setup reports nothing readable (owner 2026-12-08: the video plugin's
+    install showed one line for minutes). In a thread every few seconds; public() only reads the last figure."""
+    import threading
+    from installer.steps import Growth, download_dirs
+    size_gb = (job.get("plan") or {}).get("size_gb")
+    total = int(size_gb * 1e9) if isinstance(size_gb, (int, float)) and size_gb > 0 else None
+
+    def loop():
+        g = Growth(download_dirs(folder))
+        while proc.poll() is None:
+            done = g.grown()
+            job["_progress"] = {"done_mb": round(done / 1e6, 1),
+                                "total_mb": round(max(total, done) / 1e6, 1) if total else None, "estimated": True}
+            time.sleep(PROGRESS_EVERY_S)
+    threading.Thread(target=loop, daemon=True).start()
 
 
 async def _wait(job: Dict[str, Any], proc: subprocess.Popen) -> None:

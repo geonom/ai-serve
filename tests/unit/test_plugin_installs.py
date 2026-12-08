@@ -71,7 +71,7 @@ def test_install_list_is_checked_field_by_field():
         {"id": "../c", "state": "missing"},
         "not an object"]})
     assert items[0] == {"id": "a", "label": "A", "description": "", "size_mb": 10, "done_mb": None, "state": "installed",
-                        "error": "", "license": ""}
+                        "error": "", "license": "", "tasks": [], "suggested": False, "fits": None, "why": ""}
     assert items[1]["state"] == "missing" and items[1]["size_mb"] is None    # unknown state -> missing, bad size -> None
     assert len(items) == 2 and len(errors) == 2
 
@@ -162,3 +162,11 @@ def test_start_is_only_for_plugins_and_reports_why_not(fake, monkeypatch):
     assert r.status_code == 503 and "sd-serve" in r.json()["detail"]
     lan = TestClient(app, client=("192.168.1.77", 50000))
     assert lan.post("/api/plugins/sd-serve/start").status_code == 403
+
+
+def test_the_list_says_how_much_disk_is_free(fake, monkeypatch, tmp_path):
+    # owner 2026-12-08: a page offers models to tick and sums their size -- next to the free disk where they land
+    from backend import config
+    monkeypatch.setattr(config, "PLUGINS_DIR", str(tmp_path))
+    body = client.get("/api/plugins/installs").json()
+    assert isinstance(body["free_mb"], int) and body["free_mb"] > 0

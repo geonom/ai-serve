@@ -59,10 +59,10 @@ OFFICIAL: Tuple[PluginSource, ...] = (
                  8.0, "AGPL-3.0", manifest_id="stt-serve", official=True, legacy_folder="stt-serve",
                  setup_args=("--download",)),
     PluginSource("ai-serve-image", "Images, video, music (ComfyUI)", _gh("ai-serve-image"), ("image", "video", "audio"),
-                 "ComfyUI with Z-Image, Qwen-Image(-Edit), FLUX.2 klein, MOSS, background removal, upscaling, "
-                 "LTX-2.5 and Wan 2.2 video, ACE-Step music and sound effects.",
-                 20.0, "AGPL-3.0", manifest_id="comfyui", official=True, legacy_folder="image-serve",
-                 setup_args=("--models", "z-image-turbo")),
+                 "ComfyUI for images, editing, background removal, upscaling, video, music and sound effects. "
+                 "Its models are chosen after setting it up.",
+                 6.0, "AGPL-3.0", manifest_id="comfyui", official=True, legacy_folder="image-serve",
+                 setup_args=()),   # no model unasked (owner 2026-12-08): they're picked from its download list
     PluginSource("ai-serve-sd", "Images (Iris)", _gh("ai-serve-sd"), ("image",),
                  "Image generation with Iris (stable-diffusion.cpp), small and quick to set up.",
                  5.5, "AGPL-3.0", manifest_id="sd-serve", official=True, legacy_folder="sd-serve",

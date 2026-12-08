@@ -92,7 +92,11 @@ def test_a_busy_disk_image_tool_is_asked_again_and_gives_up_after_a_few_tries():
 def test_the_public_export_keeps_the_apps_own_bundle_id():
     # owner 2026-12-08: the public image's app was called io.github.owner.ai-serve -- the export turned the GitHub
     # name into its stand-in; the bundle id names the public repository's owner and must stay
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    import pytest
+    scripts = Path(__file__).resolve().parents[2] / "scripts"
+    if not (scripts / "make_public.py").exists():
+        pytest.skip("the export script isn't part of the public repository")
+    sys.path.insert(0, str(scripts))
     import make_public
     assert D.BUNDLE_ID == "io.github.geonom.ai-serve"
     assert any(k in D.BUNDLE_ID for k in make_public.KEEP)
@@ -178,3 +182,11 @@ def test_models_in_the_shared_cache_are_linked_not_loaded_again():
     launcher = (Path(__file__).resolve().parents[2] / "packaging/macos/launcher").read_text()
     part = launcher[launcher.index('shared_hub="$HOME/.cache/huggingface/hub"'):]
     assert 'ln -s "$d"' in part and "mv " not in part.split("\nfi")[0]          # linked, never moved
+
+
+def test_a_tagged_build_carries_its_release():
+    # owner 2026-12-08: no version of ai-serve could be seen; the app said 0.2.0 (the changelog's last numbered one)
+    assert D.app_version("v0.3.0-alpha.8", "0.2.0") == "0.3.0"
+    assert D.app_version("", "0.2.0") == "0.2.0" and D.app_version("dev-abc1234", "0.2.0") == "0.2.0"
+    wf = (Path(__file__).resolve().parents[2] / ".github/workflows/macos-app.yml").read_text()
+    assert '--release "$RELEASE"' in wf and "GITHUB_REF_NAME" in wf

@@ -41,6 +41,9 @@ answer the gateway at those paths. Gateway and plugins are updated independently
   model downloads or loads (added 2026-12-08). The status keeps answering during a load -- a plugin loads in the
   background, so the gateway can tell "busy loading" from "not running" and show the progress.
 - **install**: `items` [{`id`, `state` (`missing` `downloading` `installed` `failed`), ...}]; `POST {"id"}` starts one.
+  Optional per item (added 2026-12-08): `tasks` [words like `image`, `edit`, `video`, `music`, `sfx`, `cutout`,
+  `upscale`] -- what it is for; `suggested` bool -- the plugin recommends it on this machine; `fits` bool -- it fits
+  this machine's memory; `why` -- a short reason. Pages preselect by them; nothing is downloaded unasked.
 - **jobs**: `POST` -> 202 `{id}`; `GET {id}` -> `status` (`queued` `running` `done` `failed` `cancelled`),
   `progress`, `message`, `error`, `result.files` [{`name`, `url`}] under the plugin's own paths; `POST {id}/cancel`.
 - **release** (`gpu: shared`): frees idle GPU memory, 409 while busy.

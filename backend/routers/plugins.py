@@ -2,6 +2,8 @@
 Release goes to the plugin's own `release` endpoint (busy -> 409 unless force). Tests: tests/unit/test_plugins_api.py."""
 from typing import Any, Dict, Optional
 
+import asyncio
+
 import httpx
 from fastapi import APIRouter, Body, HTTPException, Request
 
@@ -43,8 +45,17 @@ async def available_plugins():
     # what is there at all -- also through plugins not in the list (added by URL, dropped in): a page then suggests
     # nothing for that ability (the Playground, step B4)
     present = sorted({c for m in manifests for c in (getattr(m, "provides", None) or {})})
-    return {"plugins": sources.listing(srcs, installed, sys.platform, not_set_up), "errors": errors,
-            "capabilities_present": present}
+    rows = sources.listing(srcs, installed, sys.platform, not_set_up)
+    # each installed plugin's version: the state of its repository (backend/release.py; git, cached)
+    from backend import release
+    folders = {m.id: getattr(m, "project_dir", None) for m in manifests}
+
+    def versions():
+        for r in rows:
+            d = folders.get(r.get("manifest_id")) if r.get("state") in ("installed", "not_set_up") else None
+            r["version"] = release.folder_version(d) if d else None
+    await asyncio.to_thread(versions)
+    return {"plugins": rows, "errors": errors, "capabilities_present": present}
 
 
 def _owner_at_home(request: Request) -> None:
@@ -211,7 +222,15 @@ async def list_installs():
         cap = next((c for c, prov in (getattr(p.manifest, "provides", None) or {}).items() if prov is p.provision), None)
         items += [{**i, "plugin": p.id, "plugin_name": p.name, "capability": cap} for i in got]
         errors += [f"{p.id}: {e}" for e in errs]
-    return {"items": items, "errors": errors, "down": down}
+    # the free disk where plugins (and their models) live: a page shows it beside the size of the models ticked
+    free_mb = None
+    try:
+        import shutil
+        from backend import config
+        free_mb = shutil.disk_usage(config.PLUGINS_DIR or ".").free // (1 << 20)
+    except (OSError, AttributeError):
+        pass
+    return {"items": items, "errors": errors, "down": down, "free_mb": free_mb}
 
 
 @router.post("/api/plugins/{plugin_id}/install", status_code=202, summary="Start downloading one item a plugin offers")

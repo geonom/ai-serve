@@ -1697,11 +1697,11 @@ async function loadImageModels() {
         const usable = rows => (rows || []).some(m => m.available);
         UI.statusComfyui.className = `status-indicator ${usable(gen.data) ? 'online' : 'offline'}`;
         Downloads.panel(document.getElementById('dl-image-gen'), 'image',
-            usable(gen.data) ? '' : tx('No image model is installed yet.'), null, DownloadRules.PAGE_PLUGINS.image);
+            usable(gen.data) ? '' : tx('No image model is installed yet.'), null, DownloadRules.PAGE_PLUGINS.image, 'image');
         Downloads.panel(document.getElementById('dl-image-edit'), false, usable(edit.data) ? '' :
-            tx('No model on this gateway can edit images. That needs an image plugin with editing (e.g. ComfyUI with Qwen-Image-Edit) – it isn\'t part of this installation (docs/plugins.md).'), null, DownloadRules.PAGE_PLUGINS['image-edit']);
+            tx('No model on this gateway can edit images. That needs an image plugin with editing (e.g. ComfyUI with Qwen-Image-Edit) – it isn\'t part of this installation (docs/plugins.md).'), null, DownloadRules.PAGE_PLUGINS['image-edit'], 'edit');
         Downloads.panel(document.getElementById('dl-image-style'), false, usable(style.data) ? '' :
-            tx('No model on this gateway can transfer a style. That needs an image plugin with style transfer (e.g. ComfyUI with Qwen-Image-Edit 2511) – it isn\'t part of this installation (docs/plugins.md).'), null, DownloadRules.PAGE_PLUGINS['image-edit']);
+            tx('No model on this gateway can transfer a style. That needs an image plugin with style transfer (e.g. ComfyUI with Qwen-Image-Edit 2511) – it isn\'t part of this installation (docs/plugins.md).'), null, DownloadRules.PAGE_PLUGINS['image-edit'], 'edit');
     } catch (err) {
         addLog(tx('Couldn\'t load image models: {err}', { err: err.message }), 'warn');
     }

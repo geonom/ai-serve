@@ -215,3 +215,29 @@ def test_a_bundled_folder_is_adopted_in_place(env, monkeypatch):
 def P_describe_like(dest):
     return {"id": "tts-serve", "name": "tts-serve", "dir": str(dest), "port": 8050, "command": ["./run.sh"],
             "provides": ["tts"], "setup": False}
+
+
+def test_a_running_setup_reports_what_it_downloaded_so_far(env, monkeypatch):
+    # owner 2026-12-08: installing the video plugin showed only setup.sh's last line ("1 / 9285 MB" for minutes);
+    # the gateway measures what lands in the plugin's folder and the model caches, against the offer's size if known
+    make, plugins = env
+    make(setup="#!/bin/bash\nfor i in 1 2 3 4 5 6; do head -c 300000 /dev/zero > part$i.bin; sleep 0.3; done\n")
+    monkeypatch.setattr(J, "PROGRESS_EVERY_S", 0.1)
+
+    async def scenario():
+        job = await J.start(target())
+        await until(job["id"], {"awaiting_confirmation"})
+        await J.confirm(job["id"])
+        seen = []
+        for _ in range(60):
+            j = J.public(J.JOBS[job["id"]])
+            if j["state"] != "setting_up":
+                break
+            if j.get("progress"):
+                seen.append(j["progress"])
+            await asyncio.sleep(0.05)
+        assert seen and seen[-1]["done_mb"] > 0 and seen[-1]["estimated"] is True
+        assert seen[-1]["total_mb"] is None                       # added by URL: no size known
+        assert seen[0]["done_mb"] <= seen[-1]["done_mb"]
+        assert "progress" not in J.public(J.JOBS[job["id"]]) or J.JOBS[job["id"]]["state"] == "setting_up"
+    asyncio.run(scenario())

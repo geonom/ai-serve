@@ -8,7 +8,7 @@ not: catalog entries are checked, can't take another plugin's ids, and a broken 
 The gateway only ever calls a plugin at 127.0.0.1:<its manifest port> + a path from its own manifest."""
 import pytest
 
-from backend.plugins.contracts import (CAPABILITIES, ContractError, merge_catalogs, normalize_catalog, normalize_job, normalize_status,
+from backend.plugins.contracts import (CAPABILITIES, ContractError, merge_catalogs, normalize_catalog, normalize_install, normalize_job, normalize_status,
                                        parse_provides, plugin_url)
 
 IMAGE = {"catalog": "/v1/images/models", "generate": "/v1/images/generations", "edit": "/v1/images/edits",
@@ -310,3 +310,19 @@ def test_a_status_may_say_what_it_is_loading():
     odd = normalize_status({"loading": {"what": "x" * 500, "done_mb": -5, "total_mb": "lots", "since_s": True}})
     assert odd["loading"] == {"what": "x" * 120, "done_mb": None, "total_mb": None, "since_s": None, "message": ""}
     assert normalize_status({"loading": "yes"})["loading"] is None
+
+
+def test_an_install_item_may_say_what_it_is_for_and_whether_it_suits_this_machine():
+    # owner 2026-12-08: installing the image plugin downloaded an image model although the owner wanted videos. Each
+    # model says its tasks and whether the plugin suggests it here, so a page can preselect what fits its purpose.
+    items, errors = normalize_install({"items": [
+        {"id": "ltx-2.5", "label": "LTX-2.5", "tasks": ["video", "text_to_video", "image_to_video", "bad task!"],
+         "suggested": True, "fits": True, "why": "fits in 24 GB on the GPU"},
+        {"id": "z-image-turbo", "label": "Z-Image", "tasks": "image", "suggested": "yes"},
+        {"id": "old", "label": "Old"}]})
+    assert not errors
+    ltx, z, old = items
+    assert ltx["tasks"] == ["video", "text_to_video", "image_to_video"] and ltx["suggested"] is True
+    assert ltx["fits"] is True and ltx["why"] == "fits in 24 GB on the GPU"
+    assert z["tasks"] == [] and z["suggested"] is False and z["fits"] is None      # odd values: nothing claimed
+    assert old["tasks"] == [] and old["suggested"] is False and old["fits"] is None and old["why"] == ""

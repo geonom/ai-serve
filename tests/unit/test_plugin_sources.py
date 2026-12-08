@@ -128,7 +128,9 @@ def test_endpoint(monkeypatch, tmp_path):
 def test_setup_args():
     srcs, errors = S.load({"plugins": [own(setup_args=["--models", "a,b"])]})
     assert not errors and S.find(srcs, "my-plugin").setup_args == ("--models", "a,b")
-    assert S.find(srcs, "ai-serve-image").setup_args == ("--models", "z-image-turbo")
+    # owner 2026-12-08: installing it for videos downloaded an image model (9.3 GB) unasked -- the click install sets
+    # up ComfyUI only; the models are chosen afterwards (the plugin's download list, preselected by its suggestions)
+    assert S.find(srcs, "ai-serve-image").setup_args == ()
 
 
 

@@ -32,6 +32,7 @@
                 <div id="status-backend" class="status-indicator offline" title="Backend"><span class="dot"></span><span class="status-label">Gateway</span></div>
                 <div id="status-comfyui" class="status-indicator offline" title="ComfyUI"><span class="dot"></span><span class="status-label">ComfyUI</span></div>
             </div>
+            <div id="side-version" class="side-version muted small"></div>
             <button id="welcome-btn" class="side-theme" type="button">Welcome &amp; help</button>
             <button id="theme-toggle" class="side-theme" title="Switch light/dark">Light / dark</button>
         </div>
@@ -53,6 +54,7 @@
                 </div>
             </header>
             <div id="overview-arrange-bar" class="arrange-bar" hidden></div>
+            <a id="overview-plugins-note" class="overview-plugins-note" href="#plugins-card" hidden></a>
             <div id="overview-widgets" class="widget-flow"><div class="empty-state">Loading…</div></div>
         </section>
 
@@ -90,7 +92,7 @@
                 <p class="muted" data-i18n>Paste the address of a model's page on huggingface.co – a repo with GGUF files, its name usually ends in <code>-GGUF</code>, e.g. <code>https://huggingface.co/unsloth/Qwen3-4B-GGUF</code> – then pick a file. A file's own page (<code>…/blob/main/&lt;file&gt;.gguf</code>), its download link (<code>…/resolve/main/…</code>) or <code>hf.co/&lt;owner&gt;/&lt;repo&gt;:Q4_K_M</code> work too. The original model repos (safetensors) don't. Every file is checked against Hugging Face's checksum; gated models (Gemma, Llama …) need <code>HF_TOKEN</code> in <code>ai-serve.local.env</code>.</p>
                 <div id="hf-download"></div>
             </section>
-            <section class="r-card" aria-label="Plugins">
+            <section class="r-card" aria-label="Plugins" id="plugins-card">
                 <div class="r-card-head"><h2 data-i18n>Plugins <span class="muted">what ai-serve can do beyond language models</span></h2></div>
                 <p class="muted">Install one with a click, or any other by its git URL. Before its setup runs, you see what it will do and decide.</p>
                 <div id="plugin-store"><div class="empty-state">Loading…</div></div>

@@ -2,6 +2,13 @@
  * A missing entry simply shows the English text. Loaded right after i18n.js, before the page's scripts. */
 I18N.add({
     "ai-serve isn't running right now.": "ai-serve läuft gerade nicht.",
+    "{n} not installed yet": "{n} noch nicht installiert",
+    "{n} installed": "{n} installiert",
+    "installed": "installiert",
+    "version unknown": "Version unbekannt",
+    "(version unknown)": "(Version unbekannt)",
+    "build {n}": "Build {n}",
+    "{n} official plugins not installed yet -- install them under Compute & models": "{n} offizielle Plugins noch nicht installiert – unter Rechner & Modelle installieren",
     "Start it with the ai-serve icon in the menu bar.": "Starte es über das ai-serve-Symbol in der Menüleiste.",
     "Start it with ./ai-serve start.": "Starte es mit ./ai-serve start.",
     "The figures below are from before.": "Die Zahlen unten sind von vorher.",

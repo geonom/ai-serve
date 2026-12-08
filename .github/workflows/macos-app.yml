@@ -30,7 +30,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}   # GitHub's API only (installer/download.py github_auth): the shared runners hit the anonymous limit
         run: |
-          python3 packaging/build_dmg.py --tree . --out dist --arch arm64
+          # a tag names the release; a run by hand is a development build of this commit
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then RELEASE="$GITHUB_REF_NAME"; else RELEASE="dev-${GITHUB_SHA::7}"; fi
+          python3 packaging/build_dmg.py --tree . --out dist --arch arm64 --release "$RELEASE"
           ls -l dist
 
       - name: Start the app from its image (setup page answers)

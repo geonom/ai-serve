@@ -91,18 +91,30 @@ async function fetchPluginStore() {
     const states = PLUGIN_STATE();
     const missing = avail.plugins.filter(p => p.state !== 'installed');
     const installed = avail.plugins.filter(p => p.state === 'installed');
+    const installable = missing.filter(p => p.state === 'missing' || p.state === 'not_set_up');
+    // what is missing, said first and plainly (owner 2026-12-08: the card didn't show that it lists something not
+    // installed; the overview points here too)
+    rows.push(el('div', { class: installable.length ? 'plugin-summary has-missing' : 'plugin-summary' },
+        installable.length ? tx('{n} not installed yet', { n: installable.length }) : tx('All known plugins are installed.'),
+        el('span', { class: 'muted', text: '  ' + tx('{n} installed', { n: installed.length }) })));
+    showPluginsNote(installable.length);
     for (const p of missing) {
         const meta = [p.capabilities.join(', '), pluginSize(p.size_gb), p.license, p.official ? '' : tx('your entry')].filter(Boolean).join(' · ');
         const btn = p.state === 'missing' && !busy.has(p.id)
-            ? el('button', { class: 'btn btn-secondary btn-sm', text: tx('Install'), onclick: (e) => { e.target.disabled = true; pluginAdd({ id: p.id }, p.name); } })
+            ? el('button', { class: 'btn btn-primary', text: tx('Install'), onclick: (e) => { e.target.disabled = true; pluginAdd({ id: p.id }, p.name); } })
             : el('span', { class: 'muted small', text: busy.has(p.id) ? tx('installing …') : states[p.state] });
-        rows.push(el('div', { class: 'ms-row' },
+        rows.push(el('div', { class: 'ms-row plugin-missing' },
             el('div', {}, el('strong', { text: p.name }), el('span', { class: 'muted', text: `  ${meta}` }),
                p.description ? el('div', { class: 'muted small', text: p.description }) : null),
             btn));
     }
-    if (!missing.length) rows.push(el('div', { class: 'muted small', text: tx('All known plugins are installed.') }));
-    if (installed.length) rows.push(el('div', { class: 'muted small', text: tx('Installed: {list}', { list: installed.map(p => p.name).join(', ') }) }));
+    // installed ones as a list with each one's version (the state of its repository)
+    for (const p of installed) {
+        const v = p.version;
+        const version = v ? (v.tag || `${v.commit} · ${v.date}`) : tx('version unknown');
+        rows.push(el('div', { class: 'ms-row plugin-installed' },
+            el('div', {}, el('strong', { text: p.name }), el('span', { class: 'muted small', text: `  ${tx('installed')} · ${version}` }))));
+    }
     for (const e of avail.errors || []) rows.push(el('div', { class: 'tone-bad small', text: e }));
 
     // any other plugin, by its git URL -- the same checks as `./ai-serve plugin add`
@@ -120,6 +132,19 @@ async function fetchPluginStore() {
     box.replaceChildren(...rows);
     clearTimeout(pluginStorePoll);
     if (busy.size) pluginStorePoll = setTimeout(fetchPluginStore, 2000);
+}
+
+// the overview's line "N plugins not installed yet" -> this card
+function showPluginsNote(n) {
+    const a = document.getElementById('overview-plugins-note');
+    if (!a) return;
+    a.hidden = !n;
+    a.textContent = tx('{n} official plugins not installed yet -- install them under Compute & models', { n });
+    a.onclick = (e) => {
+        e.preventDefault();
+        document.querySelector('.tab-link[data-tab="compute"]')?.click();
+        setTimeout(() => document.getElementById('plugins-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+    };
 }
 
 document.addEventListener('DOMContentLoaded', () => {

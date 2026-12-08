@@ -174,7 +174,7 @@ if (typeof document !== 'undefined' && document.getElementById('speech-tab')) ((
         const t = catalog && catalog.tts;
         Downloads.panel(document.getElementById('dl-tts'), 'tts',
             t && t.available && !t.engines.some(e => e.installed !== false) ? tx('No speech engine is set up yet.') : '',
-            null, DownloadRules.PAGE_PLUGINS.tts);
+            null, DownloadRules.PAGE_PLUGINS.tts, 'tts');
         if (!t || !t.available) { noteEl.textContent = (t && t.reason) || tx('Speech output unreachable.'); return; }
         noteEl.textContent = tx('{n} engines', { n: t.engines.length });
         if (!tts.engine || !t.engines.some(e => e.id === tts.engine.id)) {
@@ -303,7 +303,9 @@ if (typeof document !== 'undefined' && document.getElementById('speech-tab')) ((
         const noteEl = document.getElementById('stt-engine-note');
         form.replaceChildren();
         const s = catalog && catalog.stt;
-        Downloads.panel(document.getElementById('dl-stt'), 'stt', '', null, DownloadRules.PAGE_PLUGINS.stt);
+        Downloads.panel(document.getElementById('dl-stt'), 'stt',
+            s && s.available && !s.engines.some(e => e.available) ? tx('No transcription engine is set up yet.') : '',
+            null, DownloadRules.PAGE_PLUGINS.stt, 'stt');
         if (!s || !s.available) { noteEl.textContent = (s && s.reason) || tx('Transcription unreachable.'); return; }
         noteEl.textContent = tx('File or saved recording');
         if (!stt.engine || !s.engines.some(e => e.id === stt.engine.id)) {

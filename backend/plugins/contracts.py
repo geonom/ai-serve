@@ -495,6 +495,9 @@ def normalize_status(raw: Any) -> Dict[str, Any]:
 
 # ------------------------------------------------------------------ downloads a plugin offers
 
+_TASK = re.compile(r"^[a-z][a-z0-9_-]{0,39}$")
+
+
 def normalize_install(raw: Any) -> Tuple[List[Dict[str, Any]], List[str]]:
     """A plugin's install list (GET {install}) -> (checked items, errors). Never raises. Only what's shown and the
     item id the owner may ask for -- no URLs or paths: which files, from where and with which checksum is the
@@ -511,7 +514,15 @@ def normalize_install(raw: Any) -> Tuple[List[Dict[str, Any]], List[str]]:
         out.append({"id": item["id"], "label": _text(item.get("label"), 120) or item["id"],
                     "description": _text(item.get("description"), 300), "size_mb": _int(item.get("size_mb"), 0, 10_000_000),
                     "done_mb": _int(item.get("done_mb"), 0, 10_000_000), "state": state,
-                    "error": _text(item.get("error"), 300), "license": _text(item.get("license"), 60)})
+                    "error": _text(item.get("error"), 300), "license": _text(item.get("license"), 60),
+                    # what it is for (a page preselects what fits its purpose) and whether the plugin suggests it on
+                    # this machine (owner 2026-12-08: the image plugin's setup fetched an image model for someone
+                    # who wanted videos) -- added; a plugin without them: no tasks, not suggested, fit unknown
+                    "tasks": [t for t in (item.get("tasks") if isinstance(item.get("tasks"), list) else [])[:12]
+                              if isinstance(t, str) and _TASK.match(t)],
+                    "suggested": item.get("suggested") is True,
+                    "fits": item["fits"] if isinstance(item.get("fits"), bool) else None,
+                    "why": _text(item.get("why"), 200)})
     return out, errors
 
 

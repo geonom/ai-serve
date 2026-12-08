@@ -12,6 +12,22 @@ What changed between releases. What has actually been run on which machine is in
   and attached to its release.
 - **The benchmark as a plugin** ([ai-serve-benchmark](https://github.com/geonom/ai-serve-benchmark), early alpha):
   installable by a click under Compute & models → Plugins.
+- **Versions in the dashboard:** ai-serve's release in the side bar, each installed plugin's version in the
+  plugin card.
+- **Choosing models after installing a plugin:** the Playground (and the plugin's download list) shows the models
+  for a page's purpose, the ones suggested for this machine ticked; nothing is downloaded unasked. Wan 2.2 (picture
+  → video) can be downloaded with ai-serve-image.
+- **Progress everywhere a step takes long:** the setup page shows the whole plan, a bar and the time left; plugin
+  setups and model loads report how far they got; the Playground says "getting ready" instead of an error.
+- **Updating the Mac app** over a running version, and the app says when it was updated.
+
+### Changed
+
+- **One ai-serve per user on a machine.** A second installation doesn't start while another runs; it names the
+  running one and offers to stop it. `AI_SERVE_MULTI=1` lets both run (development).
+- **Installing ai-serve-image by a click sets up ComfyUI only**; its models are chosen afterwards.
+- **A plugin's port held by another program is never used**; a 503 says why (`X-AI-Serve-Plugin-State`).
+- On a Mac, transcription uses mlx-whisper (ai-serve-stt; not yet tried on a Mac).
 
 ## v0.2.0-alpha (2026-12-06)
 

@@ -1973,6 +1973,9 @@ else loadUiExtras();
         lastApiData.version = await api('/api/version');
         // how ai-serve was installed: the "isn't running" banner names the menu bar icon only to the Mac app's users
         document.body.dataset.package = lastApiData.version.package || '';
+        // which version this is, for people (owner 2026-12-08: none could be seen)
+        const sv = document.getElementById('side-version');
+        if (sv) sv.textContent = `ai-serve ${lastApiData.version.release || tx('(version unknown)')} · ${tx('build {n}', { n: lastApiData.version.version })}`;
         renderAPIExplorer();
     } catch (err) {
         console.error('Failed to load version info', err);

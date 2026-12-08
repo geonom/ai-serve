@@ -357,3 +357,13 @@ body.gateway-down main.container > :not(#offline-banner) { opacity: .45; filter:
 .offline-banner .pkg-mac-app { display: none; }
 body[data-package="mac-app"] .offline-banner .pkg-mac-app { display: inline; }
 body[data-package="mac-app"] .offline-banner .pkg-other { display: none; }
+
+/* plugins: what is missing said first, missing ones highlighted, the installed ones with their version */
+.plugin-summary { font-weight: 600; padding: 4px 0 8px; }
+.plugin-summary.has-missing { color: var(--primary); }
+.ms-row.plugin-missing { background: var(--primary-light, rgba(53,80,216,.08)); border: 1px solid var(--primary); border-radius: 10px; padding: 10px 12px; margin: 6px 0; }
+.ms-row.plugin-installed { padding: 6px 0; }
+.overview-plugins-note { display: block; margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--primary);
+  background: var(--primary-light, rgba(53,80,216,.08)); color: var(--primary); font-weight: 600; text-decoration: none; }
+.overview-plugins-note:hover { text-decoration: underline; }
+.side-version { padding: 2px 2px 0; line-height: 1.35; overflow-wrap: anywhere; }

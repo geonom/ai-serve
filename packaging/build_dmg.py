@@ -149,7 +149,13 @@ def compile_status_item(arch: str, dest: Path) -> bool:
     return True
 
 
-def build_app(tree: Path, arch: str, cache: Path, into: Path) -> tuple[Path, str]:
+def app_version(release: str, fallback: str) -> str:
+    """macOS's version (digits and dots) from a release tag like v0.3.0-alpha.8, else the changelog's."""
+    m = re.match(r"^v?(\d+(?:\.\d+){0,2})", release or "")
+    return m.group(1) if m else fallback
+
+
+def build_app(tree: Path, arch: str, cache: Path, into: Path, release: str = "") -> tuple[Path, str]:
     """ai-serve.app inside `into`; returns (its path, the stamp written into it)."""
     triple = TRIPLES[arch]
     uv = B.get(cache, "astral-sh/uv", B.UV_TAG, f"uv-{triple}.tar.gz")
@@ -167,6 +173,8 @@ def build_app(tree: Path, arch: str, cache: Path, into: Path) -> tuple[Path, str
     rev = B.copy_tree(tree, res / "ai-serve")
     stamp = f"{rev} {datetime.datetime.now(datetime.timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
     (res / "ai-serve" / ".bundle").write_text(stamp + "\n")
+    if release:   # the dashboard shows it (backend/release.py reads RELEASE in ai-serve's folder)
+        (res / "ai-serve" / "RELEASE").write_text(release + "\n")
     # the app's own program is the menu bar icon (Swift); it starts the launcher as its child -- exec'd into from the
     # launcher, its icon stayed invisible (owner's Mac test 2026-12-08)
     launcher = contents / "MacOS" / "ai-serve-launch"
@@ -174,7 +182,7 @@ def build_app(tree: Path, arch: str, cache: Path, into: Path) -> tuple[Path, str
     launcher.chmod(0o755)
     compile_status_item(arch, contents / "MacOS" / "ai-serve")
     icon = make_icns(HERE / "ai-serve.svg", res / "ai-serve.icns")
-    (contents / "Info.plist").write_bytes(info_plist(version_of(tree), rev, icon))
+    (contents / "Info.plist").write_bytes(info_plist(app_version(release, version_of(tree)), rev, icon))
     (contents / "PkgInfo").write_text("APPL????")
     return app, stamp
 
@@ -186,6 +194,7 @@ def main(argv=None) -> int:
     ap.add_argument("--arch", default="arm64", choices=sorted(TRIPLES))
     ap.add_argument("--cache", type=Path, default=Path.home() / ".cache" / "ai-serve-build")
     ap.add_argument("--app-only", action="store_true", help="only ai-serve.app, no .dmg (works on Linux too)")
+    ap.add_argument("--release", default="", help="the release this build is, e.g. v0.3.0-alpha.8 (shown in the dashboard)")
     a = ap.parse_args(argv)
     tree = a.tree.resolve()
     if not (tree / "installer" / "wizard.py").is_file():
@@ -201,7 +210,7 @@ def main(argv=None) -> int:
         if target.exists():
             raise SystemExit(f"{target} exists already -- remove it first")
         with tempfile.TemporaryDirectory(prefix="ai-serve-app-", dir=out) as tmp:
-            app, stamp = build_app(tree, a.arch, a.cache, Path(tmp))
+            app, stamp = build_app(tree, a.arch, a.cache, Path(tmp), a.release)
             app.rename(target)
         print(f"{target}  ({stamp})")
         return 0
@@ -209,7 +218,7 @@ def main(argv=None) -> int:
     with tempfile.TemporaryDirectory(prefix="ai-serve-dmg-") as tmp:
         stage = Path(tmp) / "stage"
         stage.mkdir()
-        app, stamp = build_app(tree, a.arch, a.cache, stage)
+        app, stamp = build_app(tree, a.arch, a.cache, stage, a.release)
         # ad hoc: no Apple Developer ID; Apple Silicon runs nothing unsigned, and a sealed bundle is checked as one
         subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(app)], check=True)
         subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)

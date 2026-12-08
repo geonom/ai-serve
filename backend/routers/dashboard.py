@@ -745,6 +745,12 @@ async def terminate():
     os.kill(os.getpid(), signal.SIGTERM)
     return {"status": "terminating"}
 
+def _release() -> str:
+    from pathlib import Path
+    from backend.release import release
+    return release(Path(__file__).resolve().parents[2])
+
+
 @router.get("/api/version", summary="Get backend performance/capability version, sub-component versions, and host system info")
 async def get_version():
     # Apple Silicon's RAM doubles as GPU memory (fetch_gpu_status reports it as a "GPU"
@@ -773,6 +779,8 @@ async def get_version():
         "ram_total_mb": round(psutil.virtual_memory().total / (1024 * 1024)),
         "ram_architecture": "unified" if is_unified else "discrete",
         "gpus": gpus,
+        # ai-serve's release for people (backend/release.py): the Mac app's, the image build's RELEASE, git describe
+        "release": _release(),
         # how it was installed: "mac-app" from the Mac app's launcher, else "" (a plain word only)
         "package": pkg if re.fullmatch(r"[a-z][a-z0-9-]{0,30}", pkg := os.environ.get("AI_SERVE_PACKAGE", "")) else "",
         "components": {

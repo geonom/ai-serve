@@ -198,6 +198,28 @@
 .dl-hint { font-size: 13px; line-height: 1.45; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-dim); }
 .dl-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 8px; border: 1px dashed var(--border-strong); }
 .dl-row.failed { border-color: #c0392b; }
+/* a page whose ability is missing: the offer first and clear, the rest dimmed (owner 2026-12-08) */
+.dl-panel.dl-missing { padding: 16px; border-radius: 12px; background: var(--primary-light); border: 2px solid var(--primary); gap: 12px; }
+.dl-missing-title { font-size: 16px; font-weight: 700; color: var(--text-main); }
+.dl-missing .dl-row { flex-direction: column; align-items: stretch; border: 0; padding: 0; background: none; }
+.dl-missing .dl-row strong { font-size: 15px; }
+.dl-missing .btn { font-size: 15px; min-height: 42px; padding: 0 18px; }
+.dl-missing .btn.dl-install, .dl-missing .btn-primary { width: 100%; }
+.dl-choose { display: flex; flex-direction: column; gap: 8px; }
+.dl-choose-head { display: flex; flex-direction: column; gap: 2px; }
+.dl-pick { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border-radius: 8px; background: var(--card-bg); border: 1px solid var(--border); cursor: pointer; }
+.dl-pick input { margin-top: 3px; flex: none; width: 18px; height: 18px; }
+.dl-pick .dl-text { flex: 1; }
+.dl-pick.dl-nofit { opacity: .75; }
+.dl-pick.failed { border-color: #c0392b; }
+.dl-pick-name { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.dl-badge { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--primary-light); color: var(--primary); border: 1px solid var(--primary); white-space: nowrap; }
+.dl-badge-warn { background: none; color: #b36b00; border-color: #b36b00; }
+.dl-why { color: var(--text-dim); margin-top: 2px; }
+.dl-choose-foot { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
+.dl-choose-foot .btn { flex: 1 1 220px; }
+.dl-dimmed { opacity: .35; filter: grayscale(1); pointer-events: none; user-select: none; transition: opacity .2s; }
+@media (prefers-reduced-motion: reduce) { .dl-dimmed { transition: none; } }
 .dl-text { min-width: 0; overflow-wrap: anywhere; }
 .dl-state { margin-top: 2px; }
 .sw-toast.success { border-left-color: #1e8449; }

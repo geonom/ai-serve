@@ -255,7 +255,7 @@ async function layLoadVariants() {
                        : tx('Placing things by position needs MOSS-Image. It can be downloaded here.'))
             : { text: tx('No model here can place things by position yet. That needs MOSS-Image from the image-serve plugin, which isn\'t part of this installation. How to add it:'),
                 href: 'https://github.com/geonom/ai-serve-image#readme', link: tx('ai-serve-image') },
-            LAY_DOWNLOADS, DownloadRules.PAGE_PLUGINS['image-edit']);
+            LAY_DOWNLOADS, DownloadRules.PAGE_PLUGINS['image-edit'], 'layout');
     }
     layRender();
 }

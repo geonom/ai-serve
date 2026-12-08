@@ -175,7 +175,7 @@ async function loadVideoModels() {
     document.getElementById('video-run-btn').disabled = !VIDEO.models.length;
     // no video model: say so, and suggest the plugin that brings video (ai-serve B4)
     Downloads.panel(document.getElementById('dl-video'), 'video',
-        VIDEO.models.length || VIDEO.listFailed ? '' : tx('No video model is installed yet.'), null, DownloadRules.PAGE_PLUGINS.video);
+        VIDEO.models.length || VIDEO.listFailed ? '' : tx('No video model is installed yet.'), null, DownloadRules.PAGE_PLUGINS.video, 'video');
     fillVideoForm();
 }
 

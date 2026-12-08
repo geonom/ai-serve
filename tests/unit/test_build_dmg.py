@@ -57,3 +57,25 @@ def test_a_tag_puts_the_images_on_its_release_and_nothing_else_may_write():
     assert "gh release upload" in step["run"] and "dist/ai-serve-arm64.dmg dist/ai-serve-x86_64.dmg" in step["run"]
     assert i > names.index("Start the app from its image (setup page answers)")   # only an image that started
     assert i < names.index("Menu bar icon stays up")                    # before the step a runner may refuse
+
+
+def test_a_busy_disk_image_tool_is_asked_again_and_gives_up_after_a_few_tries():
+    # 2026-12-08: on GitHub's runner `hdiutil create` failed once with "Resource busy" (the second image of a run)
+    import subprocess
+    calls, slept = [], []
+
+    def run(cmd, check):
+        calls.append(cmd)
+        if len(calls) < 3:
+            raise subprocess.CalledProcessError(1, cmd)
+    D.create_image(["hdiutil", "create", "x"], run=run, sleep=slept.append)
+    assert len(calls) == 3 and slept == [10, 10]
+    calls.clear()
+
+    def never(cmd, check):
+        calls.append(cmd)
+        raise subprocess.CalledProcessError(1, cmd)
+    import pytest
+    with pytest.raises(subprocess.CalledProcessError):
+        D.create_image(["hdiutil", "create", "x"], run=never, sleep=lambda s: None)
+    assert len(calls) == D.IMAGE_TRIES

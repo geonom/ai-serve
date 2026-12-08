@@ -61,6 +61,25 @@ Plugins werden mit git geholt: bietet macOS die "Befehlszeilen-Entwicklerwerkzeu
 """
 
 
+IMAGE_TRIES = 4
+
+
+def create_image(cmd, run=subprocess.run, sleep=None) -> None:
+    """`hdiutil create`, asked again when it fails: on GitHub's runner it sometimes answers "Resource busy" (something
+    else, e.g. Spotlight, holds the fresh folder for a moment) -- seen 2026-12-08 on the second image of a run."""
+    import time
+    sleep = sleep or time.sleep
+    for i in range(IMAGE_TRIES):
+        try:
+            run(cmd, check=True)
+            return
+        except subprocess.CalledProcessError:
+            if i == IMAGE_TRIES - 1:
+                raise
+            print(f"hdiutil failed, trying again in 10 s ({i + 2}/{IMAGE_TRIES})", flush=True)
+            sleep(10)
+
+
 def version_of(tree: Path) -> str:
     """The newest release in the tree's CHANGELOG.md as macOS wants it (digits and dots: v0.2.0-alpha -> 0.2.0)."""
     try:
@@ -184,8 +203,8 @@ def main(argv=None) -> int:
         os.symlink("/Applications", stage / "Applications")
         (stage / "Read me first.txt").write_text(README, encoding="utf-8")
         target = out / f"ai-serve-{a.arch}.dmg"
-        subprocess.run(["hdiutil", "create", "-volname", "ai-serve", "-srcfolder", str(stage), "-fs", "HFS+",
-                        "-format", "UDZO", "-ov", str(target)], check=True)
+        create_image(["hdiutil", "create", "-volname", "ai-serve", "-srcfolder", str(stage), "-fs", "HFS+",
+                      "-format", "UDZO", "-ov", str(target)])
     print(f"{target}  ({target.stat().st_size >> 20} MB, {stamp})")
     return 0
 

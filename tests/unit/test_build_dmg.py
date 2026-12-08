@@ -40,3 +40,20 @@ def test_launcher_hands_over_to_the_menu_bar_icon():
     assert "MacOS/ai-serve-status" in text
     swift = (Path(D.HERE) / "macos" / "StatusItem.swift").read_text()
     assert "api/status" in swift and "api/gpu/status" in swift and "--once" in swift
+
+
+def test_a_tag_puts_the_images_on_its_release_and_nothing_else_may_write():
+    # owner 2026-12-08: the disk images must be a public download -- a release's files are, an Actions artifact isn't
+    import yaml
+    wf = yaml.safe_load((Path(__file__).resolve().parents[2] / ".github/workflows/macos-app.yml").read_text())
+    assert wf["permissions"] == {"contents": "read"}                     # the workflow as a whole only reads
+    job = wf["jobs"]["dmg"]
+    assert job["permissions"] == {"contents": "write"}                  # the one job that attaches the images
+    steps = job["steps"]
+    names = [s.get("name", s.get("uses", "")) for s in steps]
+    i = names.index("Attach the images to the tag's release")
+    step = steps[i]
+    assert step["if"] == "startsWith(github.ref, 'refs/tags/v')"       # a run by hand never publishes
+    assert "gh release upload" in step["run"] and "dist/ai-serve-arm64.dmg dist/ai-serve-x86_64.dmg" in step["run"]
+    assert i > names.index("Start the app from its image (setup page answers)")   # only an image that started
+    assert i < names.index("Menu bar icon stays up")                    # before the step a runner may refuse

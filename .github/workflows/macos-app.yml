@@ -1,5 +1,5 @@
 # The Mac disk images (packaging/build_dmg.py) for Apple Silicon and Intel, built on GitHub's macOS runner, by hand
-# (Actions -> macos-app -> Run workflow) or for a pushed tag v*. Before upload, the Apple Silicon app is started from
+# (Actions -> macos-app -> Run workflow) or for a pushed tag v*, whose release then carries them. Before upload, the Apple Silicon app is started from
 # its mounted image in a clean home: its setup page must answer and describe the machine, and the menu bar icon
 # (packaging/macos/StatusItem.swift) must read ai-serve's status and stay up.
 # Unsigned (ad hoc): macOS asks once, System Settings -> Privacy & Security -> "Open Anyway".
@@ -16,6 +16,8 @@ permissions:
 jobs:
   dmg:
     runs-on: macos-latest
+    permissions:
+      contents: write    # only for attaching the images to a tag's release (the step below runs for tags only)
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -60,6 +62,19 @@ jobs:
           name: ai-serve-macos
           path: dist/*.dmg
           if-no-files-found: error
+
+      # a tag v*: the images become files of that tag's release -- a public download, no GitHub account needed
+      # (https://github.com/geonom/ai-serve/releases/latest/download/ai-serve-arm64.dmg). A run by hand only
+      # leaves the Actions artifact above.
+      - name: Attach the images to the tag's release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --prerelease --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md."
+          gh release upload "$GITHUB_REF_NAME" dist/ai-serve-arm64.dmg dist/ai-serve-x86_64.dmg --clobber
 
       # after the upload: a runner's screen session may refuse a status item -- then the image is there to try by hand
       - name: Menu bar icon stays up

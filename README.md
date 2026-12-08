@@ -19,7 +19,22 @@ Playground are started by you, or with ai-serve (Autostart).
 
 ## Install
 
-Requirements: `git` and [uv](https://docs.astral.sh/uv/) (`curl -LsSf https://astral.sh/uv/install.sh | sh`).
+**On a Mac, without a terminal:** a disk image with the app ai-serve, from the first release after v0.2.0-alpha on
+the [release page](https://github.com/geonom/ai-serve/releases) -- `ai-serve-arm64.dmg` for Apple Silicon,
+`ai-serve-x86_64.dmg` for Intel.
+
+1. Open the image and drag ai-serve onto Applications.
+2. Open it. The first time, macOS says it can't check the app: it isn't signed with an Apple Developer ID. Go to
+   System Settings → Privacy & Security, scroll down, click "Open Anyway" next to ai-serve, then open it again.
+3. The setup page opens in the browser: the same choices as `./install.sh` below. Afterwards, opening ai-serve opens
+   its dashboard. A small icon in the menu bar shows whether ai-serve runs and what it is doing, and starts or stops
+   it.
+
+Everything lives in `~/Library/Application Support/ai-serve` (log: `logs/app.log` there). Plugins are fetched with
+git: when macOS offers the "command line developer tools", say yes. So far the image has been built and started only
+on GitHub's macOS runner (the Apple Silicon one; the Intel one is built, not started) -- not yet on a real Mac.
+
+**With a terminal** (Linux, or a Mac): requirements `git` and [uv](https://docs.astral.sh/uv/) (`curl -LsSf https://astral.sh/uv/install.sh | sh`).
 
 ```bash
 git clone https://github.com/geonom/ai-serve.git && cd ai-serve
@@ -169,6 +184,7 @@ means nobody has run it there yet -- not that it can't work:
 | Downloads from the Playground / dashboard | ✅ ComfyUI, Piper (STT and Iris items unit-tested only) | ✅ ComfyUI, Piper | not tried | |
 | Plugins: `plugin add`, install by a click, `plugin adopt` | ✅ (install by a click unit-tested only) | ✅ | not tried | |
 | More machines (Tailscale) | ✅ | ✅ as a device | not tried | [docs/devices.md](docs/devices.md) |
+| Mac app from the disk image (setup page, dashboard, menu bar icon) | – | built and started on GitHub's runner only | – | |
 | Strata | ✅ | not tried | not tried | [ai-serve-strata](https://github.com/geonom/ai-serve-strata) |
 | Benchmark | ✅ run by hand (install by a click unit-tested only) | not tried | not tried | [ai-serve-benchmark](https://github.com/geonom/ai-serve-benchmark#status) |
 

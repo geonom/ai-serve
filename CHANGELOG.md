@@ -3,6 +3,16 @@
 What changed between releases. What has actually been run on which machine is in the README's
 [Status](README.md#status); this list does not repeat it.
 
+## Unreleased
+
+### Added
+
+- **A disk image for the Mac** (`ai-serve-arm64.dmg`, `ai-serve-x86_64.dmg`): the app ai-serve opens the setup page
+  in the browser, later the dashboard, and puts a small status icon in the menu bar. Unsigned; built for every tag
+  and attached to its release.
+- **The benchmark as a plugin** ([ai-serve-benchmark](https://github.com/geonom/ai-serve-benchmark), early alpha):
+  installable by a click under Compute & models → Plugins.
+
 ## v0.2.0-alpha (2026-12-06)
 
 ### Upgrading from v0.1.0-alpha

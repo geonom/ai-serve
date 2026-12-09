@@ -21,9 +21,18 @@ whole model, llama.cpp could run a GGUF of it as well – which of the two is fa
 **Tried with ai-serve:** only on a Linux PC with two NVIDIA cards (RTX 3090 + 4060 Ti, 96 GB RAM). The adapter
 with Strata's Mac engine has not been tried.
 
-**While Strata runs it owns every GPU of the machine:** ai-serve unloads idle models before it starts and refuses
-other GPU work (507) until Strata is stopped. Loading takes 4–10 minutes. Strata is never unloaded automatically –
-stop it in the dashboard (or set `STRATA_KEEP_ALIVE`).
+**While Strata runs it owns the GPUs its config names** (Strata's `"gpu"` list): with every card, ai-serve unloads
+idle models before it starts and refuses other GPU work (507) until Strata is stopped, and never unloads it itself;
+with fewer cards, only those are reserved, the others stay free for other work, and an idle Strata may be unloaded
+when another model needs its card. Loading takes from under a minute to 10 minutes, depending on the model. Stop it
+in the dashboard (or set `STRATA_KEEP_ALIVE`).
+
+**Several models:** `STRATA_CONFIGS` lists several Strata configs; ai-serve shows the first as `strata`, the others as
+`strata-<model_name>`. One runs at a time: a request for another stops the running one when it is idle (409 while it
+is busy). Measured on the PC above (2026-12-09, Strata 0.1.78, MTP drafting, a 700-word story): Qwen4-35B-A3B
+UD-Q4_K_XL on the RTX 3090 alone 171 tokens/s, on both cards 131 tokens/s, on the RTX 4060 Ti alone 74 tokens/s. A
+model on one card is a copy of Strata's config with `"gpu": [<card>]`; `"_ai_serve_name"` gives a second copy of the
+same model its own name in ai-serve.
 
 ## Set it up
 

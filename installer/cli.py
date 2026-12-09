@@ -501,4 +501,7 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
+    # a dead route (an IPv6 address nothing gets through) can't hang a download: sdk/netfix (also in every plugin)
+    from sdk.netfix import sitecustomize as _netfix
+    _netfix.install()
     sys.exit(main())

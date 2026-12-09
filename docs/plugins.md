@@ -326,6 +326,13 @@ missing model should be downloadable from the Playground and the dashboard inste
   fields checked by `normalize_install`; plugins that couldn't be started are listed under `down` with the reason
   from their log, and `POST /api/plugins/{plugin}/start` starts one -- only plugins, never other apps), `POST /api/plugins/{plugin}/install {"id"}` (only `{"id"}`; dashboard
   access = this machine and the owner's devices). The Playground forwards the start only for its owner.
+- **A dead route must not hang a download.** Python's own connect waits the whole timeout on each address, in the
+  resolver's order -- with an IPv6 address nothing gets through, a download (or a model library asking Hugging Face
+  on load) hung for over an hour here (2026-12-09). Every official plugin ships ai-serve's `sdk/netfix/sitecustomize.py`
+  as `netfix/sitecustomize.py` and its `run.sh` exports `PYTHONPATH="$PWD/netfix${PYTHONPATH:+:$PYTHONPATH}"`, so
+  every Python process it starts (workers in other environments too) tries each address for at most 10 s, lets IPv6
+  and IPv4 take turns and tries a family that timed out last (shared for 10 min in `~/.cache/ai-serve/`). Do the same
+  in a plugin of your own; `AI_SERVE_NETFIX=0` switches it off.
 
 ## Which plugins exist
 

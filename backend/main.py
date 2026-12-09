@@ -237,6 +237,9 @@ GRACEFUL_SHUTDOWN_S = 10
 
 
 if __name__ == "__main__":
+    # a dead route (an IPv6 address nothing gets through) can't hang a download: sdk/netfix (also in every plugin)
+    from sdk.netfix import sitecustomize as _netfix
+    _netfix.install()
     # X-Forwarded-For is honoured only from loopback (Tailscale Serve/Funnel proxy from
     # there) -- the access policy relies on that: a rewritten peer was loopback.
     # timeout_graceful_shutdown (2026-12-03): a restart waited without end for a dashboard tab's open connections and

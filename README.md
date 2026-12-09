@@ -95,18 +95,42 @@ for Kernweiß, a made-up vegan cheesecake bakery; prompts and times are in each 
 
 | Plugin | What it does | Example |
 |---|---|---|
-| [ai-serve-tts](https://github.com/geonom/ai-serve-tts) | Speech output with voice cloning (CosyVoice 3, Chatterbox, OmniVoice, Qwen3-TTS, VoxCPM2) | [Chatterbox, a synthetic German voice](https://github.com/geonom/ai-serve-tts/blob/main/docs/examples/tts-chatterbox.mp3) |
-| [ai-serve-piper](https://github.com/geonom/ai-serve-piper) | Fast speech output on the CPU (Piper) -- also a template for your own plugin, MIT | [Piper, Thorsten (German)](https://github.com/geonom/ai-serve-piper/blob/main/docs/examples/tts-piper.mp3) |
+| [ai-serve-tts](https://github.com/geonom/ai-serve-tts) | Speech output with voice cloning (CosyVoice 3, Chatterbox, OmniVoice, Qwen3-TTS, VoxCPM2) | [Chatterbox, below](#examples) |
+| [ai-serve-piper](https://github.com/geonom/ai-serve-piper) | Fast speech output on the CPU (Piper) -- also a template for your own plugin, MIT | [Piper, below](#examples) |
 | [ai-serve-stt](https://github.com/geonom/ai-serve-stt) | Transcription (WhisperX with speakers, Nemotron, MOSS-Transcribe) | [Ten German sentences, four Whisper sizes compared](https://github.com/geonom/ai-serve-stt#install-in-ai-serve) |
-| [ai-serve-image](https://github.com/geonom/ai-serve-image) | Images, video and music through ComfyUI | <img src="https://raw.githubusercontent.com/geonom/ai-serve-image/main/docs/examples/moss.webp" width="140" alt="A delivery van lettered KERNWEISS – Vegane Käsekuchen, made with MOSS-Image"><br>[video](https://github.com/geonom/ai-serve-image/blob/main/docs/examples/video.mp4) · [song](https://github.com/geonom/ai-serve-image/blob/main/docs/examples/song-excerpt.mp3) · [sound](https://github.com/geonom/ai-serve-image/blob/main/docs/examples/sfx.mp3) |
+| [ai-serve-image](https://github.com/geonom/ai-serve-image) | Images, video and music through ComfyUI | <img src="https://raw.githubusercontent.com/geonom/ai-serve-image/main/docs/examples/moss.webp" width="140" alt="A delivery van lettered KERNWEISS – Vegane Käsekuchen, made with MOSS-Image"><br>[video, song, sound: below](#examples) |
 | [ai-serve-sd](https://github.com/geonom/ai-serve-sd) | Images with Iris (stable-diffusion.cpp), small and quick | <img src="https://raw.githubusercontent.com/geonom/ai-serve-sd/main/docs/examples/iris.webp" width="140" alt="A lemon and poppy seed cheesecake as a watercolour, made with Iris"> |
 | [ai-serve-vision](https://github.com/geonom/ai-serve-vision) | Faces and objects in photos (`/v1/vision/analyze`) | |
-| [ai-serve-strata](https://github.com/geonom/ai-serve-strata) | Strata, a 125B mixture-of-experts model across all GPUs, for PCs with a graphics card and lots of RAM ([docs/strata.md](docs/strata.md)) | |
+| [ai-serve-strata](https://github.com/geonom/ai-serve-strata) | Strata: large mixture-of-experts models whose experts partly stay in RAM -- e.g. Qwen3.8-Flash-Next (125B) across all GPUs or Qwen4-35B-A3B on one card -- for PCs with a graphics card and lots of RAM ([docs/strata.md](docs/strata.md)) | |
 | [ai-serve-benchmark](https://github.com/geonom/ai-serve-benchmark) | Which of your models can do what: everyday tasks for Kernweiß, scored exactly, with how often, how fast and how badly a model fails (early alpha) | [Results of the quick test](https://github.com/geonom/ai-serve-benchmark#status) |
 
-LTX-2.5 through ai-serve-image, a 4 s video with sound from one sentence:
+### Examples
+
+**Speech, Chatterbox** ([ai-serve-tts](https://github.com/geonom/ai-serve-tts)), a synthetic German voice (designed,
+never recorded): *"Guten Morgen, hier ist Kernweiß! Heute frisch aus dem Ofen: Zitrone-Mohn und Blaubeere."*
+
+https://github.com/user-attachments/assets/651fc35c-8e89-43d4-a753-316531feed2b
+
+**Speech, Piper** ([ai-serve-piper](https://github.com/geonom/ai-serve-piper)), the voice Thorsten (German, CC0) --
+the same sentence, in 2.1 s on the CPU:
+
+https://github.com/user-attachments/assets/e8326cde-d4c7-4127-aa84-48006352c772
+
+**Video with sound, LTX-2.5** ([ai-serve-image](https://github.com/geonom/ai-serve-image)), 4 s from one sentence:
+*a slow camera move along a cooling rack of freshly baked cheesecakes at dawn, steam rising; the quiet hum of fridges
+and a radio far away*:
 
 https://github.com/user-attachments/assets/4ae6a2a0-ef7b-434a-9539-dfddaba264b7
+
+**Sound effect, Stable Audio 3** ([ai-serve-image](https://github.com/geonom/ai-serve-image)): *a heavy industrial
+bakery oven door opens with a clunk, a tray slides out, the door shuts*:
+
+https://github.com/user-attachments/assets/b1a71566-3754-4dc8-8884-ef2301c47c5f
+
+**A song, ACE-Step 1.5 Turbo** ([ai-serve-image](https://github.com/geonom/ai-serve-image)): "Cheesecake for
+Christmas", 2:30 made in 47 s -- an excerpt:
+
+https://github.com/user-attachments/assets/9daff1e4-a585-49ad-9eb8-20f8b91ffad0
 
 Install one from the dashboard (*Apps & Services → Plugins*: you see what its setup will do before it runs), from
 the Playground page that needs it, or at the terminal -- any other plugin too, by its git URL:

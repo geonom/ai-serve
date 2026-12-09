@@ -169,8 +169,10 @@ set_active(NETWORK)
 # asks the active provider per request (not one bound at import), so it can be replaced without a restart
 from backend.access.hosts import known_hosts  # noqa: E402  (Host/Origin check: DNS rebinding, cross-site requests)
 _access = AccessPolicy(ApiKey(API_KEY), is_private=lambda ip: active().is_private(ip), known_hosts=known_hosts)
+from backend.access.localuser import local_user as _local_user  # noqa: E402
 app.add_middleware(AccessMiddleware, policy=_access,
-                   owner=lambda: active().owner(), whois=lambda ip: active().identify(ip))
+                   owner=lambda: active().owner(), whois=lambda ip: active().identify(ip),
+                   local_user=_local_user)     # another account on this machine isn't the owner (security review)
 
 # /v1 refusals also carry OpenAI's error object next to `detail` (backend/api_errors.py, docs/contracts/v1.md)
 from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler  # noqa: E402

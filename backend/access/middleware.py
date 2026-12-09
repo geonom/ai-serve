@@ -16,12 +16,17 @@ _WHOIS_TTL_S = 300.0
 _WHOIS_NEGATIVE_TTL_S = 30.0
 _OWNER_TTL_S = 300.0
 _LOG_EVERY_S = 60.0
+_LOCAL_TTL_S = 5.0
 
 
 class AccessMiddleware:
     def __init__(self, app, policy: AccessPolicy, owner: Callable[[], Optional[str]],
-                 whois: Callable[[str], Optional[str]]):
+                 whois: Callable[[str], Optional[str]],
+                 local_user: Optional[Callable[[int, int], Optional[str]]] = None):
         self.app = app
+        # whose account opened a loopback connection (backend/access/localuser.py); None: not asked
+        self._local_user_fn = local_user
+        self._local: Dict[Tuple[int, int], Tuple[float, Optional[str]]] = {}
         self.policy = policy
         self._owner_fn = owner
         self._whois_fn = whois
@@ -51,6 +56,28 @@ class AccessMiddleware:
         self._whois[peer] = (time.monotonic() + (_WHOIS_TTL_S if login else _WHOIS_NEGATIVE_TTL_S), login)
         return login
 
+    async def _local_user(self, scope, peer: Optional[str]) -> Optional[str]:
+        """Only for loopback peers; one lookup per connection (its two ports) for a few seconds, in a thread (macOS:
+        ~13 ms per sysctl read, measured 2026-12-09). A failing lookup is "unknown" -- the policy then behaves as
+        before."""
+        if self._local_user_fn is None or not peer or not self.policy.is_loopback(peer):
+            return None
+        client, server = scope.get("client"), scope.get("server")
+        if not client or not server or not isinstance(client[1], int) or not isinstance(server[1], int):
+            return None
+        key = (client[1], server[1])
+        hit = self._local.get(key)
+        if hit and time.monotonic() < hit[0]:
+            return hit[1]
+        try:
+            who = await asyncio.to_thread(self._local_user_fn, *key)
+        except Exception:
+            who = None
+        if len(self._local) > 4096:
+            self._local.clear()
+        self._local[key] = (time.monotonic() + _LOCAL_TTL_S, who)
+        return who
+
     async def __call__(self, scope, receive, send):
         if scope["type"] not in ("http", "websocket"):
             return await self.app(scope, receive, send)
@@ -60,7 +87,8 @@ class AccessMiddleware:
         path = scope.get("path", "")
         login = await self._peer_login(peer) if self.policy.needs_whois(peer) else None
         owner = await self._owner_login()
-        decision = self.policy.decide(peer=peer, path=path, headers=headers, owner=owner, peer_login=login)
+        decision = self.policy.decide(peer=peer, path=path, headers=headers, owner=owner, peer_login=login,
+                                      local_user=await self._local_user(scope, peer))
         if decision.allowed:
             # why it was let in, for endpoints that allow less than everything allowed here (request.state.access;
             # installing plugins: the owner at home only -- backend/plugins/install.py)

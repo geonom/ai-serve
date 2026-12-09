@@ -208,11 +208,17 @@ class AccessPolicy:
         self.is_private = is_private  # the network provider's overlay ranges
         self.known_hosts = known_hosts  # this machine's names and addresses; None = no Host/Origin check
 
+    def is_loopback(self, peer: Optional[str]) -> bool:
+        return classify_peer(peer, self.is_private) is PeerKind.LOOPBACK
+
     def needs_whois(self, peer: Optional[str]) -> bool:
         return classify_peer(peer, self.is_private) is PeerKind.TAILNET
 
     def decide(self, peer: Optional[str], path: str, headers: Mapping[str, str],
-               owner: Optional[str], peer_login: Optional[str]) -> Decision:
+               owner: Optional[str], peer_login: Optional[str], local_user: Optional[str] = None) -> Decision:
+        """local_user: whose account opened a loopback connection -- "self" (the gateway's own), "root", "other", or
+        None (couldn't be found out: as before). Another account is not "this machine" (security review 2026-12-09:
+        on a shared computer it could install plugins as the owner); it needs the API key like another network."""
         h = {k.lower(): v for k, v in headers.items()}
         internet = from_internet(h)
         for op in self.open_paths:
@@ -228,6 +234,9 @@ class AccessPolicy:
             if problem:
                 return Decision(False, problem)
         if kind is PeerKind.LOOPBACK:
+            if local_user == "other":
+                return Decision(False, "another user account on this machine -- it needs the API key "
+                                       "(LLAMA_SERVE_API_KEY)")
             serve_login = h.get("tailscale-user-login")
             if serve_login is None:
                 return Decision(True, "this machine")

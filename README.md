@@ -145,7 +145,8 @@ install it on both machines with the same account, set `NETWORK_PROVIDER=tailsca
 
 By default only this machine can use the dashboard and the API. Other devices on your local network need a key
 (`LLAMA_SERVE_API_KEY`, at least 32 characters, in `ai-serve.local.env`); a private overlay network (Tailscale,
-WireGuard …) can be configured. Nothing is exposed to the internet unless you set that up explicitly. ai-serve starts
+WireGuard …) can be configured. "This machine" means your user account (and root): another account on the same
+computer needs the key too (checked on Linux and macOS). Nothing is exposed to the internet unless you set that up explicitly. ai-serve starts
 and stops programs on your machine – only add plugins and apps you trust.
 
 ### Where models come from

@@ -258,3 +258,37 @@ class TestForeignPagesCantActAsTheOwner:
                                       "/api/tts/generate"])
     def test_other_paths_still_take_this_machines_other_pages(self, path):
         assert self.ask({"host": "localhost:8030", "origin": "http://127.0.0.1:5173"}, path=path).allowed
+
+
+class TestOtherUserAccountsOnThisMachine:
+    """Security review 2026-12-09: everything reaching loopback was "this machine" -- also another user account on a
+    shared computer (a family Mac, a lab PC), which could install a plugin and have its setup.sh run as the owner.
+    The connection's owner (local_user, found by the adapter) decides: the owner's own account and root (tailscaled
+    proxies Tailscale Serve) stay "this machine"; another account is treated like another network (the API key);
+    unknown (it couldn't be found out) changes nothing."""
+
+    def ask(self, local_user, headers=None, path="/api/plugins/add"):
+        return policy().decide(peer="127.0.0.1", path=path, headers=headers or {}, owner=OWNER, peer_login=None,
+                               local_user=local_user)
+
+    @pytest.mark.parametrize("who", ["self", "root", None])
+    def test_the_owners_account_root_and_unknown_are_this_machine(self, who):
+        d = self.ask(who)
+        assert d.allowed and d.reason == "this machine"
+
+    def test_another_account_is_refused_without_the_key(self):
+        d = self.ask("other")
+        assert not d.allowed and "another user account" in d.reason
+
+    def test_another_account_with_the_key_is_fine(self):
+        d = self.ask("other", headers={"x-api-key": KEY})
+        assert d.allowed and d.reason == "API key"
+
+    def test_another_account_cant_pass_as_tailscale_serve(self):
+        d = self.ask("other", headers={"tailscale-user-login": OWNER})
+        assert not d.allowed
+
+    def test_the_owner_at_home_rule_doesnt_see_another_account_as_home(self):
+        from backend.plugins.install import refusal
+        d = self.ask("other", headers={"x-api-key": KEY})
+        assert refusal(d.reason, {}) is not None          # installing plugins: never with the key alone

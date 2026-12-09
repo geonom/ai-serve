@@ -116,11 +116,14 @@ the same sentence, in 2.1 s on the CPU:
 
 https://github.com/user-attachments/assets/e8326cde-d4c7-4127-aa84-48006352c772
 
-**Video with sound, LTX-2.5** ([ai-serve-image](https://github.com/geonom/ai-serve-image)), 4 s from one sentence:
-*a slow camera move along a cooling rack of freshly baked cheesecakes at dawn, steam rising; the quiet hum of fridges
-and a radio far away*:
+**Video with sound, LTX-2.5** ([ai-serve-image](https://github.com/geonom/ai-serve-image)), 8 s at 1280×704 from one
+paragraph, made in 112 s on an RTX 3090 (int8, Lightricks' text encoder, seed 41): *a cheerful young baker opens the
+oven of a small, warm bakery in the early morning, lifts out a golden lemon and poppy seed cheesecake, turns to the
+camera with a proud smile and says in German: "Frisch aus dem Ofen: Zitrone-Mohn!" The camera slowly pushes in. Sound:
+the oven door clunks, a tray slides, quiet bakery ambience* (shortened; the whole lemon beside the cake is the model's
+own idea):
 
-https://github.com/user-attachments/assets/4ae6a2a0-ef7b-434a-9539-dfddaba264b7
+https://github.com/user-attachments/assets/d8ba0454-d193-4ed5-9db7-c4181fb1372e
 
 **Sound effect, Stable Audio 3** ([ai-serve-image](https://github.com/geonom/ai-serve-image)): *a heavy industrial
 bakery oven door opens with a clunk, a tray slides out, the door shuts*:

@@ -21,7 +21,7 @@ every released agent (`tests/fixtures/agents/agent_<version>.py`, frozen copies 
 5. **A release is frozen.** Each released agent version is added to `tests/fixtures/agents/` unchanged, and the
    contract tests run against it from then on.
 
-Released agents: 0.1.0 (2026-10), 0.2.0, 0.2.1 and 0.2.2 (all 2026-12-03; 0.2.2 current).
+Released agents: 0.1.0 (2026-10), 0.2.0, 0.2.1 and 0.2.2 (all 2026-12-03), 0.2.3 (2026-12-09: archive extraction checks where links really point; current).
 
 ## Transport and errors
 

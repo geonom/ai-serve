@@ -36,6 +36,7 @@ import enum
 import hmac
 import ipaddress
 import posixpath
+import re
 from dataclasses import dataclass
 from typing import Callable, FrozenSet, Iterable, Mapping, Optional, Sequence, Tuple
 from urllib.parse import urlsplit
@@ -162,6 +163,39 @@ def host_problem(headers: Mapping[str, str], known: KnownHosts) -> Optional[str]
     return None
 
 
+# Owner actions: what installs or runs code, starts/stops things, changes reachability, downloads, manages devices
+# (security review 2026-12-09). With an Origin they are taken only from the gateway's own pages (the dashboard).
+OWNER_ACTIONS = re.compile(r"^/(terminate$|api/(plugins/add(/|$)|plugins/[^/]+/(install|start|release)$|services/"
+                           r"|model-servers|cluster/|models/(hf/|unload)|start$|stop$|gpu/consumers/[^/]+/|door/))")
+_DEFAULT_PORT = {"http": 80, "https": 443}
+
+
+def _same_origin(origin: str, host: str) -> bool:
+    """The Origin names the gateway itself: same host and port as the request's Host (default ports filled in)."""
+    o = urlsplit(origin)
+    scheme = (o.scheme or "").lower()
+    if scheme not in _DEFAULT_PORT or not o.hostname:
+        return False
+    h = urlsplit(f"{scheme}://{host}")
+    try:
+        o_port, h_port = o.port or _DEFAULT_PORT[scheme], h.port or _DEFAULT_PORT[scheme]
+    except ValueError:
+        return False
+    return (o.hostname.lower(), o_port) == ((h.hostname or "").lower(), h_port)
+
+
+def page_problem(headers: Mapping[str, str], path: str) -> Optional[str]:
+    """Why a credential-less request looks like another page acting as the owner -- None if it doesn't. Browsers mark a
+    request a foreign site starts (an <img>, a form, a fetch) `Sec-Fetch-Site: cross-site`, also where they send no
+    Origin; owner actions with an Origin must come from the gateway's own page."""
+    if (headers.get("sec-fetch-site") or "").lower() == "cross-site":
+        return "request started by a foreign site (Sec-Fetch-Site: cross-site)"
+    origin = headers.get("origin")
+    if origin is not None and OWNER_ACTIONS.match(path) and not _same_origin(origin, headers.get("host") or ""):
+        return f"owner actions are taken only from the dashboard itself, not from another page (Origin {origin!r})"
+    return None
+
+
 def _same_login(a: Optional[str], b: Optional[str]) -> bool:
     return bool(a and b and a.strip().lower() == b.strip().lower())
 
@@ -190,7 +224,7 @@ class AccessPolicy:
             return Decision(True, "API key")
         kind = classify_peer(peer, self.is_private)
         if self.known_hosts is not None and kind is not PeerKind.OTHER:
-            problem = host_problem(h, self.known_hosts())
+            problem = host_problem(h, self.known_hosts()) or page_problem(h, path)
             if problem:
                 return Decision(False, problem)
         if kind is PeerKind.LOOPBACK:

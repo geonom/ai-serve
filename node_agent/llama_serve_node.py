@@ -51,7 +51,7 @@ class QuickHTTPServer(ThreadingHTTPServer):
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = str(self.server_address[0]), self.server_address[1]
 
-VERSION = "0.2.2"
+VERSION = "0.2.3"
 
 
 def _own_sha256() -> Optional[str]:
@@ -578,7 +578,11 @@ def _inside(root: str, path: str) -> bool:
 
 def safe_extract(archive: str, dest: str) -> None:
     """Extract only regular files, dirs and symlinks that stay inside dest. Every
-    member is checked before anything is written."""
+    member is checked before anything is written, and again where it really lands:
+    a chain of links (`sub/m -> .`, then `sub/m/esc -> ../../x`) passes the first
+    check but points outside on disk (security review 2026-12-09). So each write's
+    real parent folder must be inside dest, a new link must resolve inside dest,
+    and a file is never written through a link (one in its place is replaced)."""
     import tarfile
     import zipfile
     dest = os.path.realpath(dest)
@@ -591,6 +595,27 @@ def safe_extract(archive: str, dest: str) -> None:
             raise RequestError(f"unsafe path in archive: {name!r}")
         return target
 
+    def inside(path: str) -> bool:
+        real = os.path.realpath(path)
+        return real == dest or real.startswith(dest + os.sep)
+
+    def parent_inside(target: str, name: str) -> None:
+        parent = os.path.dirname(target)
+        if not inside(parent):
+            raise RequestError(f"archive member leaves the folder through a link: {name!r}")
+        os.makedirs(parent, exist_ok=True)
+        if not inside(parent):
+            raise RequestError(f"archive member leaves the folder through a link: {name!r}")
+
+    def write_file(target: str, name: str, src, mode: int) -> None:
+        parent_inside(target, name)
+        if os.path.islink(target):
+            os.remove(target)
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o644)
+        with os.fdopen(fd, "wb") as out:
+            shutil.copyfileobj(src, out)
+        os.chmod(target, mode)
+
     os.makedirs(dest, exist_ok=True)
     if archive.endswith(".zip"):
         with zipfile.ZipFile(archive) as z:
@@ -600,12 +625,10 @@ def safe_extract(archive: str, dest: str) -> None:
             for i in infos:
                 target = check_name(i.filename)
                 if i.is_dir():
-                    os.makedirs(target, exist_ok=True)
+                    parent_inside(os.path.join(target, "x"), i.filename)
                     continue
-                os.makedirs(os.path.dirname(target), exist_ok=True)
-                with z.open(i) as src, open(target, "wb") as out:
-                    shutil.copyfileobj(src, out)
-                os.chmod(target, 0o755)
+                with z.open(i) as src:
+                    write_file(target, i.filename, src, 0o755)
         return
     with tarfile.open(archive, "r:*") as t:
         members = t.getmembers()
@@ -620,18 +643,17 @@ def safe_extract(archive: str, dest: str) -> None:
         for m in members:
             target = check_name(m.name)
             if m.isdir():
-                os.makedirs(target, exist_ok=True)
+                parent_inside(os.path.join(target, "x"), m.name)
             elif m.issym():
-                os.makedirs(os.path.dirname(target), exist_ok=True)
+                parent_inside(target, m.name)
                 if os.path.lexists(target):
                     os.remove(target)
                 os.symlink(m.linkname, target)
+                if not inside(target):
+                    os.remove(target)
+                    raise RequestError(f"symlink leaves the archive: {m.name} -> {m.linkname}")
             else:
-                os.makedirs(os.path.dirname(target), exist_ok=True)
-                src = t.extractfile(m)
-                with open(target, "wb") as out:
-                    shutil.copyfileobj(src, out)
-                os.chmod(target, 0o755 if m.mode & 0o111 else 0o644)
+                write_file(target, m.name, t.extractfile(m), 0o755 if m.mode & 0o111 else 0o644)
 
 
 # --------------------------------------------------------------------------- hardware

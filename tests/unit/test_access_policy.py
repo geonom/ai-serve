@@ -202,3 +202,59 @@ class TestDnsRebindingAndCrossSite:
     def test_without_known_hosts_nothing_changes(self):
         """The check is switched on by passing known_hosts (main.py does); other uses of the policy keep working."""
         assert decide("127.0.0.1", headers={"host": "evil.example"}).allowed
+
+
+class TestForeignPagesCantActAsTheOwner:
+    """Security review 2026-12-09:
+    - `GET /terminate` stopped the gateway from any web page: `<img src="http://localhost:8030/terminate">` carries
+      no Origin, Host is localhost, so it counted as "this machine". Browsers do mark such requests
+      `Sec-Fetch-Site: cross-site` -- refused now for everyone without a credential.
+    - The Origin check accepts any port of this machine (an app's own page, a Vite dev server on 5173 -- on purpose),
+      so a page of any local app (ComfyUI on 8188, an app with an XSS) could install a plugin and confirm its
+      setup.sh. Owner actions (installing, starting/stopping, exposure, downloads, devices, /terminate) now take an
+      Origin only when it is the gateway itself (same scheme, host and port as Host): the dashboard. Requests
+      without an Origin (curl, the CLI, an app's server) are unaffected."""
+    NAMES = frozenset({"localhost", "my-pc", "my-pc.example-tailnet.ts.net"})
+    OWN_IPS = frozenset({"127.0.0.1", "::1", "100.101.102.103"})
+
+    def ask(self, headers, path="/api/status", peer="127.0.0.1", login=OWNER):
+        p = AccessPolicy(api_key=ApiKey(KEY), known_hosts=lambda: (self.NAMES, self.OWN_IPS))
+        return p.decide(peer=peer, path=path, headers=headers, owner=OWNER, peer_login=login)
+
+    def test_a_cross_site_request_without_origin_is_refused(self):
+        d = self.ask({"host": "localhost:8030", "sec-fetch-site": "cross-site"}, path="/terminate")
+        assert not d.allowed and "site" in d.reason.lower()
+
+    @pytest.mark.parametrize("site", ["same-origin", "same-site", "none"])
+    def test_same_site_and_typed_addresses_are_fine(self, site):
+        assert self.ask({"host": "localhost:8030", "sec-fetch-site": site}).allowed
+
+    def test_a_cross_site_request_with_the_api_key_is_fine(self):
+        assert self.ask({"host": "localhost:8030", "sec-fetch-site": "cross-site", "x-api-key": KEY},
+                        peer="8.8.8.8").allowed
+
+    @pytest.mark.parametrize("path", ["/terminate", "/api/plugins/add", "/api/plugins/add/job1/confirm",
+                                      "/api/plugins/comfyui/install", "/api/plugins/comfyui/start",
+                                      "/api/services/comfyui/start", "/api/services/x/exposure",
+                                      "/api/model-servers", "/api/cluster/enroll", "/api/models/hf/download",
+                                      "/api/start", "/api/stop", "/api/models/unload", "/api/gpu/consumers/x/unload"])
+    def test_owner_actions_refuse_another_local_page(self, path):
+        for origin in ("http://localhost:8188", "http://127.0.0.1:5173", "https://my-pc.example-tailnet.ts.net:18080"):
+            d = self.ask({"host": "localhost:8030", "origin": origin}, path=path)
+            assert not d.allowed and "dashboard" in d.reason.lower(), (path, origin)
+
+    @pytest.mark.parametrize("host,origin", [("localhost:8030", "http://localhost:8030"),
+                                             ("LOCALHOST:8030", "http://localhost:8030"),
+                                             ("my-pc.example-tailnet.ts.net", "https://my-pc.example-tailnet.ts.net"),
+                                             ("my-pc.example-tailnet.ts.net:443", "https://my-pc.example-tailnet.ts.net"),
+                                             ("100.101.102.103:8030", "http://100.101.102.103:8030")])
+    def test_owner_actions_from_the_dashboard_itself_are_fine(self, host, origin):
+        assert self.ask({"host": host, "origin": origin}, path="/api/plugins/add").allowed
+
+    def test_owner_actions_without_origin_are_fine(self):
+        assert self.ask({"host": "localhost:8030"}, path="/api/plugins/add/job1/confirm").allowed
+
+    @pytest.mark.parametrize("path", ["/v1/chat/completions", "/api/status", "/api/plugins", "/api/plugins/available",
+                                      "/api/tts/generate"])
+    def test_other_paths_still_take_this_machines_other_pages(self, path):
+        assert self.ask({"host": "localhost:8030", "origin": "http://127.0.0.1:5173"}, path=path).allowed

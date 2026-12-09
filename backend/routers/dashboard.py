@@ -740,7 +740,7 @@ async def stop_server(port: int, force: bool = False):
     await stop_server_by_port(port)
     return {"status": "stopped", "port": port}
 
-@router.get("/terminate", summary="terminate the server")
+@router.post("/terminate", summary="terminate the server (POST only: a GET could be triggered by any web page)")
 async def terminate():
     os.kill(os.getpid(), signal.SIGTERM)
     return {"status": "terminating"}

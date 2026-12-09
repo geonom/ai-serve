@@ -392,6 +392,9 @@ def _tar(members):
             elif kind == "symlink":
                 ti.type, ti.linkname = tarfile.SYMTYPE, payload
                 t.addfile(ti)
+            elif kind == "dir":
+                ti.type, ti.mode = tarfile.DIRTYPE, 0o755
+                t.addfile(ti)
             elif kind == "dev":
                 ti.type = tarfile.CHRTYPE
                 t.addfile(ti)
@@ -419,6 +422,49 @@ class TestSafeExtract:
         with pytest.raises(agent.RequestError):
             agent.safe_extract(str(p), str(tmp_path / "out"))
         assert not (tmp_path / "evil").exists()
+
+    def test_a_chain_of_symlinks_cant_write_outside(self, tmp_path):
+        """Security review 2026-12-09: each link checked on its own path stayed inside, but `sub/m -> .` made
+        `sub/m/esc` land at `sub/esc` on disk, pointing two levels up -- and the file `sub/esc` was written there."""
+        p = tmp_path / "a.tar"
+        p.write_bytes(_tar([("sub", "dir", None), ("sub/m", "symlink", "."),
+                            ("sub/m/esc", "symlink", "../../pwned.txt"), ("sub/esc", "file", "outside")]))
+        out = tmp_path / "root" / "out"
+        with pytest.raises(agent.RequestError):
+            agent.safe_extract(str(p), str(out))
+        assert not (tmp_path / "root" / "pwned.txt").exists()
+        assert not (out / "sub" / "esc").is_symlink()
+
+    def test_a_second_chain_through_the_parent_cant_write_outside(self, tmp_path):
+        """`d/a -> .` then `d/a/b -> ../../c`: checked on its path it points at `c` inside; on disk it is `d/b`,
+        pointing at `c` next to the folder -- and the file `d/b` would be written there."""
+        p = tmp_path / "a.tar"
+        p.write_bytes(_tar([("d", "dir", None), ("d/a", "symlink", "."), ("d/a/b", "symlink", "../../c"),
+                            ("d/b", "file", "y")]))
+        out = tmp_path / "out"
+        with pytest.raises(agent.RequestError):
+            agent.safe_extract(str(p), str(out))
+        assert not (tmp_path / "c").exists()
+
+    def test_a_file_is_never_written_through_a_link_already_there(self, tmp_path):
+        out = tmp_path / "out"
+        (out / "d").mkdir(parents=True)
+        victim = tmp_path / "victim.txt"
+        victim.write_text("keep")
+        os.symlink(str(victim), out / "d" / "f")          # left over from an earlier extract, or planted
+        for name, data in (("a.tar", _tar([("d/f", "file", "new")])), ("a.zip", None)):
+            p = tmp_path / name
+            if data is None:
+                import zipfile
+                with zipfile.ZipFile(p, "w") as z:
+                    z.writestr("d/f", "new")
+            else:
+                p.write_bytes(data)
+            agent.safe_extract(str(p), str(out))
+            assert victim.read_text() == "keep"
+            assert not (out / "d" / "f").is_symlink() and (out / "d" / "f").read_text() == "new"
+            os.remove(out / "d" / "f")
+            os.symlink(str(victim), out / "d" / "f")
 
 
 def _serve_dir(directory):

@@ -20,6 +20,8 @@ What changed between releases. What has actually been run on which machine is in
 - **Progress everywhere a step takes long:** the setup page shows the whole plan, a bar and the time left; plugin
   setups and model loads report how far they got; the Playground says "getting ready" instead of an error.
 - **Updating the Mac app** over a running version, and the app says when it was updated.
+- **Setting up a plugin later:** a plugin that waits for your yes (declined before, or added by URL) shows
+  *Set up …* in the Plugins card; its plan comes again, nothing is downloaded again.
 
 ### Changed
 
@@ -28,6 +30,21 @@ What changed between releases. What has actually been run on which machine is in
 - **Installing ai-serve-image by a click sets up ComfyUI only**; its models are chosen afterwards.
 - **A plugin's port held by another program is never used**; a 503 says why (`X-AI-Serve-Plugin-State`).
 - On a Mac, transcription uses mlx-whisper (ai-serve-stt; not yet tried on a Mac).
+- **Downloads don't hang on a dead network route.** With an IPv6 address that gets nothing through, a download or a
+  model load asking Hugging Face could wait for an hour; the gateway and every plugin now try each address for at
+  most 10 s and let IPv6 and IPv4 take turns.
+
+### Security
+
+- **Another user account on the same computer needs the API key** (Linux and macOS); before, everything reaching
+  127.0.0.1 counted as you.
+- **Web pages can't act as you:** a request a foreign site starts is refused, and installing, starting or exposing
+  things is taken only from the dashboard itself (not from another local page). `/terminate` is POST only.
+- **Nothing of a plugin runs before your yes**, also without a setup script; a plugin not set up is never started.
+  Before the yes, ai-serve recommends looking at it or having an assistant such as Claude review it.
+- Archive extraction (llama.cpp downloads, device agent 0.2.3) follows no chain of links out of its folder; the
+  Hugging Face token goes only to https://huggingface.co; GitHub tokens aren't handed to plugins; the dashboard
+  escapes names it shows.
 
 ## v0.2.0-alpha (2026-12-06)
 

@@ -138,6 +138,18 @@ def test_start_refuses_occupied_port(client, project, monkeypatch):
     assert r.status_code == 409 and str(port) in r.json()["detail"] and launched == []
 
 
+def test_a_plugin_not_set_up_or_not_confirmed_is_not_started(client, project):
+    """Security review 2026-12-09: a cloned plugin whose setup the owner declined (or hasn't confirmed yet) could
+    still be started from Apps & Services or by autostart (which goes through this same start)."""
+    from installer import plugins as P
+    d, _ = project
+    P.mark_not_set_up(d)
+    r = client.post("/api/services/demo/start")
+    assert r.status_code == 409 and "set up" in r.json()["detail"]
+    assert "demo" not in svc._launched
+    P.mark_set_up(d)
+
+
 def test_unknown_service_404(client):
     assert client.post("/api/services/nope/start").status_code == 404
     assert client.post("/api/services/..%2f..%2fetc/start").status_code == 404

@@ -328,7 +328,16 @@ def plugin_add(url: str, name: Optional[str], yes: bool) -> None:
         if yes or ask("  Run setup.sh now?"):
             subprocess.run(["bash", "setup.sh"], cwd=info["dir"], check=True)
             P.mark_set_up(Path(info["dir"]))
-    print("\nShows up in Apps & Services; ai-serve starts it when it is needed.")
+    else:   # no setup step: its start command is code from the internet too (security review 2026-12-09)
+        print(f"\n  It has no setup step; ai-serve would run its start command ({' '.join(info['command'])}) whenever "
+              f"its abilities are needed -- code from the internet; looking at it first is a good idea.")
+        if yes or ask("  Let ai-serve start it?"):
+            P.mark_set_up(Path(info["dir"]))
+    if P.is_set_up(Path(info["dir"])):
+        print("\nShows up in Apps & Services; ai-serve starts it when it is needed.")
+    else:
+        print(f"\nNot confirmed: ai-serve won't start it. Later: the dashboard (Apps & Services, Plugins: Set up ...), "
+              f"or delete {info['dir']}.")
 
 
 def legacy_plugins() -> list:

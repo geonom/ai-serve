@@ -371,6 +371,10 @@ async def service_manifest_schema():
 @router.post("/api/services/{service_id}/start", summary="Start a registered service")
 async def start_service(service_id: str):
     m = _get(_registry(), service_id)
+    from installer.plugins import is_set_up
+    if not is_set_up(m.project_dir):    # a clone the owner hasn't confirmed, or whose setup.sh didn't run through
+        raise HTTPException(status_code=409, detail=f"{m.name} isn't set up yet (not confirmed, or its setup.sh "
+                                                    f"didn't run through) -- set it up under Apps & Services, Plugins")
     procs = await asyncio.to_thread(runtime.snapshot)
     try:
         plan = plan_start(m, procs)

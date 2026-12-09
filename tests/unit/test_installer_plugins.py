@@ -52,6 +52,13 @@ def test_add_checks_the_manifest(tmp_path):
         p.add("https://github.com/x/kokoro-plugin", tmp_path, clone=_fake_clone(GOOD))
 
 
+def test_every_clone_waits_for_the_owners_yes_also_without_setup(tmp_path):
+    """Security review 2026-12-09: a clone without setup.sh counted as set up at once, so its start command ran when
+    its ability was needed -- code from the internet without the owner's yes."""
+    p.add("https://github.com/x/kokoro-plugin", tmp_path, clone=_fake_clone(GOOD))
+    assert not p.is_set_up(tmp_path / "kokoro-plugin")
+
+
 def test_a_clone_without_valid_manifest_is_removed_again(tmp_path):
     with pytest.raises(p.PluginError):
         p.add("https://github.com/x/not-a-plugin", tmp_path, clone=_fake_clone(None))

@@ -36,10 +36,12 @@ def test_add_marks_a_clone_with_a_setup_script(tmp_path: Path, monkeypatch):
     assert not P.is_set_up(tmp_path / "x")
 
 
-def test_add_without_a_setup_script_is_set_up(tmp_path: Path, monkeypatch):
+def test_add_without_a_setup_script_waits_for_the_owners_yes_too(tmp_path: Path, monkeypatch):
+    """Until 2026-12-09 such a clone counted as set up at once; the security review found its start command then ran
+    without the owner's yes. Now the yes (install job confirm, or the CLI's question) clears the mark."""
     monkeypatch.setattr(P, "describe", lambda d: {"id": "y", "name": "Y", "dir": str(d), "setup": False})
     P.add("https://example.org/me/y", tmp_path, clone=lambda url, dest: dest.mkdir(parents=True))
-    assert P.is_set_up(tmp_path / "y")
+    assert not P.is_set_up(tmp_path / "y")
 
 
 def test_a_setup_that_runs_through_clears_the_mark(tmp_path: Path, monkeypatch):

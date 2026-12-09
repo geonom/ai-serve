@@ -113,3 +113,33 @@ class TestSteps:
                                   uv_dir="/opt/uv")
         assert "LLAMA_SERVE_API_KEY" not in env and "PYTHONPATH" not in env
         assert env["PATH"].startswith("/opt/uv") and env["AI_SERVE_URL"] == "http://127.0.0.1:8030"
+
+
+class TestSettingUpAFolderThatIsHere:
+    """Owner 2026-12-09: a plugin cloned but not confirmed (declined, or the gateway restarted meanwhile) could only be
+    deleted and added again -- the dashboard offered no way to confirm it later, and {"id"} answered "installed
+    already". Now such a folder gets its plan again and waits for the yes; nothing is cloned."""
+    SRC = S.PluginSource(id="my-plugin", name="My plugin", repo="https://example.org/me/my-plugin",
+                         manifest_id="my-plugin", capabilities=("tts",), setup_args=("--models", "a"))
+
+    def test_folders_waiting_are_the_plugins_folders_children_not_set_up(self):
+        rows = [("my-plugin", "/p/my-plugin", False), ("ok", "/p/ok", True), ("elsewhere", "/q/elsewhere", False)]
+        assert I.waiting_folders(rows, "/p") == {"my-plugin": "my-plugin"}
+
+    def test_by_folder(self):
+        tg = I.resume_target({"folder": "added-by-url"}, {"added-by-url": "kokoro"}, [self.SRC])
+        assert (tg.folder, tg.resume, tg.source, tg.url) == ("added-by-url", True, None, "")
+
+    def test_by_id_of_a_listed_plugin_its_list_entry_comes_along(self):
+        tg = I.resume_target({"id": "my-plugin"}, {"my-plugin": "my-plugin"}, [self.SRC])
+        assert (tg.folder, tg.resume, tg.source, tg.setup_args) == ("my-plugin", True, self.SRC, ("--models", "a"))
+
+    def test_an_id_or_url_not_waiting_takes_the_normal_way(self):
+        assert I.resume_target({"id": "my-plugin"}, {}, [self.SRC]) is None
+        assert I.resume_target({"url": "https://example.org/x/y"}, {"y": "y"}, [self.SRC]) is None
+
+    @pytest.mark.parametrize("folder", ["nope", "../etc", "", 5, None])
+    def test_a_folder_not_waiting_is_refused(self, folder):
+        with pytest.raises(I.InstallError) as e:
+            I.resume_target({"folder": folder}, {"added-by-url": "kokoro"}, [self.SRC])
+        assert e.value.status == 404

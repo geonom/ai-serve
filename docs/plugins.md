@@ -336,7 +336,7 @@ missing model should be downloadable from the Playground and the dashboard inste
 
 ## Which plugins exist
 
-Each in a repository of its own, installed from *Compute & models → Plugins*, the Playground page that needs it, or
+Each in a repository of its own, installed from *Apps & Services → Plugins*, the Playground page that needs it, or
 `./ai-serve plugin add <url>`: [ai-serve-tts](https://github.com/geonom/ai-serve-tts) (`tts`),
 [ai-serve-piper](https://github.com/geonom/ai-serve-piper) (`tts`, CPU, MIT -- also the template for new plugins),
 [ai-serve-stt](https://github.com/geonom/ai-serve-stt) (`stt`), [ai-serve-sd](https://github.com/geonom/ai-serve-sd)
@@ -373,4 +373,9 @@ exact setup command) -> `POST /api/plugins/add/{job}/confirm` runs its `setup.sh
 setup, `.../cancel` stops a running setup. **Nothing of the cloned repository runs before you confirm** -- the plan
 is read from the list entry and the manifest. Nothing is deleted automatically: a declined, cancelled or failed
 install keeps its folder (`PLUGINS_DIR`, default: the `plugins` folder of `SERVICE_ROOTS`). A repository without
-`setup.sh` is `done` right after the clone. Jobs: `GET /api/plugins/add`, `GET /api/plugins/add/{job}`.
+`setup.sh` waits for your yes too -- its plan names the start command, which would otherwise run whenever its
+abilities are needed; the yes just lets ai-serve start it. Until then the folder carries `.ai-serve-not-set-up`, and
+ai-serve never starts it (not on demand, not from Apps & Services, not by autostart). Such a folder -- declined, or
+waiting when the gateway restarted -- is set up later with `{"folder": "<name>"}` (or its list `{"id"}`): its plan
+again and your yes, nothing is cloned; `GET /api/plugins/available` lists it with `folder` and state `not_set_up`,
+also when it was added by URL (the dashboard: "Set up …"). Jobs: `GET /api/plugins/add`, `GET /api/plugins/add/{job}`.

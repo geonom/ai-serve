@@ -108,7 +108,7 @@ LTX-2.5 through ai-serve-image, a 4 s video with sound from one sentence:
 
 https://github.com/user-attachments/assets/4ae6a2a0-ef7b-434a-9539-dfddaba264b7
 
-Install one from the dashboard (*Compute & models → Plugins*: you see what its setup will do before it runs), from
+Install one from the dashboard (*Apps & Services → Plugins*: you see what its setup will do before it runs), from
 the Playground page that needs it, or at the terminal -- any other plugin too, by its git URL:
 
 ```bash

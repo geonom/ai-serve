@@ -49,6 +49,20 @@ async def available_plugins():
     import shutil as _shutil
     kind = sources.machine_kind(sys.platform, _platform.machine(), bool(_shutil.which("nvidia-smi")))
     rows = sources.listing(srcs, installed, sys.platform, not_set_up, machine=kind)
+    # a folder waiting for the owner's yes is set up from here later ({"folder"} / {"id"} on POST /api/plugins/add)
+    waiting = _waiting()
+    by_mid = {mid: f for f, mid in waiting.items()}
+    for r in rows:
+        if r.get("state") == "not_set_up" and r.get("manifest_id") in by_mid:
+            r["folder"] = by_mid[r["manifest_id"]]
+    listed = {s.manifest_id for s in srcs}
+    for f, mid in sorted(waiting.items()):          # added by URL, not in the list
+        if mid in listed:
+            continue
+        m = next(x for x in manifests if x.id == mid)
+        rows.append({"id": None, "folder": f, "name": m.name, "description": m.description or "", "here": "",
+                     "capabilities": sorted(getattr(m, "provides", None) or {}), "state": "not_set_up",
+                     "official": False, "size_gb": None, "license": "", "manifest_id": mid, "version": None})
     # each installed plugin's version: the state of its repository (backend/release.py; git, cached)
     from backend import release
     folders = {m.id: getattr(m, "project_dir", None) for m in manifests}
@@ -59,6 +73,16 @@ async def available_plugins():
             r["version"] = release.folder_version(d) if d else None
     await asyncio.to_thread(versions)
     return {"plugins": rows, "errors": errors, "capabilities_present": present}
+
+
+def _waiting() -> Dict[str, str]:
+    """Folder name -> manifest id of the plugins cloned into PLUGINS_DIR but not set up (install.waiting_folders)."""
+    from backend import config
+    from backend.plugins.install import waiting_folders
+    from installer.plugins import is_set_up
+    rows = [(m.id, str(m.project_dir), is_set_up(m.project_dir)) for m in registry._manifests()
+            if getattr(m, "project_dir", None)]
+    return waiting_folders(rows, config.PLUGINS_DIR)
 
 
 def _owner_at_home(request: Request) -> None:
@@ -75,7 +99,8 @@ def _install_error(e) -> HTTPException:
 @router.post("/api/plugins/add", status_code=202,
              summary="Install a plugin: clone and check it, then wait for a yes before its setup.sh runs")
 async def add_plugin(request: Request, body: Any = Body(...)):
-    """{"id": "<from /api/plugins/available>"} or {"url": "<git URL>", "name"?: "<folder>"} -- the owner at home
+    """{"id": "<from /api/plugins/available>"} or {"url": "<git URL>", "name"?: "<folder>"}, or {"folder": "<name>"}
+    for a plugin folder here that waits to be set up (declined or not confirmed before) -- the owner at home
     only (backend/plugins/install.py). Answers the job; it is `awaiting_confirmation` with a `plan` once cloned,
     then POST /api/plugins/add/{job}/confirm runs setup.sh (or .../decline). Nothing runs before the yes."""
     import sys
@@ -83,7 +108,8 @@ async def add_plugin(request: Request, body: Any = Body(...)):
     _owner_at_home(request)
     srcs, _ = _sources()
     try:
-        tg = install.target(body, srcs, {m.id for m in registry._manifests()}, sys.platform)
+        tg = (install.resume_target(body, _waiting(), srcs)
+              or install.target(body, srcs, {m.id for m in registry._manifests()}, sys.platform))
         return await install_jobs.start(tg)
     except install.InstallError as e:
         raise _install_error(e)
@@ -174,7 +200,7 @@ def start_problem(p) -> str:
     """Why a plugin isn't running, in one line: still starting, or the last error its log shows."""
     from backend.routers import services as svc
     if not registry.set_up(p):
-        return "not set up yet -- run its setup.sh (Compute & models, Plugins) or delete its folder"
+        return "not set up (not confirmed, or its setup.sh didn't run through) -- set it up under Apps & Services, Plugins"
     proc = svc._launched.get(p.id)
     if proc is not None and proc.poll() is None:
         return "still starting -- try again in a moment"

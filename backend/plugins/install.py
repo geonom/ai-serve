@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from typing import Any, Dict, Mapping, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, Iterable, Mapping, Optional, Sequence, Set, Tuple
 
 from backend.plugins import sources as S
 from installer.plugins import PluginError, check_url, name_for
@@ -54,6 +54,35 @@ class Target:
     url: str
     source: Optional[S.PluginSource]
     setup_args: Tuple[str, ...]
+    resume: bool = False        # the folder is here already (cloned, not confirmed): no clone, its plan again
+
+
+def waiting_folders(rows: Iterable[Tuple[str, str, bool]], plugins_dir: str) -> Dict[str, str]:
+    """Folder name -> manifest id of the plugins cloned into `plugins_dir` but not set up (not confirmed, or their
+    setup.sh didn't run through). rows: (manifest id, project dir, set up)."""
+    root = os.path.realpath(plugins_dir)
+    return {os.path.basename(d): mid for mid, d, ok in rows
+            if not ok and os.path.dirname(os.path.realpath(d)) == root}
+
+
+def resume_target(body: Any, waiting: Mapping[str, str], sources: Sequence[S.PluginSource]) -> Optional[Target]:
+    """{"folder": "<name>"}, or {"id"} of a listed plugin whose folder is waiting: set up what is here -- its plan again
+    and the owner's yes; nothing is cloned (owner 2026-12-09: confirming later was missing). None: the normal way."""
+    if not isinstance(body, dict):
+        return None
+    if set(body) == {"folder"}:
+        folder = body["folder"]
+        if not isinstance(folder, str) or folder not in waiting:
+            raise InstallError(404, f"no plugin folder {folder!r} waiting to be set up")
+        src = next((s for s in sources if s.manifest_id == waiting[folder]), None)
+    elif set(body) == {"id"}:
+        src = S.find(sources, body["id"]) if isinstance(body["id"], str) else None
+        folder = next((f for f, mid in waiting.items() if src and mid == src.manifest_id), None)
+        if folder is None:
+            return None
+    else:
+        return None
+    return Target(folder, src.repo if src else "", src, src.setup_args if src else (), resume=True)
 
 
 def target(body: Any, sources: Sequence[S.PluginSource], installed: Set[str], platform: str) -> Target:
@@ -99,8 +128,11 @@ def plan(tg: Target, info: Dict[str, Any]) -> Dict[str, Any]:
         "description": src.description if src else "", "official": bool(src and src.official),
         "setup": ({"command": ["bash", "setup.sh", *tg.setup_args], "cwd": info.get("dir")}
                   if info.get("setup") else None),
+        "start": list(info.get("command") or []),
         "warning": (f"setup.sh comes from {tg.url} and runs with your rights; it may download several GB. "
-                    f"Nothing of it ran yet."),
+                    f"Nothing of it ran yet." if info.get("setup") else
+                    f"It has no setup step; its start command ({' '.join(info.get('command') or [])}) comes from "
+                    f"{tg.url} and runs with your rights whenever its abilities are needed. Nothing of it ran yet."),
     }
 
 

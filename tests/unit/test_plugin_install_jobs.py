@@ -116,14 +116,83 @@ def test_cancel_stops_setup(env):
     assert not J._procs and not (plugins / "demo-plugin" / "late").exists()
 
 
-def test_without_setup_script_it_is_done(env):
-    make, _ = env
+def test_without_setup_script_it_still_waits_for_the_owners_yes(env):
+    """Security review 2026-12-09: a repo without setup.sh went straight to done -- no plan shown, no yes asked --
+    and its start command then ran whenever its ability was needed. Now it waits like any other, its plan names the
+    command, and until the yes the folder is marked not set up (so nothing starts it)."""
+    from installer import plugins as P
+    make, plugins = env
     make()
 
     async def scenario():
         job = await J.start(target())
+        j = await until(job["id"], {"done", "failed", "awaiting_confirmation"})
+        assert j["state"] == "awaiting_confirmation" and j["plan"]["setup"] is None
+        assert "./run.sh" in j["plan"]["warning"]
+        assert not P.is_set_up(plugins / "demo-plugin")
+        await J.confirm(job["id"])
+        return J.public(J.JOBS[job["id"]])
+    assert asyncio.run(scenario())["state"] == "done"
+    assert P.is_set_up(plugins / "demo-plugin")
+
+
+def test_a_declined_plugin_without_setup_stays_not_set_up(env):
+    from installer import plugins as P
+    make, plugins = env
+    make()
+
+    async def scenario():
+        job = await J.start(target())
+        await until(job["id"], {"awaiting_confirmation"})
+        return J.decline(job["id"])
+    assert asyncio.run(scenario())["state"] == "declined"
+    assert not P.is_set_up(plugins / "demo-plugin")
+
+
+def _here(plugins, setup=None):
+    """A folder cloned earlier and not confirmed: as `add` leaves it."""
+    from installer import plugins as P
+    d = plugins / "demo-plugin"
+    d.mkdir(parents=True)
+    (d / "llama-serve.service.json").write_text(json.dumps(MANIFEST))
+    (d / "run.sh").write_text("#!/bin/sh\n")
+    (d / "run.sh").chmod(0o755)
+    if setup is not None:
+        (d / "setup.sh").write_text(setup)
+    P.mark_not_set_up(d)
+    return d
+
+
+def test_a_folder_here_gets_its_plan_again_and_the_yes_runs_its_setup(env, monkeypatch):
+    from installer import plugins as P
+    _, plugins = env
+    monkeypatch.setattr(J, "clone", lambda url, dest: pytest.fail("cloned again"))
+    d = _here(plugins, setup="#!/bin/bash\necho later\ntouch ran\n")
+
+    async def scenario():
+        job = await J.start(I.Target("demo-plugin", "", None, (), resume=True))
+        j = await until(job["id"], {"awaiting_confirmation", "failed"})
+        assert j["state"] == "awaiting_confirmation" and j["plan"]["setup"]["command"] == ["bash", "setup.sh"]
+        assert not (d / "ran").exists()
+        await J.confirm(job["id"])
         return await until(job["id"], {"done", "failed"})
     assert asyncio.run(scenario())["state"] == "done"
+    assert (d / "ran").exists() and P.is_set_up(d)
+
+
+def test_a_folder_here_without_setup_is_started_only_after_the_yes(env):
+    from installer import plugins as P
+    _, plugins = env
+    d = _here(plugins)
+
+    async def scenario():
+        job = await J.start(I.Target("demo-plugin", "", None, (), resume=True))
+        j = await until(job["id"], {"awaiting_confirmation", "failed"})
+        assert "./run.sh" in j["plan"]["warning"] and j["plan"]["start"] == ["./run.sh"]
+        assert not P.is_set_up(d)
+        await J.confirm(job["id"])
+    asyncio.run(scenario())
+    assert P.is_set_up(d)
 
 
 def test_an_invalid_manifest_fails_and_leaves_nothing(env):

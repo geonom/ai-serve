@@ -11,7 +11,7 @@ What changed between releases. What has actually been run on which machine is in
   in the browser, later the dashboard, and puts a small status icon in the menu bar. Unsigned; built for every tag
   and attached to its release.
 - **The benchmark as a plugin** ([ai-serve-benchmark](https://github.com/geonom/ai-serve-benchmark), early alpha):
-  installable by a click under Compute & models → Plugins.
+  installable by a click under Apps & Services → Plugins.
 - **Versions in the dashboard:** ai-serve's release in the side bar, each installed plugin's version in the
   plugin card.
 - **Choosing models after installing a plugin:** the Playground (and the plugin's download list) shows the models

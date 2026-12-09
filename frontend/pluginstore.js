@@ -1,4 +1,4 @@
-// "Plugins" on Compute & models (owner, 2026-12-03, step B3): the plugins ai-serve can install (GET
+// "Plugins" on Apps & Services (owner, 2026-12-03, step B3; moved there 2026-12-08): the plugins ai-serve can install (GET
 // /api/plugins/available), any other by its git URL, and the installs (POST /api/plugins/add -> a job). Before a
 // plugin's setup.sh runs, its plan is shown and waits for "Run setup" -- nothing of the repository ran before. Rules:
 // backend/plugins/install.py. Uses el()/api()/addLog()/tx() from services.js/app.js; names from plugins are set as
@@ -11,7 +11,7 @@ function pluginSize(gb) {
 
 const PLUGIN_STATE = () => ({
     installed: tx('installed'), missing: '', unsupported: tx('not for this system'),
-    not_set_up: tx('downloaded, but its setup did not finish -- delete its folder in plugins/ and install it again'),
+    not_set_up: tx('downloaded, not set up yet'),
     unpublished: tx('not published yet'),
 });
 
@@ -40,7 +40,7 @@ function renderPluginJob(j) {
     const box = el('div', { class: 'ms-row plugin-job' });
     const main = el('div', {});
     const text = {
-        cloning: tx('Cloning and checking …'),
+        cloning: j.mode === 'resume' ? tx('Checking …') : tx('Cloning and checking …'),
         awaiting_confirmation: tx('Ready to set up -- please check:'),
         setting_up: tx('Setting up … this can take a while'),
         done: tx('Installed. It shows up under Apps & Services; its models under Downloads.'),
@@ -53,10 +53,12 @@ function renderPluginJob(j) {
         const facts = [
             [tx('Folder'), plan.folder], [tx('From'), plan.repo],
             [tx('Provides'), (plan.provides || []).join(', ')], [tx('Size'), pluginSize(plan.size_gb)],
-            [tx('Licence'), plan.license], [tx('Will run'), plan.setup ? plan.setup.command.join(' ') : ''],
+            [tx('Licence'), plan.license], [tx('Will run'), plan.setup ? plan.setup.command.join(' ') : (plan.start || []).join(' ')],
         ].filter(([, v]) => v);
         for (const [k, v] of facts) main.append(el('div', { class: 'small' }, el('span', { class: 'muted', text: `${k}: ` }), el('code', { text: v })));
-        main.append(el('div', { class: 'small tone-warn', text: tx('setup.sh comes from this repository and runs with your rights. Nothing of it ran yet.') }));
+        main.append(el('div', { class: 'small tone-warn', text: plan.setup
+            ? tx('setup.sh comes from this repository and runs with your rights. Nothing of it ran yet.')
+            : tx('It has no setup step: its start command comes from this repository and runs with your rights whenever it is needed. Nothing of it ran yet.') }));
     }
     if ((j.state === 'setting_up' || j.state === 'failed') && j.output && j.output.length) {
         main.append(el('pre', { class: 'plugin-output small', text: j.output.slice(-8).join('\n') }));
@@ -64,7 +66,7 @@ function renderPluginJob(j) {
     box.append(main);
     const buttons = el('div', { class: 'plugin-job-actions' });
     if (j.state === 'awaiting_confirmation') {
-        buttons.append(el('button', { class: 'btn btn-primary btn-sm', text: tx('Run setup'), onclick: (e) => { e.target.disabled = true; pluginJobAction(j, 'confirm'); } }),
+        buttons.append(el('button', { class: 'btn btn-primary btn-sm', text: plan.setup ? tx('Run setup') : tx('Allow it to start'), onclick: (e) => { e.target.disabled = true; pluginJobAction(j, 'confirm'); } }),
                        el('button', { class: 'btn btn-secondary btn-sm', text: tx('Not now'), onclick: (e) => { e.target.disabled = true; pluginJobAction(j, 'decline'); } }));
     } else if (j.state === 'setting_up') {
         buttons.append(el('button', { class: 'btn btn-secondary btn-sm', text: tx('Stop'), onclick: (e) => { e.target.disabled = true; pluginJobAction(j, 'cancel'); } }));
@@ -88,6 +90,7 @@ async function fetchPluginStore() {
     const recent = (jobs.jobs || []).filter(j => Date.now() / 1000 - j.updated < 3600 || !['done', 'declined', 'cancelled'].includes(j.state));
     for (const j of recent) rows.push(renderPluginJob(j));
     const busy = new Set(recent.filter(j => !['done', 'failed', 'declined', 'cancelled'].includes(j.state)).map(j => j.folder));
+    const waitingForYes = new Set(recent.filter(j => j.state === 'awaiting_confirmation').map(j => j.folder));
     const states = PLUGIN_STATE();
     const missing = avail.plugins.filter(p => p.state !== 'installed');
     const installed = avail.plugins.filter(p => p.state === 'installed');
@@ -99,10 +102,16 @@ async function fetchPluginStore() {
         el('span', { class: 'muted', text: '  ' + tx('{n} installed', { n: installed.length }) })));
     showPluginsNote(installable.length);
     for (const p of missing) {
-        const meta = [p.capabilities.join(', '), pluginSize(p.size_gb), p.license, p.official ? '' : tx('your entry')].filter(Boolean).join(' · ');
-        const btn = p.state === 'missing' && !busy.has(p.id)
-            ? el('button', { class: 'btn btn-primary', text: tx('Install'), onclick: (e) => { e.target.disabled = true; pluginAdd({ id: p.id }, p.name); } })
-            : el('span', { class: 'muted small', text: busy.has(p.id) ? tx('installing …') : states[p.state] });
+        const meta = [p.capabilities.join(', '), pluginSize(p.size_gb), p.license, p.official ? '' : (p.id ? tx('your entry') : tx('added by URL'))].filter(Boolean).join(' · ');
+        const key = p.folder || p.id;
+        // not set up: a folder here waits for the yes -- its plan again, nothing is cloned (owner 2026-12-09)
+        const btn = busy.has(key) ? el('span', { class: 'muted small', text: waitingForYes.has(key) ? tx('waiting for your yes, above') : tx('installing …') })
+            : p.state === 'missing'
+                ? el('button', { class: 'btn btn-primary', text: tx('Install'), onclick: (e) => { e.target.disabled = true; pluginAdd({ id: p.id }, p.name); } })
+                : p.state === 'not_set_up' && p.folder
+                    ? el('div', { class: 'plugin-job-actions' }, el('span', { class: 'muted small', text: states[p.state] }),
+                         el('button', { class: 'btn btn-primary', text: tx('Set up …'), onclick: (e) => { e.target.disabled = true; pluginAdd(p.id ? { id: p.id } : { folder: p.folder }, p.name); } }))
+                    : el('span', { class: 'muted small', text: states[p.state] });
         // what it does in plain words, what it does on this kind of machine, its models' licences (owner's Mac test)
         rows.push(el('div', { class: 'ms-row plugin-missing' },
             el('div', {}, el('strong', { text: tx(p.name) }), el('span', { class: 'muted', text: `  ${meta}` }),

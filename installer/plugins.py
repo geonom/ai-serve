@@ -54,7 +54,9 @@ NOT_SET_UP = ".ai-serve-not-set-up"
 
 
 def mark_not_set_up(folder: Path) -> None:
-    (Path(folder) / NOT_SET_UP).write_text("setup.sh hasn't run through yet -- run it (bash setup.sh) or delete this folder\n")
+    (Path(folder) / NOT_SET_UP).write_text("not confirmed, or its setup.sh hasn't run through -- ai-serve doesn't "
+                                           "start it. Set it up in the dashboard (Apps & Services, Plugins: "
+                                           "Set up ...), or delete this folder\n")
 
 
 def mark_set_up(folder: Path) -> None:
@@ -81,8 +83,9 @@ def add(url: str, plugins_dir: Path, name: Optional[str] = None,
     except PluginError:
         shutil.rmtree(dest, ignore_errors=True)
         raise
-    if info.get("setup"):
-        mark_not_set_up(dest)
+    # until the owner's yes, also without setup.sh: its start command is code from the internet too (security review
+    # 2026-12-09) -- a folder marked so is never started (registry.ensure_running, services' start, autostart)
+    mark_not_set_up(dest)
     return info
 
 

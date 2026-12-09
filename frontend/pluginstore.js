@@ -59,6 +59,7 @@ function renderPluginJob(j) {
         main.append(el('div', { class: 'small tone-warn', text: plan.setup
             ? tx('setup.sh comes from this repository and runs with your rights. Nothing of it ran yet.')
             : tx('It has no setup step: its start command comes from this repository and runs with your rights whenever it is needed. Nothing of it ran yet.') }));
+        main.append(el('div', { class: 'small tone-warn', text: tx('Once installed, it can reach everything your account can: look at the repository first, or have an assistant such as Claude review it.') }));
     }
     if ((j.state === 'setting_up' || j.state === 'failed') && j.output && j.output.length) {
         main.append(el('pre', { class: 'plugin-output small', text: j.output.slice(-8).join('\n') }));

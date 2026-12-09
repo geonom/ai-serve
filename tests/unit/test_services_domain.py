@@ -450,6 +450,13 @@ class TestChildEnvironment:
         monkeypatch.setattr(domain, "OWN_SECRETS", domain.OWN_SECRETS | {"MY_OTHER_TOKEN"})
         assert "MY_OTHER_TOKEN" not in child_environment({**self.BASE, "MY_OTHER_TOKEN": "secret9"}, {})
 
+    def test_github_tokens_are_not_inherited(self):
+        """Security review 2026-12-09: a plugin's code comes from the internet; with the owner's GitHub token it could
+        write to their repositories. No plugin needs one (the HF token stays: stt-serve reads it, documented)."""
+        env = child_environment({**self.BASE, "GITHUB_TOKEN": "ghp_x", "GH_TOKEN": "gho_x"}, {})
+        assert "GITHUB_TOKEN" not in env and "GH_TOKEN" not in env
+        assert env["HF_TOKEN"] == "hf_x"
+
     def test_our_python_environment_is_not_inherited(self):
         env = child_environment(self.BASE, {})
         assert "PYTHONPATH" not in env and "VIRTUAL_ENV" not in env

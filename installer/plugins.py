@@ -15,8 +15,11 @@ import subprocess
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
-_HTTPS = re.compile(r"^https://[A-Za-z0-9.-]+(:\d{1,5})?(/[A-Za-z0-9._~%+-]+)+/?$")
-_SSH = re.compile(r"^(ssh://)?[A-Za-z0-9._-]+@[A-Za-z0-9.-]+[:/][A-Za-z0-9._~/+-]+$")
+# host and user start with a letter or digit: one starting with "-" could read as an option to ssh/git
+# (`git@-oProxyCommand…`; security review 2026-12-09 -- modern git refuses those itself, this doesn't rely on it)
+_HOST = r"[A-Za-z0-9][A-Za-z0-9.-]*"
+_HTTPS = re.compile(r"^https://" + _HOST + r"(:\d{1,5})?(/[A-Za-z0-9._~%+-]+)+/?$")
+_SSH = re.compile(r"^(ssh://)?[A-Za-z0-9][A-Za-z0-9._-]*@" + _HOST + r"[:/][A-Za-z0-9._~/+-]+$")
 _NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 
 

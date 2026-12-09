@@ -94,3 +94,19 @@ def test_the_token_stays_on_huggingface(monkeypatch):
     new = hf_download._NoAuthOnRedirect().redirect_request(req, None, 302, "Found", {}, "https://cdn-lfs.hf.co/x")
     assert new.get_header("Authorization") is None and not new.unredirected_hdrs.get("Authorization")
     assert "Authorization" not in hf_download._headers("https://cdn-lfs.hf.co/x")
+
+
+def test_the_token_is_never_sent_over_plain_http(monkeypatch):
+    """Security review 2026-12-09: a redirect to http://huggingface.co (plain HTTP, readable on the way) kept the
+    token. Only https://huggingface.co gets it -- for the first request and after a redirect."""
+    monkeypatch.setenv("HF_TOKEN", "hf_secret")
+    assert "Authorization" not in hf_download._headers("http://huggingface.co/a/b/resolve/main/x.gguf")
+    assert "Authorization" not in hf_download._headers("https://huggingface.co:8443/a/b/resolve/main/x.gguf")
+    url = "https://huggingface.co/a/b/resolve/main/x.gguf"
+    req = urllib.request.Request(url, headers=hf_download._headers(url))
+    for target in ("http://huggingface.co/a/b/resolve/main/x.gguf", "http://huggingface.co:443/x"):
+        new = hf_download._NoAuthOnRedirect().redirect_request(req, None, 302, "Found", {}, target)
+        assert new.get_header("Authorization") is None and not new.unredirected_hdrs.get("Authorization"), target
+    kept = hf_download._NoAuthOnRedirect().redirect_request(req, None, 302, "Found", {},
+                                                            "https://huggingface.co/a/b/resolve/v2/x.gguf")
+    assert kept.get_header("Authorization") == "Bearer hf_secret"

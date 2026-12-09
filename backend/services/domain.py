@@ -707,7 +707,10 @@ def open_target(m: ServiceManifest, port: int) -> Dict[str, Any]:
 # This backend's own secrets and its Python environment must not leak into the apps it starts: the
 # secrets are none of their business, and PYTHONPATH/VIRTUAL_ENV pointing at this repo
 # would shadow their own packages (StoryApp has a `backend` package too).
-OWN_SECRETS = {"LLAMA_SERVE_API_KEY"}   # an installation's own additions may name more
+OWN_SECRETS = {"LLAMA_SERVE_API_KEY",   # an installation's own additions may name more
+               # no app or plugin needs the owner's GitHub token -- with it, code from the internet could write to
+               # their repositories (security review 2026-12-09); installer/download.py reads it in the gateway only
+               "GITHUB_TOKEN", "GH_TOKEN"}
 _OWN_PYTHON = frozenset({"PYTHONPATH", "VIRTUAL_ENV", "VIRTUAL_ENV_PROMPT", "PYTHONHOME",
                          # names a package of the caller's environment: in an app's venv without hf_transfer,
                          # huggingface_hub refuses every download (2026-12-03); a manifest may set it again

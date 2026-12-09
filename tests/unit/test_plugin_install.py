@@ -143,3 +143,13 @@ class TestSettingUpAFolderThatIsHere:
         with pytest.raises(I.InstallError) as e:
             I.resume_target({"folder": folder}, {"added-by-url": "kokoro"}, [self.SRC])
         assert e.value.status == 404
+
+
+def test_the_plan_recommends_checking_the_repository_first():
+    """Owner 2026-12-09: once installed, a plugin can reach whatever the owner's account can -- the protection is the
+    owner's look at it beforehand; recommend that (or having an assistant such as Claude review it), with and
+    without setup.sh."""
+    src = S.PluginSource(id="x", name="X", repo="https://example.org/me/x", manifest_id="x", capabilities=("tts",))
+    for setup in (True, False):
+        w = I.plan(I.Target("x", src.repo, None, ()), {"dir": "/p/x", "setup": setup, "command": ["./run.sh"]})["warning"]
+        assert "everything your account can" in w and "Claude" in w, w

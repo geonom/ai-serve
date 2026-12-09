@@ -370,7 +370,9 @@ is installed). An entry can't replace an official one. A plugin doesn't need an 
 a job: `cloning` -> `awaiting_confirmation` with a `plan` (folder, repository, what it provides, size, licence, the
 exact setup command) -> `POST /api/plugins/add/{job}/confirm` runs its `setup.sh` (`setting_up`, its output in
 `logs/plugin-setup-<folder>.log` and in the job's `output`) -> `done` / `failed`. `.../decline` stops before the
-setup, `.../cancel` stops a running setup. **Nothing of the cloned repository runs before you confirm** -- the plan
+setup, `.../cancel` stops a running setup. **Nothing of the cloned repository runs before you confirm** -- but once
+it runs, a plugin can reach everything your account can (files, tokens such as `HF_TOKEN`, the network): look at
+its repository before the yes, or have an assistant such as Claude review it. The plan
 is read from the list entry and the manifest. Nothing is deleted automatically: a declined, cancelled or failed
 install keeps its folder (`PLUGINS_DIR`, default: the `plugins` folder of `SERVICE_ROOTS`). A repository without
 `setup.sh` waits for your yes too -- its plan names the start command, which would otherwise run whenever its

@@ -3,6 +3,13 @@
 const BASE_URL = window.location.origin;
 
 // Global States
+// Text from outside (file names, paths, a plugin's answers) into HTML: escaped for text and attribute values. A value
+// never goes into an inline handler as code -- it goes into a data- attribute the handler reads (security review
+// 2026-12-09; tests/unit/test_dashboard_escaping.py).
+function escHtml(v) {
+    return v === null || v === undefined ? '' : String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 let activeTab = 'overview';
 let ttsMode = 'design';
 let currentTheme = 'light';
@@ -363,13 +370,13 @@ async function loadModels() {
 
         // Populate model launch select
         UI.modelSelect.innerHTML = data.models.length
-            ? data.models.map(m => `<option value="${m.path}">${m.name}${modelBadges(m)}</option>`).join('')
+            ? data.models.map(m => `<option value="${escHtml(m.path)}">${escHtml(m.name)}${modelBadges(m)}</option>`).join('')
             : '<option value="" disabled>No models found</option>';
 
         // Populate vision modules
         if (data.vision_modules && data.vision_modules.length > 0) {
             UI.visionGroup.style.display = 'block';
-            UI.mmprojSelect.innerHTML = data.vision_modules.map(m => `<option value="${m.path}">${m.name}</option>`).join('');
+            UI.mmprojSelect.innerHTML = data.vision_modules.map(m => `<option value="${escHtml(m.path)}">${escHtml(m.name)}</option>`).join('');
             autoMatchVisionModule();
         } else {
             UI.visionGroup.style.display = 'none';
@@ -379,7 +386,7 @@ async function loadModels() {
         if (data.draft_modules) data.draft_modules.sort((a, b) => a.name.localeCompare(b.name, undefined, {sensitivity: 'base'}));
         if (data.draft_modules && data.draft_modules.length > 0) {
             UI.mtpGroup.style.display = 'block';
-            UI.mtpSelect.innerHTML = data.draft_modules.map(m => `<option value="${m.path}">${m.name}</option>`).join('');
+            UI.mtpSelect.innerHTML = data.draft_modules.map(m => `<option value="${escHtml(m.path)}">${escHtml(m.name)}</option>`).join('');
             autoMatchDraftModule();
         } else {
             UI.mtpGroup.style.display = 'none';
@@ -689,7 +696,7 @@ function renderGPUContainer(gpus) {
     }).join('');
 
     // Sync gpu selector lists
-    const optionsHtml = gpus.map(g => `<option value="${g.index}">GPU ${g.index}: ${g.name}</option>`).join('');
+    const optionsHtml = gpus.map(g => `<option value="${g.index}">GPU ${g.index}: ${escHtml(g.name)}</option>`).join('');
     
     // Save selections
     const prevGpuVal = UI.gpuSelect.value;
@@ -702,7 +709,7 @@ function renderGPUContainer(gpus) {
     // enrolled devices (a Mac, ...): the model runs there instead (/api/start `device`, owner 2026-12-03)
     for (const d of startDevices) {
         const o = document.createElement('option');
-        o.value = `device:${d.id}`;
+        o.value = `device:${escHtml(d.id)}`;
         o.textContent = tx('Device: {name}', { name: d.id });
         UI.gpuSelect.appendChild(o);
     }
@@ -732,7 +739,7 @@ function renderInstancesList(instances) {
                 <span class="badge ${statusClass} status-chip">
                     ${statusLabel}
                 </span>
-                <div class="model-name">${inst.model.split('/').pop()}</div>
+                <div class="model-name">${escHtml(inst.model.split('/').pop())}</div>
                 <div class="details">
                     ${inst.port !== null && inst.port !== undefined ? `<div>Port: <span class="badge-port">${inst.port}</span></div>` : ''}
                     <div>PID: ${inst.pid || '-'}</div>
@@ -757,7 +764,7 @@ function renderInstancesList(instances) {
                 <button class="btn btn-danger btn-full" style="margin-top: 1rem; padding: 0.4rem 0.8rem; font-size: 0.8rem;" disabled title="Can't unload while ${!inst.ready ? 'still loading' : 'generating'} — wait for it to finish, or let the keep-alive timeout unload it automatically.">
                     Stop & Unload
                 </button>` : `
-                <button class="btn btn-danger btn-full" style="margin-top: 1rem; padding: 0.4rem 0.8rem; font-size: 0.8rem;" onclick="unloadTtsEngine('${inst.unload_endpoint}')">
+                <button class="btn btn-danger btn-full" style="margin-top: 1rem; padding: 0.4rem 0.8rem; font-size: 0.8rem;" data-endpoint="${escHtml(inst.unload_endpoint)}" onclick="unloadTtsEngine(this.dataset.endpoint)">
                     Stop & Unload
                 </button>`
                 ) : '')}
@@ -778,7 +785,7 @@ function renderInstancesList(instances) {
             gatewayList.innerHTML = instances.map(inst => `
                 <div style="background: rgba(148, 163, 184, 0.08); border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem; display: flex; flex-direction: column; gap: 0.25rem;">
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
-                        <span style="font-size: 0.8rem; font-weight: 600; word-break: break-all; color: var(--text-main); line-height: 1.2;">${inst.model.split('/').pop()}</span>
+                        <span style="font-size: 0.8rem; font-weight: 600; word-break: break-all; color: var(--text-main); line-height: 1.2;">${escHtml(inst.model.split('/').pop())}</span>
                         <span class="badge ${!inst.ready ? 'omitted' : (inst.generating ? 'badge-generating' : 'success')}" style="font-size: 0.65rem; padding: 0.1rem 0.35rem; flex-shrink: 0;">
                             ${!inst.ready ? 'Starting' : (inst.generating ? 'Generating' : 'Ready')}
                         </span>
@@ -1753,7 +1760,7 @@ function renderAPIExplorer() {
         <div style="grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.5rem; padding-bottom: 0.85rem; margin-bottom: 0.5rem; border-bottom: 1px solid var(--border);">
             ${categories
                 .filter(cat => endpoints.some(ep => ep.category === cat.key))
-                .map(cat => `<button type="button" class="btn btn-secondary" style="padding:0.35rem 0.75rem;font-size:0.78rem;" onclick="document.getElementById('api-cat-${cat.key}').scrollIntoView({behavior:'smooth',block:'start'})">${cat.title}</button>`)
+                .map(cat => `<button type="button" class="btn btn-secondary" style="padding:0.35rem 0.75rem;font-size:0.78rem;" data-cat="${escHtml(cat.key)}" onclick="document.getElementById('api-cat-' + this.dataset.cat).scrollIntoView({behavior:'smooth',block:'start'})">${escHtml(cat.title)}</button>`)
                 .join('')}
         </div>
     `;
@@ -1768,7 +1775,7 @@ function renderAPIExplorer() {
                     <h3 style="margin: 0; font-size: 1.1rem; color: var(--text-primary);">${cat.title}</h3>
                     <span style="font-size: 0.85rem; color: var(--text-muted);">${cat.desc}</span>
                 </div>
-                <button type="button" class="btn btn-secondary" onclick="copySectionApiDocs('${cat.key}')" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;">📋 Copy ${cat.key.toUpperCase()} API Specs</button>
+                <button type="button" class="btn btn-secondary" data-cat="${escHtml(cat.key)}" onclick="copySectionApiDocs(this.dataset.cat)" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;">📋 Copy ${cat.key.toUpperCase()} API Specs</button>
             </div>
         `;
 
@@ -1810,7 +1817,7 @@ function renderAPIExplorer() {
                     ` : ''}
 
                     <div class="api-actions">
-                        <button class="btn-copy" onclick="copyToClipboard('${ep.curl.replace(/'/g, "\\'").replace(/"/g, '&quot;')}')">Copy cURL</button>
+                        <button class="btn-copy" data-curl="${escHtml(ep.curl)}" onclick="copyToClipboard(this.dataset.curl)">Copy cURL</button>
                     </div>
                 </div>
             `;

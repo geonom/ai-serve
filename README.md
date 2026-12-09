@@ -116,7 +116,9 @@ the Playground page that needs it, or at the terminal -- any other plugin too, b
 ./ai-serve plugin list
 ```
 
-A plugin is someone else's code: its manifest is checked, and its `setup.sh` runs only after you confirm. Models a
+A plugin is someone else's code: its manifest is checked, and nothing of it runs before you confirm. Once it runs, it
+can reach everything your account can (files, tokens, the network) -- look at its repository first, or have an
+assistant such as Claude review it. Models a
 plugin offers but that aren't installed yet can be downloaded from the Playground or the dashboard (*Compute & models
 → Downloads*). Installed before 2026-12-03, when the plugins still came
 bundled under `plugins/`? After `git pull` their code is gone but their environments and models are still there --

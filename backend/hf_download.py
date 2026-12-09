@@ -27,16 +27,26 @@ UA = "ai-serve"
 def _headers(url: str) -> Dict[str, str]:
     h = {"User-Agent": UA}
     token = os.environ.get("HF_TOKEN", "").strip()
-    if token and urllib.parse.urlsplit(url).hostname == "huggingface.co":
+    if token and _token_may_go_to(url):
         h["Authorization"] = f"Bearer {token}"
     return h
+
+
+def _token_may_go_to(url: str) -> bool:
+    """Only to https://huggingface.co -- never over plain HTTP (security review 2026-12-09), never to its CDN."""
+    u = urllib.parse.urlsplit(url)
+    try:
+        port = u.port
+    except ValueError:
+        return False
+    return u.scheme == "https" and u.hostname == "huggingface.co" and port in (None, 443)
 
 
 class _NoAuthOnRedirect(urllib.request.HTTPRedirectHandler):
     """Hugging Face redirects file downloads to its CDN -- the token must not travel along."""
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         new = super().redirect_request(req, fp, code, msg, headers, newurl)
-        if new is not None and urllib.parse.urlsplit(newurl).hostname != "huggingface.co":
+        if new is not None and not _token_may_go_to(newurl):
             new.headers.pop("Authorization", None)
             new.unredirected_hdrs.pop("Authorization", None)
         return new

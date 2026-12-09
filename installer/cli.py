@@ -323,6 +323,8 @@ def plugin_add(url: str, name: Optional[str], yes: bool) -> None:
     info = P.add(url, HERE / "plugins", name)
     print(f"\n{info['name']} ({info['id']}) in {info['dir']}\n  Port {info['port']}, started with {' '.join(info['command'])}"
           f"\n  Provides: {', '.join(info['provides']) or '-- (an app)'}")
+    print("\n  Once installed, it can reach everything your account can: look at the repository first, or have an "
+          "assistant such as Claude review it.")
     if info["setup"]:
         print("\n  setup.sh sets up its environment -- that is code from the internet; looking at it first is a good idea.")
         if yes or ask("  Run setup.sh now?"):

@@ -118,6 +118,12 @@ def target(body: Any, sources: Sequence[S.PluginSource], installed: Set[str], pl
     return Target(src.id, src.repo, src, src.setup_args)
 
 
+# Owner 2026-12-09: an installed plugin can reach everything the owner's account can (files, tokens, network) -- the
+# protection is a look at it before the yes, so the plan recommends one.
+REVIEW_HINT = (" Once installed, it can reach everything your account can: look at the repository first, or have an "
+               "assistant such as Claude review it.")
+
+
 def plan(tg: Target, info: Dict[str, Any]) -> Dict[str, Any]:
     """What the owner is asked about -- from data only (installer.plugins.describe() reads the manifest)."""
     src = tg.source
@@ -132,7 +138,8 @@ def plan(tg: Target, info: Dict[str, Any]) -> Dict[str, Any]:
         "warning": (f"setup.sh comes from {tg.url} and runs with your rights; it may download several GB. "
                     f"Nothing of it ran yet." if info.get("setup") else
                     f"It has no setup step; its start command ({' '.join(info.get('command') or [])}) comes from "
-                    f"{tg.url} and runs with your rights whenever its abilities are needed. Nothing of it ran yet."),
+                    f"{tg.url} and runs with your rights whenever its abilities are needed. Nothing of it ran yet.")
+                   + REVIEW_HINT,
     }
 
 

@@ -57,6 +57,7 @@ I18N.add({
     "The figures below are from before.": "Die Zahlen unten sind von vorher.",
     "downloaded, not set up yet": "heruntergeladen, noch nicht eingerichtet",
     "Set up …": "Einrichten …",
+    "Once installed, it can reach everything your account can: look at the repository first, or have an assistant such as Claude review it.": "Einmal installiert, kann es auf alles zugreifen, worauf dein Konto Zugriff hat: Sieh dir das Repository vorher an oder lass es von einem Assistenten wie Claude prüfen.",
     "waiting for your yes, above": "wartet oben auf dein Ja",
     "Checking …": "Wird geprüft …",
     "Allow it to start": "Start erlauben",

@@ -23,6 +23,17 @@ def test_refused_urls(url):
         p.check_url(url)
 
 
+@pytest.mark.parametrize("url", ["git@-oProxyCommand:owner/repo", "ssh://git@-host/owner/repo", "ssh://-git@host/o/r",
+                                 "git@.host:owner/repo", "https://-host.example/owner/repo",
+                                 "https://.host.example/owner/repo"])
+def test_a_host_or_user_that_could_read_as_an_option_is_refused(url):
+    """Security review 2026-12-09: the host (and user) parts may start with "-" -- `git@-oProxyCommand…` would be an
+    ssh option. Modern git refuses such hosts itself; the check no longer relies on that: host and user start with a
+    letter or digit."""
+    with pytest.raises(p.PluginError):
+        p.check_url(url)
+
+
 def test_names():
     assert p.name_for("https://github.com/someone/My-Plugin.git") == "my-plugin"
     assert p.name_for("git@github.com:someone/repo.git", name="other") == "other"

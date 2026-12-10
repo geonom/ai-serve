@@ -5,7 +5,9 @@ Uses the GPU: a chat answer, an image, a layout image, speech, a read document. 
     python3 scripts/help_screenshots.py [tab ...]
 Neutral example content only -- these pictures are part of the app. The owner's own gallery and comparison
 history must never end up in them (found 2026-10-20: the first run showed both), so those lists are filtered in
-the browser to entries whose prompt is in EXAMPLE_PROMPTS.
+the browser to entries whose prompt is in EXAMPLE_PROMPTS. Models an installation keeps to itself are left out of
+every model list by naming them at the call (HELP_HIDE="id1,id2"); none is named here. Take them from the public
+Playground (no private additions) with a data folder of its own: PLAYGROUND_URL points at it.
 """
 import io
 import os
@@ -20,6 +22,8 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "static", "help")
 VIEWPORT = {"width": 1440, "height": 900}
 WIDTH = 1200   # stored width
 EXAMPLE_PROMPTS = ("a red fox", "a cozy bakery storefront")   # lowercase prefixes of prompts that may be shown
+HIDE = {x.strip().lower() for x in os.environ.get("HELP_HIDE", "").split(",") if x.strip()}
+COMPARE_MODELS = ("z-image-turbo", "moss-turbo-4-bf16", "iris-turbo")     # the example comparison, if there is none yet
 
 
 def _example(entry) -> bool:
@@ -35,6 +39,20 @@ def only_examples(route):
     for key in ("images", "comparisons"):
         if isinstance(data.get(key), list):
             data[key] = [e for e in data[key] if _example(e)]
+    route.fulfill(response=resp, json=data)
+
+
+def hide_models(route):
+    """The gateway's model catalogs without the models named in HELP_HIDE."""
+    resp = route.fetch()
+    try:
+        data = resp.json()
+    except Exception:
+        return route.fulfill(response=resp)
+    for key in ("data", "models"):
+        if isinstance(data.get(key), list):
+            data[key] = [m for m in data[key] if not any(h in str(m.get("id", "")).lower() or h in str(m.get("name", "")).lower()
+                                                        for h in HIDE)]
     route.fulfill(response=resp, json=data)
 
 
@@ -87,7 +105,7 @@ def shoot(page, tab):
         page.wait_for_function("document.querySelectorAll('#ov-cards .ov-card').length > 0", timeout=120_000)
         page.wait_for_timeout(500)
     elif tab == "gateway":
-        page.fill("#chat-user-input", "Erklär in drei kurzen Sätzen, warum der Himmel blau ist.")
+        page.fill("#chat-user-input", "Explain in three short sentences why the sky is blue.")
         page.click("#chat-send-btn")
         page.wait_for_function("document.querySelectorAll('#chat-messages .chat-message, #chat-messages .message').length >= 2"
                                " && !document.getElementById('chat-send-btn').disabled", timeout=300_000)
@@ -96,12 +114,12 @@ def shoot(page, tab):
         page.wait_for_function("document.getElementById('emb-model').options.length > 0", timeout=60_000)
         page.click("#emb-run")
         page.click("#rr-run")
-        page.wait_for_function("/Fertig/.test(document.getElementById('emb-status').textContent)"
-                               " && /Fertig/.test(document.getElementById('rr-status').textContent)", timeout=300_000)
+        page.wait_for_function("/Fertig|Done/.test(document.getElementById('emb-status').textContent)"
+                               " && /Fertig|Done/.test(document.getElementById('rr-status').textContent)", timeout=300_000)
     elif tab == "docs":
         page.set_input_files("#ocr-file", sample_document())
         page.click("#ocr-run-btn")
-        page.wait_for_function("/Fertig|Fehlgeschlagen/.test(document.getElementById('ocr-status').textContent)", timeout=600_000)
+        page.wait_for_function("/Fertig|Fehlgeschlagen|Done|Failed/.test(document.getElementById('ocr-status').textContent)", timeout=600_000)
     elif tab == "image-gen":
         page.fill("#comfy-prompt", "a red fox sitting in fresh snow at golden hour, soft light, photograph")
         page.click("#comfy-generate-btn")
@@ -122,9 +140,18 @@ def shoot(page, tab):
         }""")
         page.select_option("#lay-variant", "moss-turbo-4-bf16")
         page.click("#lay-run-btn")
-        page.wait_for_function("/fertig|Fertig|Fehl/.test(document.getElementById('lay-status').textContent)", timeout=900_000)
+        page.wait_for_function("/fertig|Fertig|Fehl|done|Done|fail/i.test(document.getElementById('lay-status').textContent)", timeout=900_000)
         page.wait_for_timeout(1000)
     elif tab == "compare":
+        page.wait_for_timeout(3000)
+        if not page.locator("#cmp-history >> text=fox").count():     # a fresh data folder: make the example comparison
+            page.fill("#cmp-prompt", "a red fox in fresh snow, golden hour, photograph")
+            page.evaluate("ids => document.querySelectorAll('#cmp-models input').forEach(i => {"
+                          " if (i.checked !== ids.includes(i.value)) i.click(); })", list(COMPARE_MODELS))
+            page.click("#cmp-run")
+            page.wait_for_function("!document.getElementById('cmp-run').disabled"
+                                   " && document.querySelectorAll('#cmp-history button, #cmp-history a, #cmp-history .cmp-past').length > 0",
+                                   timeout=1_800_000)
         page.wait_for_selector("#cmp-history button, #cmp-history a, #cmp-history .cmp-past", timeout=30_000)
         page.click("#cmp-history >> text=fox", timeout=10_000)
         page.wait_for_timeout(3000)
@@ -132,9 +159,9 @@ def shoot(page, tab):
         page.wait_for_timeout(4000)
     elif tab == "speech":
         page.wait_for_function("document.getElementById('tts-form').children.length > 2", timeout=120_000)
-        page.fill("#tts-text", "Guten Morgen! Heute probieren wir aus, wie verschiedene Stimmen klingen.")
+        page.fill("#tts-text", "Good morning! Today we try out how different voices sound.")
         page.click("#tts-generate-btn")
-        page.wait_for_function("/Fertig|Fehlgeschlagen/.test(document.getElementById('tts-status').textContent)", timeout=600_000)
+        page.wait_for_function("/Fertig|Fehlgeschlagen|Done|Failed/.test(document.getElementById('tts-status').textContent)", timeout=600_000)
     save(page, tab)
 
 
@@ -142,14 +169,17 @@ def main(tabs):
     os.makedirs(OUT, exist_ok=True)
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        page = browser.new_page(viewport=VIEWPORT, device_scale_factor=1)
+        page = browser.new_page(viewport=VIEWPORT, device_scale_factor=1, locale="en-US")
+        if HIDE:
+            for pattern in ("**/v1/images/models**", "**/v1/llm/models**", "**/v1/video/models**", "**/v1/audio/models**"):
+                page.route(pattern, hide_models)
         page.route("**/sw/gallery", only_examples)
         page.route("**/sw/gallery?*", only_examples)
         page.route("**/sw/compare", only_examples)
         page.add_init_script("localStorage.setItem('spielwiese-help-seen', JSON.stringify("
                              "['overview','gateway','texts','docs','image-gen','layout','compare','mine','speech']));"
                              "localStorage.setItem('spielwiese-theme', 'light');")
-        page.goto(BASE)
+        page.goto(BASE + ("&" if "?" in BASE else "?") + "lang=en")     # English, the source language
         page.wait_for_timeout(2500)
         for tab in tabs:
             try:

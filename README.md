@@ -150,7 +150,7 @@ llama-server standing in, not with Ollama or LM Studio themselves). Any other pl
 
 ## Good to know
 
-- **Alpha.** Developed and used daily on Linux with NVIDIA graphics cards; run on one Apple Silicon Mac. AMD,
+- **Beta.** Developed and used daily on Linux with NVIDIA graphics cards; run on one Apple Silicon Mac. AMD,
   Vulkan-only and CPU-only machines are meant to work but haven't been tried; Windows is not supported. What exactly
   has been tried where: [docs/status.md](docs/status.md).
 - **A vibe coding project.** Built largely with AI-assisted coding, for my own machines first. It has a sizeable test

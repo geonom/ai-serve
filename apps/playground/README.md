@@ -62,6 +62,6 @@ description the video model works well with.
   dashboard. It passes on only the calls its pages need (using models, downloading missing ones) -- never starting
   or stopping services or changing ai-serve's settings; installing a plugin only for the owner, on this machine or
   their own devices.
-- Part of ai-serve's alpha: see its [status](https://github.com/geonom/ai-serve/blob/main/docs/status.md).
+- Part of ai-serve's beta: see its [status](https://github.com/geonom/ai-serve/blob/main/docs/status.md).
 
 License: AGPL-3.0, like ai-serve.

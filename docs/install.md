@@ -27,7 +27,7 @@ Everything lives in `~/Library/Application Support/ai-serve` (log: `logs/app.log
 download from Hugging Face or for torch (`cache/` there) -- deleting that folder removes all of it. Plugins are
 fetched with git: when macOS offers the "command line developer tools", say yes. Run on one Apple Silicon Mac
 (24 GB, macOS 26) from v0.3.0-alpha.2 to alpha.5: setup, menu bar icon, pausing and quitting, opening it again, an
-update over an older version. Not tried yet: the offer to move itself to Applications.
+update over an older version; v0.3.0-alpha.11 ran there too (2026-12-10). Not tried yet: the offer to move itself to Applications.
 
 ## With a terminal (Linux, or a Mac)
 

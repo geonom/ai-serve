@@ -481,7 +481,6 @@
         "type": "null"
        }
       ],
-      "default": 300,
       "title": "Keep Alive"
      },
      "max_tokens": {
@@ -853,7 +852,6 @@
         "type": "null"
        }
       ],
-      "default": 300,
       "title": "Keep Alive"
      },
      "model": {
@@ -1275,7 +1273,6 @@
         "type": "null"
        }
       ],
-      "default": 300,
       "title": "Keep Alive"
      },
      "model": {
@@ -1453,7 +1450,6 @@
         "type": "null"
        }
       ],
-      "default": 300,
       "title": "Keep Alive"
      },
      "model": {

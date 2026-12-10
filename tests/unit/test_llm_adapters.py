@@ -182,3 +182,28 @@ def test_model_headers_are_read_once_per_file_state(tmp_path, monkeypatch):
     os.utime(model, (1, 1))                                                    # the file changed: read again
     A.offers_for([(str(model), "qwen35")], ["/l"])
     assert len(reads) == 2
+
+
+def test_several_adapters_go_to_llama_server_as_one_comma_list():
+    """llama.cpp b13004: a repeated --lora keeps only the last one ("use comma-separated values instead"). With the
+    Hermes and the super adapter for Qwen3.8 only super was loaded, and the request's lora id 0 meant super
+    (2026-12-10). One --lora with a comma list works in b12818 and b13004."""
+    from types import SimpleNamespace as A
+    from backend.llm_adapters import lora_flags
+    a, b = A(path="/l/hermes.gguf", name="hermes"), A(path="/l/super.gguf", name="super")
+    assert lora_flags([a, b]) == ["--lora", "/l/hermes.gguf,/l/super.gguf", "--lora-init-without-apply"]
+    assert lora_flags([]) == []
+    with pytest.raises(ValueError):
+        lora_flags([A(path="/l/a,b.gguf", name="x")])     # would split into two paths
+
+
+def test_a_load_brings_only_the_adapter_the_request_names():
+    """Owner 2026-12-10: all fitting adapters with the model didn't fit -- Qwen3.8-27B Q4 at 64k context plus the
+    Hermes (0.3 GB) and super (1 GB) adapters ran the RTX 3090 out of memory, llama-server crashed on every load.
+    Now a load brings the named adapter only (none for a plain request); another adapter later means a reload."""
+    from types import SimpleNamespace as A
+    from backend.llm_adapters import to_load
+    h, s = A(path="/l/h.gguf", name="hermes"), A(path="/l/s.gguf", name="super")
+    assert to_load([h, s], "hermes") == [h]
+    assert to_load([h, s], "super") == [s]
+    assert to_load([h, s], None) == []

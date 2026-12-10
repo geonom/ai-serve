@@ -27,7 +27,7 @@ STREAM_TIMEOUT_S = 300.0      # between two pieces of a stream
 
 class _Load(BaseModel):
     gpu_id: GpuRef = None
-    keep_alive: Optional[int] = 300
+    keep_alive: Optional[int] = None   # None: a longer time already set stays
     ctx_size: Optional[int] = None
     parallel: Optional[int] = None
     mtp: Optional[bool] = None
@@ -70,7 +70,7 @@ async def _relay(request: Request, path: str, fmt: str, counting: bool = False):
     if found is not None:
         raise HTTPException(status_code=400, detail=f"{found[1]['id']} is served by {found[0].name}, which only takes "
                                                     f"/v1/chat/completions -- use that endpoint for this model")
-    up = await G._resolve_upstream(model, adapter=adapter, device=device, gpu_id=load.gpu_id, keep_alive=load.keep_alive or 300,
+    up = await G._resolve_upstream(model, adapter=adapter, device=device, gpu_id=load.gpu_id, keep_alive=load.keep_alive,
                                    ctx_size=load.ctx_size, parallel=load.parallel,
                                    use_mtp=True if load.mtp is None else load.mtp)
     if up.kind == "plugin":
@@ -80,7 +80,7 @@ async def _relay(request: Request, path: str, fmt: str, counting: bool = False):
                                         default=G._thinking_default(up), effort_off=G._effort_off(up))
     if ctk:
         fwd["chat_template_kwargs"] = ctk
-    keep = load.keep_alive or 300
+    keep = load.keep_alive
     G._begin_request(up)
 
     if fwd.get("stream") is True and not counting:

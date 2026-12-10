@@ -3,6 +3,21 @@
 What changed between releases. What has actually been run on which machine is in
 [docs/status.md](docs/status.md); this list does not repeat it.
 
+## v0.3.2-beta (2026-12-10)
+
+### Fixed
+
+- **LoRA adapters with llama.cpp b13004 and newer:** several adapters were passed as repeated `--lora` flags, of which
+  newer llama.cpp keeps only the last -- a request for one adapter could get another. They go as one comma list now.
+
+### Changed
+
+- **A request without `keep_alive` no longer shortens it:** a longer time set by an earlier request stays (5 minutes
+  remain the floor). And a model reloaded without `ctx_size` gets the context it last ran with, not the default
+  32000. Together they kept an agent's model from being unloaded in a pause and coming back too small for its history.
+- **A model loads with the adapter the request names only** (none for a plain request). Loading every fitting adapter
+  at once ran the card out of memory; switching to another adapter now reloads the model.
+
 ## v0.3.1-beta (2026-12-10)
 
 ### Changed

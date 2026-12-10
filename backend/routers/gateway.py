@@ -83,7 +83,7 @@ class UnifiedChatRequest(BaseModel):
     max_tokens: int = 2048
     thinking: Optional[bool] = None
     gpu_id: GpuRef = Field(None, description=_GPU_ID_DESC)
-    keep_alive: int = 300
+    keep_alive: Optional[int] = None   # None: a longer time already set stays (model_manager.effective_keep_alive)
     ctx_size: Optional[int] = None
     parallel: Optional[int] = None  # llama-server -np at auto-load; default 1, 0 = llama.cpp auto (4)
     response_format: Optional[Dict[str, Any]] = None
@@ -168,7 +168,7 @@ class ChatCompletionRequest(BaseModel):
     voice: Optional[str] = None
     thinking: Optional[bool] = None
     gpu_id: GpuRef = Field(None, description=_GPU_ID_DESC)
-    keep_alive: Optional[int] = 300
+    keep_alive: Optional[int] = None   # None: a longer time already set stays (model_manager.effective_keep_alive)
     # Only takes effect on an auto-load. If a matching model_path is already
     # running, model_manager._load_locked() compares ctx_size against that
     # instance's own: bigger request -> the instance is restarted with the
@@ -194,7 +194,7 @@ class EmbeddingRequest(BaseModel):
     dimensions: Optional[int] = None
     user: Optional[str] = None
     gpu_id: GpuRef = Field(None, description=_GPU_ID_DESC)
-    keep_alive: Optional[int] = 300
+    keep_alive: Optional[int] = None   # None: a longer time already set stays (model_manager.effective_keep_alive)
     ctx_size: Optional[int] = None
     parallel: Optional[int] = None  # llama-server -np at auto-load; default 1, 0 = llama.cpp auto (4)
 
@@ -223,7 +223,7 @@ class RerankRequest(BaseModel):
     documents: List[str]
     top_n: Optional[int] = None
     gpu_id: GpuRef = Field(None, description=_GPU_ID_DESC)
-    keep_alive: Optional[int] = 300
+    keep_alive: Optional[int] = None   # None: a longer time already set stays (model_manager.effective_keep_alive)
     ctx_size: Optional[int] = None
     parallel: Optional[int] = None  # llama-server -np at auto-load; default 1, 0 = llama.cpp auto (4)
     # Rarely needed in practice -- llama-server's own --reranking flag already forces
@@ -785,7 +785,7 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
             processed_messages.append(msg)
 
     up = await _resolve_upstream(
-        req.model, adapter=req.adapter, device=req.device, gpu_id=req.gpu_id, keep_alive=req.keep_alive or 300,
+        req.model, adapter=req.adapter, device=req.device, gpu_id=req.gpu_id, keep_alive=req.keep_alive,
         ctx_size=req.ctx_size, parallel=req.parallel,
         use_mtp=True if req.mtp is None else req.mtp,
     )
@@ -829,13 +829,13 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
                                                           headers=up.headers), stream=True)
         except httpx.HTTPError as e:
             await client.aclose()
-            _end_request(up, req.keep_alive or 300)
+            _end_request(up, req.keep_alive)
             raise HTTPException(status_code=502, detail=f"Upstream unreachable: {type(e).__name__}")
         if resp.status_code >= 400:
             body = await resp.aread()
             await resp.aclose()
             await client.aclose()
-            _end_request(up, req.keep_alive or 300)
+            _end_request(up, req.keep_alive)
             try:
                 err = json.loads(body)
                 detail = (err.get("error") or {}).get("message") if isinstance(err.get("error"), dict) else err.get("detail")
@@ -850,7 +850,7 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
             finally:
                 await resp.aclose()
                 await client.aclose()
-                _end_request(up, req.keep_alive or 300)
+                _end_request(up, req.keep_alive)
 
         return StreamingResponse(
             _stream_sse(),
@@ -1024,7 +1024,7 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
     try:
         return await chat_jobs.run(_complete(), request.headers.get("x-request-id"), request.is_disconnected)
     finally:
-        _end_request(up, req.keep_alive or 300)
+        _end_request(up, req.keep_alive)
 
 
 class ChatCancelRequest(BaseModel):
@@ -1166,7 +1166,7 @@ async def list_openai_models():
 @router.post("/api/embeddings", summary="Unified embeddings endpoint", response_model=EmbeddingResponse)
 async def openai_embeddings(req: EmbeddingRequest):
     up = await _resolve_upstream(
-        req.model, gpu_id=req.gpu_id, keep_alive=req.keep_alive or 300,
+        req.model, gpu_id=req.gpu_id, keep_alive=req.keep_alive,
         ctx_size=req.ctx_size, parallel=req.parallel, embedding=True, use_mtp=False,
     )
     _begin_request(up)
@@ -1187,7 +1187,7 @@ async def openai_embeddings(req: EmbeddingRequest):
         sc = http_err.response.status_code if isinstance(http_err, httpx.HTTPStatusError) else 502
         raise HTTPException(status_code=sc, detail=f"Upstream error: {err_detail}")
     finally:
-        _end_request(up, req.keep_alive or 300)
+        _end_request(up, req.keep_alive)
 
 
 class SystemOneRequest(BaseModel):
@@ -1203,7 +1203,7 @@ class SystemOneRequest(BaseModel):
                                                          "takes them)")
     images: Optional[List[str]] = Field(None, description="alias of files")
     gpu_id: GpuRef = Field(None, description=_GPU_ID_DESC)
-    keep_alive: Optional[int] = 300
+    keep_alive: Optional[int] = None   # None: a longer time already set stays (model_manager.effective_keep_alive)
     ctx_size: Optional[int] = None
 
 
@@ -1231,7 +1231,7 @@ async def systemone(req: SystemOneRequest):
     if not model:
         raise HTTPException(status_code=400, detail="No decision model on this machine -- download one, e.g. "
                                                     "https://huggingface.co/LiquidAI/d1-2B-GGUF (Q8_0 + its mmproj)")
-    up = await _resolve_upstream(model, gpu_id=req.gpu_id, keep_alive=req.keep_alive or 300,
+    up = await _resolve_upstream(model, gpu_id=req.gpu_id, keep_alive=req.keep_alive,
                                  ctx_size=req.ctx_size, use_mtp=False)
     _begin_request(up)
     try:
@@ -1250,7 +1250,7 @@ async def systemone(req: SystemOneRequest):
         sc = http_err.response.status_code if isinstance(http_err, httpx.HTTPStatusError) else 502
         raise HTTPException(status_code=sc, detail=f"Upstream error: {err_detail}")
     finally:
-        _end_request(up, req.keep_alive or 300)
+        _end_request(up, req.keep_alive)
 
 
 def _default_speech_model() -> Optional[str]:
@@ -1568,7 +1568,7 @@ async def rerank(req: RerankRequest):
     cross-encoder pass over the combined candidate set.
     """
     up = await _resolve_upstream(
-        req.model, gpu_id=req.gpu_id, keep_alive=req.keep_alive or 300,
+        req.model, gpu_id=req.gpu_id, keep_alive=req.keep_alive,
         ctx_size=req.ctx_size, parallel=req.parallel, embedding=True, reranking=True, pooling=req.pooling,
         use_mtp=False,
     )
@@ -1599,4 +1599,4 @@ async def rerank(req: RerankRequest):
         sc = http_err.response.status_code if isinstance(http_err, httpx.HTTPStatusError) else 502
         raise HTTPException(status_code=sc, detail=f"Upstream error: {err_detail}")
     finally:
-        _end_request(up, req.keep_alive or 300)
+        _end_request(up, req.keep_alive)

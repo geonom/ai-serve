@@ -11,9 +11,21 @@ Do NOT bump for UI-only, ComfyUI, documentation, or other changes that
 don't touch the llama.cpp/model-serving path.
 """
 
-BACKEND_VERSION = 32
+BACKEND_VERSION = 33
 
 VERSION_LOG = [
+    {
+        "version": 33,
+        "date": "2026-12-10",
+        "change": (
+            "LoRA adapters: a gateway load brings only the adapter the request names (none for a plain request), "
+            "passed as one comma list (--lora a,b). Before, every fitting adapter came along as repeated --lora "
+            "flags: llama.cpp b13004 kept only the last one (a request for one adapter could get another), and "
+            "Qwen3.8-27B Q4 at 64k with two adapters ran the RTX 3090 out of memory. Keep-alive: a request without "
+            "keep_alive leaves a longer time standing (300 s floor); a reload without ctx_size takes the context the "
+            "model last ran with (in memory) instead of DEFAULT_CTX_SIZE."
+        ),
+    },
     {
         "version": 32,
         "date": "2026-12-10",

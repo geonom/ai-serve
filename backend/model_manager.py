@@ -995,10 +995,33 @@ def recall_origin(pid: int) -> Optional[str]:
     return origin if isinstance(origin, str) and psutil.pid_exists(pid) else None
 
 
-def reset_keep_alive(port: int, keep_alive_seconds: int):
+DEFAULT_KEEP_ALIVE_S = 300
+_last_ctx: Dict[str, int] = {}   # model path -> the context it last loaded with (a reload without ctx_size takes it)
+
+
+def effective_keep_alive(requested: Optional[int], current: Optional[int]) -> int:
+    """A request that names keep_alive gets exactly that; one that names none leaves a longer time standing, with the
+    default as the floor (2026-12-10: Hermes Agent's requests set a 43200 s load back to 300 s, the model was unloaded
+    in a pause and came back with the default context)."""
+    if requested is not None:
+        return requested
+    return max(current or 0, DEFAULT_KEEP_ALIVE_S)
+
+
+def remember_ctx(model_path: str, ctx_size: int) -> None:
+    _last_ctx[os.path.abspath(model_path)] = ctx_size
+
+
+def reload_ctx(model_path: str, ctx_size: Optional[int]) -> int:
+    """The context for a new load: what the request asked for, else what this model last ran with, else the default."""
+    return ctx_size or _last_ctx.get(os.path.abspath(model_path)) or DEFAULT_CTX_SIZE
+
+
+def reset_keep_alive(port: int, keep_alive_seconds: Optional[int]):
     info = state.managed_processes.get(port)
     if not info:
         return
+    keep_alive_seconds = effective_keep_alive(keep_alive_seconds, info.get("keep_alive"))
     if info.get("keep_alive_task"):
         info["keep_alive_task"].cancel()
     info["keep_alive"] = keep_alive_seconds
@@ -1289,6 +1312,9 @@ async def get_or_load_model(
             have = ", ".join(a.name for a in adapters) or "none"
             raise HTTPException(status_code=400, detail=f"No adapter {adapter!r} for {os.path.basename(model_path)} "
                                                         f"(adapters for it: {have}; see GET /v1/llm/models)")
+        if adapters:
+            from backend import llm_adapters
+            adapters = llm_adapters.to_load(adapters, adapter)   # only the named one (memory), owner 2026-12-10
         # which llama.cpp version (backend/llamacpp_service.py): the owner's choice for this model, else the default
         # unless known not to run it, else one known to -- and once more with another when this one can't run it
         from backend.llamacpp_service import RUNTIMES
@@ -1434,7 +1460,8 @@ async def _load_locked(
                     reset_keep_alive(port, keep_alive)
                     return port
 
-    ctx_size = ctx_size or DEFAULT_CTX_SIZE
+    ctx_size = reload_ctx(model_path, ctx_size)
+    remember_ctx(model_path, ctx_size)
     check_model_file_exists(model_path, "Model file")
     # Strata holding the GPUs is the GPU manager's call now (exclusive reservation): the
     # reservation below answers 507 while it runs or loads.
@@ -1605,9 +1632,8 @@ async def _load_locked(
         cmd.extend(gpu_split.flags(split_share, split_devices, (get_model_traits(model_path) or {}).get("layers")))
     if adapters:
         # all of them, switched off; a request switches one on with `lora` (ids in this order)
-        for a in adapters:
-            cmd.extend(["--lora", a.path])
-        cmd.append("--lora-init-without-apply")
+        from backend.llm_adapters import lora_flags
+        cmd.extend(lora_flags(adapters))
         logger.info(f"LoRA adapters for {os.path.basename(model_path)}: {', '.join(a.name for a in adapters)}")
 
     try:

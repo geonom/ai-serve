@@ -1,8 +1,9 @@
 """LoRA adapters for language models, picked per request (2026-12-03). Pure rules; the scan of the adapter folders
 (LLAMA_LORA_DIRS) and the GGUF reading are at the bottom (`scan`), tests tests/unit/test_llm_adapters.py.
 
-How it is used: a model with fitting adapters is loaded once with all of them, switched off
-(`--lora a --lora b --lora-init-without-apply`); a request names one -- `<model>+<adapter>` as the model name (works
+How it is used (until 2026-12-10; since then a load brings only the adapter the request names, see `to_load`):
+a model with fitting adapters is loaded once with all of them, switched off
+(`--lora a,b --lora-init-without-apply`; repeated --lora flags keep only the last in llama.cpp b13004); a request names one -- `<model>+<adapter>` as the model name (works
 for every client that only lets you set a model) or the field `adapter` -- and gets llama-server's per-request
 `lora: [{id, scale}]`, 1 for that one, 0 for the rest. No reload between adapters. llama-server rebuilds a slot's
 prompt cache when the adapter changes, so mixing adapters on one slot costs a full prefill per switch (agents with a
@@ -280,3 +281,21 @@ def offers_for(models: List[Tuple[str, Optional[str]]], dirs: List[str]) -> Dict
         if offered or warnings:
             out[path] = (offered, warnings)
     return out
+
+
+def lora_flags(adapters) -> list:
+    """llama-server flags for loading these adapters switched off, ids in this order. One --lora with a comma list:
+    llama.cpp b13004 keeps only the last of repeated --lora flags (2026-12-10)."""
+    if not adapters:
+        return []
+    paths = [a.path for a in adapters]
+    bad = [p for p in paths if "," in p]
+    if bad:
+        raise ValueError(f"LoRA adapter path contains a comma, llama-server would split it: {bad[0]}")
+    return ["--lora", ",".join(paths), "--lora-init-without-apply"]
+
+
+def to_load(adapters, requested):
+    """The adapters a load brings: only the one the request names, none for a plain request (owner 2026-12-10: all
+    fitting adapters at once ran the card out of memory). Switching to another adapter later reloads the model."""
+    return [a for a in adapters if a.name == requested] if requested else []

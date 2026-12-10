@@ -40,8 +40,8 @@ unloads it again after a while unused or when the memory is needed for something
   print(answer.choices[0].message.content)
   ```
 
-- **Other machines of yours:** a MacBook or a second PC can take a request this one has no room for (tried with a
-  Linux PC and a MacBook).
+- **Other machines of yours:** a MacBook or a second PC takes a request when this machine can't -- no graphics card
+  here has enough free memory, or the model isn't here (tried with a Linux PC and a MacBook).
 - **Comparing models** with the [benchmark](https://github.com/geonom/ai-serve-benchmark): everyday tasks of an
   invented company, scored exactly, with how often and how badly each model fails.
 
@@ -50,50 +50,63 @@ flowchart LR
     A["your apps,<br/>the Playground,<br/>scripts"] -->|"OpenAI API<br/>/v1/..."| G["ai-serve"]
     G --> L["llama.cpp<br/>language models"]
     G --> P["plugins<br/>speech, pictures,<br/>video, music"]
-    G -.->|"no room here"| D["your other<br/>machines"]
+    G -.->|"not enough RAM / VRAM<br/>or model missing"| D["your other<br/>machines"]
 ```
 
 ## Examples
 
 Made with ai-serve's plugins for Kernweiß, a made-up vegan cheesecake bakery, on a Linux machine with an RTX 3090.
+Prompts, seeds and further examples are in each plugin's README.
 
-**A voice, Chatterbox** ([ai-serve-tts](https://github.com/geonom/ai-serve-tts)) -- a synthetic German voice,
-designed, never recorded: *"Guten Morgen, hier ist Kernweiß! Heute frisch aus dem Ofen: Zitrone-Mohn und Blaubeere."*
+<table>
+<tr>
+<td width="50%" valign="top">
 
 https://github.com/user-attachments/assets/651fc35c-8e89-43d4-a753-316531feed2b
 
-**The same sentence with Piper** ([ai-serve-piper](https://github.com/geonom/ai-serve-piper)), the voice Thorsten
-(CC0) -- in 2.1 s on the CPU, no graphics card needed:
+<sub><b>A voice, Chatterbox</b> (<a href="https://github.com/geonom/ai-serve-tts">ai-serve-tts</a>) -- a synthetic German voice, designed, never recorded: <i>"Guten Morgen, hier ist Kernweiß! Heute frisch aus dem Ofen: Zitrone-Mohn und Blaubeere."</i></sub>
+</td>
+<td width="50%" valign="top">
 
 https://github.com/user-attachments/assets/e8326cde-d4c7-4127-aa84-48006352c772
 
-**A video with sound, LTX-2.5** ([ai-serve-image](https://github.com/geonom/ai-serve-image)) -- eight seconds at
-1280×704 from one paragraph, made in 112 s with Lightricks' int8 model and text encoder (these need a Hugging Face
-token; the token-free download is slower): *a cheerful young baker opens the oven of a small, warm
-bakery in the early morning, lifts out a golden lemon and poppy seed cheesecake, turns to the camera with a proud
-smile and says in German: "Frisch aus dem Ofen: Zitrone-Mohn!"* (shortened; the whole lemon beside the cake is the
-model's own idea):
+<sub><b>The same sentence with Piper</b> (<a href="https://github.com/geonom/ai-serve-piper">ai-serve-piper</a>), the voice Thorsten (CC0) -- in 2.1 s on the CPU, no graphics card needed</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
 
 https://github.com/user-attachments/assets/d8ba0454-d193-4ed5-9db7-c4181fb1372e
 
-**A sound effect, Stable Audio 3** ([ai-serve-image](https://github.com/geonom/ai-serve-image)): *a heavy industrial
-bakery oven door opens with a clunk, a tray slides out, the door shuts*:
-
-https://github.com/user-attachments/assets/b1a71566-3754-4dc8-8884-ef2301c47c5f
-
-**A song, ACE-Step 1.5 Turbo** ([ai-serve-image](https://github.com/geonom/ai-serve-image)): "Cheesecake for
-Christmas", 2:30 made in 47 s -- an excerpt:
+<sub><b>A video with sound, LTX-2.5</b> (<a href="https://github.com/geonom/ai-serve-image">ai-serve-image</a>) -- 8 s at 1280×704 from one paragraph (a baker lifts a cheesecake out of the oven and says "Frisch aus dem Ofen: Zitrone-Mohn!"), made in 112 s with Lightricks' int8 model and text encoder, which need a Hugging Face token; the token-free download is slower. The whole lemon beside the cake is the model's own idea.</sub>
+</td>
+<td width="50%" valign="top">
 
 https://github.com/user-attachments/assets/9daff1e4-a585-49ad-9eb8-20f8b91ffad0
 
-**Pictures:** MOSS-Image lettered the van as asked, umlaut included (left, 16.8 s; the signs in the background it
-made up, and with another background the same request once came out as "Käsescan"); Iris drew the watercolour
-(right, 13.2 s). Prompts in each plugin's README.
+<sub><b>A song, ACE-Step 1.5 Turbo</b> (<a href="https://github.com/geonom/ai-serve-image">ai-serve-image</a>) -- "Cheesecake for Christmas", 2:30 made in 47 s; an excerpt</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
 
-<p>
-<img src="https://raw.githubusercontent.com/geonom/ai-serve-image/main/docs/examples/moss.webp" width="320" alt="A delivery van lettered KERNWEISS – Vegane Käsekuchen, made with MOSS-Image">
-<img src="https://raw.githubusercontent.com/geonom/ai-serve-sd/main/docs/examples/iris.webp" width="320" alt="A lemon and poppy seed cheesecake as a watercolour, made with Iris">
-</p>
+https://github.com/user-attachments/assets/b1a71566-3754-4dc8-8884-ef2301c47c5f
+
+<sub><b>A sound effect, Stable Audio 3</b> (<a href="https://github.com/geonom/ai-serve-image">ai-serve-image</a>) -- <i>a heavy industrial bakery oven door opens with a clunk, a tray slides out, the door shuts</i>; 4 s, made in 19 s</sub>
+</td>
+<td width="50%" valign="top"><img src="https://raw.githubusercontent.com/geonom/ai-serve-image/main/docs/examples/zimage.webp" alt="A blueberry cheesecake with one slice cut out on a marble counter, made with Z-Image Turbo"><br>
+<sub><b>A product photo, Z-Image Turbo</b> (<a href="https://github.com/geonom/ai-serve-image">ai-serve-image</a>) -- a blueberry cheesecake with one slice cut out; 44.9 s including loading the model</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="https://raw.githubusercontent.com/geonom/ai-serve-image/main/docs/examples/moss.webp" alt="A delivery van lettered KERNWEISS – Vegane Käsekuchen, made with MOSS-Image"><br>
+<sub><b>Lettering, MOSS-Image</b> (<a href="https://github.com/geonom/ai-serve-image">ai-serve-image</a>) -- the van lettered as asked, umlaut included, in 16.8 s. The signs in the background it made up; with another background the same request once came out as "Käsescan".</sub>
+</td>
+<td width="50%" valign="top"><img src="https://raw.githubusercontent.com/geonom/ai-serve-sd/main/docs/examples/iris.webp" alt="A lemon and poppy seed cheesecake as a watercolour, made with Iris"><br>
+<sub><b>A watercolour, Iris-3B Turbo</b> (<a href="https://github.com/geonom/ai-serve-sd">ai-serve-sd</a>) -- a lemon and poppy seed cheesecake on a cake stand, in 13.2 s</sub>
+</td>
+</tr>
+</table>
 
 ## Try it
 

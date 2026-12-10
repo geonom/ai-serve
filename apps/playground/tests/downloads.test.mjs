@@ -181,3 +181,17 @@ test('every new text of the checklist has German', async () => {
     const de = readFileSync(new URL('../static/i18n.de.js', import.meta.url), 'utf8');
     for (const k of D.TEXTS) assert.ok(de.includes(JSON.stringify(k) + ':'), k);
 });
+
+test('a page naming its purpose lists only the downloads serving it (no video models on Create images)', () => {
+    const items = [
+        { plugin: 'comfyui', id: 'z-image-turbo', capability: 'image', tasks: ['image'], state: 'missing' },
+        { plugin: 'comfyui', id: 'ltx-2.5-q4', capability: 'image', tasks: ['video', 'text_to_video'], state: 'missing' },
+        { plugin: 'comfyui', id: 'wan-2.2', capability: 'image', tasks: ['video', 'image_to_video'], state: 'missing' },
+        { plugin: 'comfyui', id: 'ltx-2.5-q3', capability: 'image', tasks: ['video'], state: 'installed' },
+        { plugin: 'sd-serve', id: 'iris-turbo', capability: 'image', state: 'missing' },
+    ];
+    assert.deepEqual(D.missingFor(items, 'image', null, 'image').map(i => i.id), ['z-image-turbo', 'iris-turbo']);
+    assert.deepEqual(D.missingFor(items, 'video', null, 'video').map(i => i.id), ['ltx-2.5-q4', 'wan-2.2']);
+    // without a purpose: as before, by capability
+    assert.deepEqual(D.missingFor(items, 'image').map(i => i.id), ['z-image-turbo', 'ltx-2.5-q4', 'wan-2.2', 'iris-turbo']);
+});

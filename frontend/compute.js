@@ -282,11 +282,29 @@ async function renderComputeModels() {
             el('td', { class: 'right' }, m.on.includes('local') && !running.has(m.name)
                 ? el('button', { class: 'btn btn-secondary btn-sm', text: tx('Load …'), onclick: () => openLaunchFor(m.path) })
                 : null)))));
-    box.replaceChildren(el('div', { class: 'table-scroll' }, table),
-        rows.length > shown.length ? el('p', { class: 'muted small', text: tx('{n} more -- find them through the search.', { n: rows.length - shown.length }) }) : null);
+    // replaceChildren() writes a null as the text "null" (it stood under the table) -- only real nodes
+    box.replaceChildren(...[el('div', { class: 'table-scroll' }, table),
+        rows.length > shown.length ? el('p', { class: 'muted small', text: tx('{n} more -- find them through the search.', { n: rows.length - shown.length }) }) : null].filter(Boolean));
+}
+
+// "More" (owner 2026-12-10): everything rare on this page in one folded section, closed by default; open or
+// closed is remembered per browser.
+const COMPUTE_MORE_KEY = 'ai-serve.compute-more';
+
+function openComputeMore() {
+    const more = document.getElementById('compute-more');
+    if (more) more.open = true;
+}
+
+function openHfDownload() {
+    openComputeMore();
+    const card = document.getElementById('hf-download')?.closest('section');
+    card?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById('hf-url')?.focus({ preventScroll: true });
 }
 
 function openLaunchFor(path) {
+    openComputeMore();
     const details = document.getElementById('compute-launch');
     const select = document.getElementById('model-select');
     if (path && select) {
@@ -301,5 +319,13 @@ function openLaunchFor(path) {
 
 document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('compute-launch-btn')?.addEventListener('click', () => openLaunchFor(null));
+    document.getElementById('compute-hf-btn')?.addEventListener('click', openHfDownload);
+    const more = document.getElementById('compute-more');
+    if (more) {
+        try { more.open = localStorage.getItem(COMPUTE_MORE_KEY) === 'open'; } catch { /* storage blocked: closed */ }
+        more.addEventListener('toggle', () => {
+            try { localStorage.setItem(COMPUTE_MORE_KEY, more.open ? 'open' : 'closed'); } catch { /* this page only */ }
+        });
+    }
     document.getElementById('compute-model-search')?.addEventListener('input', renderComputeModels);
 });

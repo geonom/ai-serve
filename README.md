@@ -8,6 +8,17 @@ API (`/v1/...`) plus a dashboard. Installed models are loaded when a request nee
 started too) and unloaded after a while unused or when the memory is needed for something else. Apps such as the
 Playground are started by you, or with ai-serve (Autostart).
 
+<table>
+<tr>
+<td width="50%"><img src="docs/images/ui/dashboard-overview.webp" alt="The dashboard's overview: memory free on all graphics cards, the two models loaded and which card each one uses"><br><sub><b>Dashboard</b> -- what runs where: the models loaded right now and how much of each graphics card they use</sub></td>
+<td width="50%"><img src="docs/images/ui/dashboard-compute.webp" alt="Compute and models: this machine with an RTX 3090 and an RTX 4060 Ti, a model working on each, and the list of models with what they can do"><br><sub><b>Compute &amp; models</b> -- every card and every model; a request loads its model on the card with room</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/ui/playground-chat.webp" alt="The Playground's chat: a request for a short note to customers and Gemma 4 12B's answer"><br><sub><b>Playground</b> (an app on the gateway) -- chat with any local model; it is loaded when the first message needs it</sub></td>
+<td width="50%"><img src="docs/images/ui/playground-compare.webp" alt="Comparing image models: the same description drawn by Z-Image, MOSS and Iris side by side"><br><sub><b>Playground</b> -- the same description drawn by several image models side by side (Z-Image, MOSS, Iris)</sub></td>
+</tr>
+</table>
+
 > **Alpha.** Developed and tested on Linux with NVIDIA GPUs; first runs on one Apple Silicon Mac. AMD, Vulkan-only and
 > CPU-only machines are meant to work (the installer picks the matching llama.cpp build) but haven't been tried.
 > Windows will come later. What exactly has been tried: [Status](#status).

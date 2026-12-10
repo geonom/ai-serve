@@ -100,6 +100,9 @@ async function fetchDevices() {
     let nodes;
     try {
         nodes = (await api('/api/cluster/nodes')).nodes;
+        // "Copy a model to a device" only when there is a device to copy to (owner 2026-12-10: hide what is empty)
+        const place = document.getElementById('devices-place');
+        if (place) place.hidden = !nodes.length;
     } catch (err) {
         list.replaceChildren(el('div', { class: 'empty-state', text: tx('Couldn\'t load devices: {err}', { err: err.message }) }));
         return;

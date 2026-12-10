@@ -131,17 +131,6 @@
 .sw-matrix td { padding: 0.35rem 0.5rem; border: 1px solid var(--border, #ddd); text-align: right; white-space: nowrap; }
 .sw-matrix tr:first-child td, .sw-matrix td:first-child { font-weight: 600; text-align: left; }
 
-/* Navigation in groups (Text / Bild / Ton / Verwaltung) */
-.tabs.sw-tabs { gap: 6px; flex-wrap: wrap; align-items: stretch; }
-.sw-tab-group { display: flex; align-items: center; gap: 2px; padding-left: 8px; border-left: 1px solid rgba(255,255,255,.12); }
-.sw-tab-group:first-child { border-left: 0; padding-left: 2px; }
-.sw-tab-group[hidden] { display: none; }
-.sw-tab-group-label { font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--side-fg); opacity: .6; margin-right: 4px; }
-@media (max-width: 900px) {
-  .tabs.sw-tabs { overflow-x: auto; flex-wrap: nowrap; }
-  .sw-tab-group-label { display: none; }
-}
-
 /* Help dialog */
 /* centered: the page's reset (margin: 0 on everything) takes away the dialog's own auto margins */
 .sw-help { position: fixed; inset: 0; margin: auto; height: fit-content; border: 0; border-radius: 14px; padding: 0; width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 48px);
@@ -173,12 +162,8 @@
 .ov-off { opacity: .6; }
 .ov-off .ov-go { color: var(--text-muted); }
 
-/* keep the grouped bar on one row on normal screens; sub-tabs (Erzeugen/Bearbeiten/…) may wrap */
-.sw-tabs .tab-link { padding: 0 11px; }
-.sw-tab-group { padding-left: 6px; }
-.sw-tab-group-label { margin-right: 2px; letter-spacing: .05em; }
+/* sub-tabs inside a page (Generate/Edit/…) may wrap */
 .sw-main .sub-tabs { flex-wrap: wrap; }
-@media (max-width: 1280px) { .sw-tab-group-label { display: none; } }
 
 /* Language switcher (i18n.js) in the top bar */
 .lang-switch { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; background: var(--card-bg); }
@@ -304,3 +289,44 @@ select.say-pick:focus { box-shadow: none; }
 .message-bubble .pg-wait { padding: 0; }
 .loading-state .pg-wait { font-weight: 400; align-items: center; text-align: center; width: min(520px, 100%); }
 .loading-state .pg-wait-bar { align-self: stretch; }
+
+/* Navigation (owner 2026-12-10, nav.js): Overview + four areas in the bar, the chosen area's pages as a quiet second row */
+.sw-bar { row-gap: 0; padding-bottom: 10px; }
+.sw-areas .sw-area { min-height: 36px; padding: 0 14px; border-radius: 8px; border: 0; color: var(--side-fg); font: inherit; font-weight: 500; font-size: 14px; background: none; cursor: pointer; }
+.sw-areas .sw-area:hover { background: var(--side-active); color: #fff; }
+.sw-areas .sw-area.active { background: #fff; color: #15171C; }
+.sw-areas .sw-area:focus-visible { outline: 2px solid #7088F0; outline-offset: 1px; }
+.sw-subnav { flex-basis: 100%; display: flex; padding: 6px 0 0; margin: 0; background: none; border: 0; backdrop-filter: none; }
+.sw-subnav[hidden], .sw-subnav-group[hidden] { display: none; }
+.sw-subnav-group { display: flex; flex-wrap: wrap; gap: 4px; padding-left: 42px; }
+.sw-subnav .tab-link { min-height: 30px; padding: 0 10px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; box-shadow: none;
+                       color: var(--side-fg); opacity: .75; font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer; }
+.sw-subnav .tab-link:hover { opacity: 1; color: #fff; }
+.sw-subnav .tab-link.active { opacity: 1; color: #fff; border-bottom-color: #fff; }
+.sw-subnav .tab-link:focus-visible { outline: 2px solid #7088F0; outline-offset: 1px; }
+.sw-admin[hidden] { display: none; }   /* a page outside the areas, added by an installation (header's right side) */
+.sw-admin-link { min-height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--side-fg); font: inherit; font-size: 13px; cursor: pointer; }
+.sw-admin-link:hover, .sw-admin-link.active { background: var(--side-active); color: #fff; }
+@media (max-width: 900px) {
+  .tabs.sw-areas { overflow-x: auto; flex-wrap: nowrap; }
+  .sw-subnav-group { padding-left: 0; }
+}
+
+/* Expert fields folded under "More settings" (owner 2026-12-10) */
+.pg-more { margin: 4px 0 12px; }
+.pg-more[hidden] { display: none; }
+.pg-more > summary { cursor: pointer; font-size: 0.85rem; font-weight: 600; color: var(--text-muted); padding: 4px 0; list-style-position: inside; }
+.pg-more > summary:hover { color: var(--text-main, inherit); }
+.pg-more[open] > summary { margin-bottom: 10px; }
+.pg-more > .input-group, .pg-more > .config-grid, .pg-more > div { margin-bottom: 0.75rem; }
+
+/* Compare models: the models as compact chips (owner 2026-12-10) */
+.cmp-models { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+.cmp-models label.cmp-chip { position: relative; display: inline-flex; align-items: center; gap: 0; padding: 4px 11px; border: 1px solid var(--border, #ddd);
+    border-radius: 999px; background: var(--card-bg); font-size: 13px; font-weight: 500; line-height: 1.3; cursor: pointer; text-transform: none; letter-spacing: 0; margin: 0; }
+.cmp-models label.cmp-chip input[type=checkbox] { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.cmp-models label.cmp-chip:hover { border-color: #3550D8; }
+.cmp-models label.cmp-chip:has(input:checked) { background: #3550D8; border-color: #3550D8; color: #fff; }
+.cmp-models label.cmp-chip:has(input:focus-visible) { outline: 2px solid #7088F0; outline-offset: 1px; }
+.cmp-models label.cmp-chip.off { opacity: .5; cursor: not-allowed; }
+#comfy-generate-only-fields > .input-group + .input-group, #comfy-generate-more-fields > .input-group + .input-group { margin-top: 0.75rem; }

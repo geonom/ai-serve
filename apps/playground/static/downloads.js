@@ -10,6 +10,17 @@ const DownloadRules = (() => {
         return (items || []).filter(i => (!capability || i.capability === capability) && i.state !== 'installed'
             && (!only || only.includes(i.id)));
     }
+    // the same for a page that names its purpose (DownloadRules.PURPOSES): only the items serving it -- Create images
+    // listed the image plugin's video models before (they share its capability), the video page none of them
+    function missingFor(items, capability, only = null, purpose = null) {
+        const plain = missing(items, capability, only);
+        if (!purpose || !PURPOSES[purpose] || !PURPOSES[purpose].tasks) return plain;
+        // tagged items by their tasks; an untagged one (a plugin that tags nothing) by the page's own capability
+        const serving = new Set(forPurpose(items, purpose, only).filter(tagged));
+        const tagging = new Set((items || []).filter(tagged).map(i => i.plugin));
+        return (items || []).filter(i => i.state !== 'installed'
+            && (serving.has(i) || (plain.includes(i) && !tagging.has(i.plugin))));
+    }
     function sizeText(mb) {
         if (mb === null || mb === undefined) return '';
         return mb >= 1024 ? `~${(mb / 1024).toLocaleString(I18N.locale, { maximumFractionDigits: 1 })} GB` : `~${mb} MB`;
@@ -127,7 +138,7 @@ const DownloadRules = (() => {
                    'recommended', 'doesn\'t fit here', 'installed', 'waiting in line', 'Selected: {size}',
                    '{n} of unknown size', 'Free on disk: {size}', 'Nothing selected.', 'The owner can choose and download them.',
                    '{name} is set up – starting it …'];
-    return { missing, sizeText, stateText, downFor, suggest, blocksPage, PAGE_PLUGINS,
+    return { missing, missingFor, sizeText, stateText, downFor, suggest, blocksPage, PAGE_PLUGINS,
              PURPOSES, forPurpose, checklist, needsChoice, nextDownload, startId, TEXTS };
 })();
 
@@ -432,7 +443,7 @@ const Downloads = (() => {
         const list = purpose ? DownloadRules.checklist(items, purpose, { only, picks }) : null;
         const choosing = DownloadRules.needsChoice(list, !!hint);
         // while the page chooses its models, the checklist replaces the plain list of downloads
-        const missing = capability === false || choosing ? [] : DownloadRules.missing(items, capability, only);
+        const missing = capability === false || choosing ? [] : DownloadRules.missingFor(items, capability, only, purpose);
         const hereBefore = new Set(startingHere.filter(([, s]) => box.contains(s.host)).map(([id]) => id));
         box.replaceChildren();
         const installing = [...installs.keys()].some(id => (plugins || []).includes(id)

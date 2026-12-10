@@ -76,7 +76,8 @@ def sample_document() -> str:
 
 
 def open_tab(page, tab):
-    page.click(f'.tab-link[data-tab="{tab}"]')
+    # a page's button may sit in a folded area row (nav.js) -- click it the way the area would
+    page.evaluate("t => document.querySelector(`.tab-link[data-tab=\"${t}\"]`).click()", tab)
     page.wait_for_timeout(800)
 
 

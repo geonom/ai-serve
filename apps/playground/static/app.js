@@ -31,7 +31,7 @@ let currentMultimodalFilename = "";
 // UI Elements binding
 const UI = {
     // Navigation & Theme
-    tabLinks: document.querySelectorAll('.tabs .tab-link'),
+    tabLinks: document.querySelectorAll('.tab-link[data-tab]'),   // area row, its pages' row and links an installation adds to the header
     tabContents: document.querySelectorAll('.tab-content'),
     themeToggle: document.getElementById('theme-toggle'),
     logsViewport: document.getElementById('logs-viewport'),
@@ -1284,6 +1284,9 @@ function setComfyMode(mode) {
     document.getElementById('comfy-upscale-factor-group').style.display = mode === 'upscale' ? 'block' : 'none';
     if (tool) fillToolModels();
     UI.comfyGenerateOnlyFields.style.display = mode === 'generate' ? 'block' : 'none';
+    document.getElementById('comfy-generate-more-fields').style.display = mode === 'generate' ? 'block' : 'none';
+    // the folded "More settings" holds steps/seed/… of one picture: nothing of it for batch, enlarge or cut out
+    document.getElementById('comfy-more').hidden = mode === 'batch' || tool;
     UI.comfyEditFields.style.display = mode === 'edit' ? 'block' : 'none';
     UI.comfyStyleFields.style.display = mode === 'style' ? 'block' : 'none';
     UI.comfyBatchFields.style.display = mode === 'batch' ? 'block' : 'none';
@@ -2302,6 +2305,7 @@ function initSchemaHelper() {
     UI.applySchemaBtn.addEventListener('click', () => {
         const schema = buildJSONSchema();
         UI.gatewaySchema.value = JSON.stringify(schema, null, 2);
+        document.getElementById('gateway-more').open = true;   // the schema field sits under "More settings"
         UI.schemaHelperModal.style.display = 'none';
         addLog(tx('Schema taken over into the chat.'), 'success');
     });

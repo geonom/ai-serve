@@ -10,7 +10,7 @@ const HELP = {
         intro: "The Playground is a place to try things out: chat with language models, create and edit images, have texts read out and transcribe recordings, read documents – everything runs on private machines that were added to the network.",
         caption: "The overview shows what the gateway offers right now.",
         steps: [
-            "Click a card on the overview – or pick a page in the bar at the top.",
+            "Click a card on the overview – or pick an area in the bar at the top (Text, Images, Video, Speech), then one of its pages.",
             "Every page explains itself the first time you open it; the “?” at the top right shows the explanation again.",
             "The first time, a model takes a few seconds to minutes to load – after that it's faster.",
         ],
@@ -26,7 +26,7 @@ const HELP = {
             "Models marked “image” understand images too: add one under “Attach an image or audio”.",
             "“Thinking” models think first; the reasoning can be expanded below the answer.",
         ],
-        tip: "For answers in a fixed shape (JSON), enter a schema – “Build a schema” helps with that.",
+        tip: "For answers in a fixed shape (JSON), enter a schema under “More settings” – “Build a schema” helps with that.",
     },
     texts: {
         title: "Compare texts",
@@ -60,9 +60,9 @@ const HELP = {
             "Describe what happens – who does what, how the camera moves, what can be heard.",
             "For a start picture, upload one or let it be created from the description – it becomes the first frame.",
             "Pick camera and look settings and press “Write prompt”: a language model writes a detailed prompt following the video model’s own rules (Wan: after choosing the start picture, without sound). Read it, change what you like – that text is what the video model gets.",
-            "Choose length and size, optionally a LoRA, and press “Create video” – the first one takes about a minute longer while the model loads.",
+            "Choose length and size (steps, seed and a LoRA are under “More settings”) and press “Create video” – the first one takes about a minute longer while the model loads.",
         ],
-        tip: "A fixed seed with the same text gives the same clip again – handy for trying a LoRA strength.",
+        tip: "A fixed seed (under “More settings”) with the same text gives the same clip again – handy for trying a LoRA strength.",
     },
     "image-gen": {
         title: "Create images",
@@ -75,7 +75,7 @@ const HELP = {
             "Every image also ends up under “My images”. Under a finished picture, “Use this picture” takes it straight on: edit it, enlarge it, cut it out or make a video from it.",
             "Every picture field has “Choose from My images” – no need to download and upload again.",
         ],
-        tip: "Same seed + same prompt = same image. That way you can try out single settings on purpose.",
+        tip: "Same seed + same prompt = same image (seed and steps are under “More settings”). That way you can try out single settings on purpose.",
     },
     layout: {
         title: "Image with positions",
@@ -95,7 +95,7 @@ const HELP = {
         caption: "A fox in the snow with three models.",
         steps: [
             "Enter a prompt and pick an aspect ratio.",
-            "Tick models; if you like, give several step counts or seeds.",
+            "Pick models – three are chosen to start with; if you like, give several step counts, or seeds under “More settings”.",
             "“Start comparison” – models on different graphics cards compute at the same time.",
             "In the result, switch between the images or blend them with the slider.",
         ],

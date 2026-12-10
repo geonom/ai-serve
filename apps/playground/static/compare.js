@@ -94,15 +94,18 @@ async function cmpLoadCatalog() {
         box.replaceChildren(el('span', { class: 'muted small', text: tx('Model list not available: {err}', { err: err.message }) }));
         return;
     }
+    // compact chips (owner 2026-12-10, was a long checkbox list); three preselected (cmppick.js)
+    const picked = new Set(CmpPick.preselect(cmp.catalog));
     box.replaceChildren(...cmp.catalog.map(m => {
         const st = m.steps || {};
         const note = (st.adjustable ? tx('default {n} steps', { n: st.default }) : tx('default {n} steps (fixed)', { n: st.default })) +
                      (m.aspect_ratios.length < 5 ? ' · ' + tx('only {list}', { list: m.aspect_ratios.join(', ') }) : '');
-        return el('label', { class: m.available ? null : 'off', title: m.description ? tx(m.description) : null },
-            el('input', { type: 'checkbox', value: m.id, disabled: !m.available, checked: m.default || null,
+        const title = [m.available ? m.label : tx('{label} (not installed)', { label: m.label }), note,
+                       m.description ? tx(m.description) : ''].filter(Boolean).join('\n');
+        return el('label', { class: 'cmp-chip' + (m.available ? '' : ' off'), title },
+            el('input', { type: 'checkbox', value: m.id, disabled: !m.available, checked: picked.has(m.id) || null,
                           onchange: cmpCount }),
-            el('span', {}, document.createTextNode(m.available ? m.label : tx('{label} (not installed)', { label: m.label })),
-               el('span', { class: 'muted', text: note })));
+            el('span', {}, document.createTextNode(m.available ? m.label : tx('{label} (not installed)', { label: m.label }))));
     }));
     cmpCount();
     const usable = cmp.catalog.filter(m => m.available).length;
@@ -533,7 +536,7 @@ $('sw-lb-reuse').addEventListener('click', () => {
     const e = mine.current;
     if (!e) return;
     $('cmp-prompt').value = e.prompt || '';
-    if (e.seed !== undefined && e.seed !== null) $('cmp-seeds').value = String(e.seed);
+    if (e.seed !== undefined && e.seed !== null) { $('cmp-seeds').value = String(e.seed); $('cmp-more').open = true; }
     closeLightbox();
     document.querySelector('.tab-link[data-tab="compare"]').click();
     cmpCount();

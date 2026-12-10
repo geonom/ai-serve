@@ -10,14 +10,19 @@ function downloadSize(mb) {
 
 async function fetchDownloads() {
     const box = document.getElementById('plugin-downloads');
+    const card = document.getElementById('downloads-card');
     if (!box || (box.contains(document.activeElement) && document.activeElement !== document.body)) return;
     let data;
     try {
         data = await api('/api/plugins/installs');
     } catch (err) {
         box.replaceChildren(el('div', { class: 'empty-state', text: tx('Couldn\'t load: {err}', { err: err.message }) }));
+        if (card) card.hidden = false;
         return;
     }
+    // the card only when a plugin offers downloads (or one that would is down or answered with an error)
+    // -- owner 2026-12-10: hide what is empty
+    if (card) card.hidden = !data.items.length && !(data.down || []).length && !(data.errors || []).length;
     const open = data.items.filter(i => i.state !== 'installed');
     const done = data.items.filter(i => i.state === 'installed');
     const rows = open.map(i => {

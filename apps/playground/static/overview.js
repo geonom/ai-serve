@@ -36,7 +36,7 @@ const OverviewRules = (() => {
         const tts = audio && audio.tts && audio.tts.available ? audio.tts.engines : null;
         const stt = audio && audio.stt && audio.stt.available ? audio.stt.engines.filter(e => e.available) : null;
         const down = tx('Gateway unreachable right now.');
-        const TEXT = tx('Text'), IMAGE = tx('Image'), VIDEO = tx('Video'), SOUND = tx('Sound');
+        const TEXT = tx('Text'), IMAGE = tx('Images'), VIDEO = tx('Video'), SOUND = tx('Speech');   // the header's area names
         return [
             { tab: 'gateway', group: TEXT, title: tx('Chat'), ok: chat.length > 0,
               text: tx('Write with language models – questions, texts, code, describing images.'),
@@ -112,9 +112,8 @@ if (typeof document !== 'undefined' && document.getElementById('overview-tab')) 
         status.textContent = !ok ? tx('The gateway isn\'t answering right now – the pages work again once it runs.')
             : backend && backend.kind === 'openai'
                 ? tx('Connected to a standard OpenAI server (e.g. Ollama or LM Studio): chat and comparing texts work; images, speech and documents need ai-serve.')
-                : tx('As of {time} – new models and engines show up here by themselves.', { time: new Date().toLocaleTimeString(I18N.locale) });
+                : tx('As of {time} – reload the page to see what has been added since.', { time: new Date().toLocaleTimeString(I18N.locale) });
     }
-    document.getElementById('ov-reload').addEventListener('click', load);
     let loaded = false;
     const maybe = () => { if (!loaded) { loaded = true; load(); } };
     document.querySelector('.tab-link[data-tab="overview"]')?.addEventListener('click', maybe);

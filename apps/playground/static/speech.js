@@ -228,7 +228,13 @@ if (typeof document !== 'undefined' && document.getElementById('speech-tab')) ((
             form.append(group(tx('Speaker') + need(inp.speaker), sp));
         }
         if (inp.instruct) form.append(instructInput(m.instruct || { kind: 'text' }, inp.instruct));
-        for (const p of m.params || []) form.append(paramInput(p));
+        // numeric fine-tuning (speed, …) is sent only when ticked: folded under "More settings" (owner 2026-12-10)
+        if ((m.params || []).length) {
+            const more = h('details', { class: 'pg-more' }, h('summary', { text: tx('More settings') }),
+                ...m.params.map(p => paramInput(p)));
+            if (m.params.some(p => tts.params[p.name] !== undefined)) more.open = true;
+            form.append(more);
+        }
     }
 
     function instructInput(spec, required) {

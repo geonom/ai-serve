@@ -9,7 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css?v=1">
     <link rel="stylesheet" href="redesign.css?v=1">
-    <link rel="stylesheet" href="playground.css?v=128">
+    <link rel="stylesheet" href="playground.css?v=130">
     <!-- additions:styles -->
 </head>
 <body>
@@ -18,27 +18,15 @@
             <span class="sw-brand-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H8l-4 4zM10 8.5v4l3.5-2z"/></svg></span>
             <span class="sw-brand-name">Playground</span>
         </div>
-        <nav class="tabs sw-tabs" role="tablist" aria-label="What to try">
-            <div class="sw-tab-group" role="group" aria-label="Start">
-                <button class="tab-link active" role="tab" aria-selected="true" data-tab="overview">Overview</button>
-            </div>
-            <div class="sw-tab-group" role="group" aria-label="Text"><span class="sw-tab-group-label">Text</span>
-                <button class="tab-link" role="tab" aria-selected="false" data-tab="gateway">Chat</button>
-                <button class="tab-link" role="tab" aria-selected="false" data-tab="texts">Compare texts</button>
-                <button class="tab-link" role="tab" aria-selected="false" data-tab="docs">Read documents</button>
-            </div>
-            <div class="sw-tab-group" role="group" aria-label="Image"><span class="sw-tab-group-label">Image</span>
-                <button class="tab-link" role="tab" aria-selected="false" data-tab="image-gen">Create images</button>
-                <button class="tab-link" role="tab" aria-selected="false" data-tab="layout">With positions</button>
-                <button class="tab-link" role="tab" aria-selected="false" data-tab="compare">Compare models</button>
-                <button class="tab-link" role="tab" aria-selected="false" data-tab="mine">My images</button>
-            </div>
-            <div class="sw-tab-group" role="group" aria-label="Video"><span class="sw-tab-group-label">Video</span>
-                <button class="tab-link" role="tab" aria-selected="false" data-tab="video">Create videos</button>
-            </div>
-            <div class="sw-tab-group" role="group" aria-label="Sound"><span class="sw-tab-group-label">Sound</span>
-                <button class="tab-link" role="tab" aria-selected="false" data-tab="speech">Speech</button>
-            </div>
+        <!-- Navigation (owner 2026-12-10): four areas plus Overview in one row; the chosen area's pages appear as a
+             second row (nav.js). Every page keeps its .tab-link[data-tab] (app.js, help.js, tests); one-page areas are
+             their own tab-link. -->
+        <nav class="tabs sw-tabs sw-areas" role="tablist" aria-label="What to try">
+            <button class="tab-link sw-area active" role="tab" aria-selected="true" data-tab="overview" data-area="overview">Overview</button>
+            <button type="button" class="sw-area" data-area="text" aria-haspopup="true">Text</button>
+            <button type="button" class="sw-area" data-area="image" aria-haspopup="true">Images</button>
+            <button class="tab-link sw-area" role="tab" aria-selected="false" data-tab="video" data-area="video">Video</button>
+            <button class="tab-link sw-area" role="tab" aria-selected="false" data-tab="speech" data-area="speech">Speech</button>
         </nav>
         <div class="sw-actions">
             <div id="status-backend" class="status-indicator offline" title="ai-serve-ui Gateway"><span class="dot"></span><span class="status-label">Gateway</span></div>
@@ -48,6 +36,19 @@
             <a id="dashboard-link" class="btn btn-secondary btn-sm" href="http://localhost:8030/" target="_blank" rel="noopener">Dashboard</a>
             <button id="theme-toggle" class="btn-icon-sm" title="Switch light/dark" aria-label="Switch light/dark">◐</button>
         </div>
+        <nav class="tabs sw-subnav" aria-label="Pages of this area">
+            <div class="sw-subnav-group" role="tablist" data-area="text" aria-label="Text" hidden>
+                <button class="tab-link" role="tab" aria-selected="false" data-tab="gateway" data-area="text">Chat</button>
+                <button class="tab-link" role="tab" aria-selected="false" data-tab="texts" data-area="text">Compare texts</button>
+                <button class="tab-link" role="tab" aria-selected="false" data-tab="docs" data-area="text">Read documents</button>
+            </div>
+            <div class="sw-subnav-group" role="tablist" data-area="image" aria-label="Images" hidden>
+                <button class="tab-link" role="tab" aria-selected="false" data-tab="image-gen" data-area="image">Create images</button>
+                <button class="tab-link" role="tab" aria-selected="false" data-tab="layout" data-area="image">With positions</button>
+                <button class="tab-link" role="tab" aria-selected="false" data-tab="compare" data-area="image">Compare models</button>
+                <button class="tab-link" role="tab" aria-selected="false" data-tab="mine" data-area="image">My images</button>
+            </div>
+        </nav>
     </header>
     <!-- Help per page (help.js): opens on someone's first visit to a page, and from the "?" in the bar -->
     <dialog id="help-dialog" class="sw-help" aria-labelledby="help-title">
@@ -68,9 +69,8 @@
                 <div class="card-header" style="flex-direction: row; justify-content: space-between; align-items: flex-start; gap: 1rem;">
                     <div>
                         <h2>Welcome to the Playground</h2>
-                        <p class="subtitle">Try out what the AI gateway can do – language models, images, speech and documents. Everything runs on private machines that were added to the network. The Playground asks the gateway what it offers: when a model or an engine is added there, it shows up here too.</p>
+                        <p class="subtitle">Try out what the AI gateway can do – language models, images, speech and documents. Everything runs on private machines that were added to the network. The Playground asks the gateway what it offers: when a model or an engine is added there, it shows up here once you reload the page.</p>
                     </div>
-                    <button id="ov-reload" class="btn btn-secondary btn-sm">Ask again</button>
                 </div>
                 <div id="ov-status" class="muted small"></div>
             </div>
@@ -99,35 +99,39 @@
                                 <label for="gateway-thinking">Let it think (thinking)</label>
                             </div>
 
-                            <div class="config-grid">
-                                <div class="input-group">
-                                    <label for="gateway-temp">Temperature</label>
-                                    <input type="number" id="gateway-temp" value="0.7" step="0.1" min="0" max="2">
+                            <!-- expert fields, folded (owner 2026-12-10): visible stay the model, thinking and the attachment -->
+                            <details id="gateway-more" class="pg-more">
+                                <summary>More settings</summary>
+                                <div class="config-grid">
+                                    <div class="input-group">
+                                        <label for="gateway-temp">Temperature</label>
+                                        <input type="number" id="gateway-temp" value="0.7" step="0.1" min="0" max="2">
+                                    </div>
+                                    <div class="input-group">
+                                        <label for="gateway-max-tokens">Max. tokens</label>
+                                        <input type="number" id="gateway-max-tokens" value="2048" step="256">
+                                    </div>
                                 </div>
-                                <div class="input-group">
-                                    <label for="gateway-max-tokens">Max. tokens</label>
-                                    <input type="number" id="gateway-max-tokens" value="2048" step="256">
-                                </div>
-                            </div>
 
-                            <div class="config-grid">
-                                <div class="input-group">
-                                    <label for="gateway-retries">Retries (JSON schema)</label>
-                                    <input type="number" id="gateway-retries" value="3" min="0" max="3">
+                                <div class="config-grid">
+                                    <div class="input-group">
+                                        <label for="gateway-retries">Retries (JSON schema)</label>
+                                        <input type="number" id="gateway-retries" value="3" min="0" max="3">
+                                    </div>
+                                    <div class="input-group">
+                                        <label for="gateway-keepalive">Keep loaded (sec.)</label>
+                                        <input type="number" id="gateway-keepalive" value="300" step="60">
+                                    </div>
                                 </div>
-                                <div class="input-group">
-                                    <label for="gateway-keepalive">Keep loaded (sec.)</label>
-                                    <input type="number" id="gateway-keepalive" value="300" step="60">
-                                </div>
-                            </div>
 
-                            <div class="input-group">
-                                <div style="display: flex; justify-content: space-between; align-items: center;">
-                                    <label for="gateway-schema" style="margin: 0;">Answer as JSON schema (optional)</label>
-                                    <button type="button" id="open-schema-helper-btn" class="btn-text" style="font-size: 0.8rem; padding: 0;">❓ Build a schema</button>
+                                <div class="input-group">
+                                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                                        <label for="gateway-schema" style="margin: 0;">Answer as JSON schema (optional)</label>
+                                        <button type="button" id="open-schema-helper-btn" class="btn-text" style="font-size: 0.8rem; padding: 0;">❓ Build a schema</button>
+                                    </div>
+                                    <textarea id="gateway-schema" rows="3" placeholder='{"type": "object", "properties": {...}}' style="font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; margin-top: 0.2rem;"></textarea>
                                 </div>
-                                <textarea id="gateway-schema" rows="3" placeholder='{"type": "object", "properties": {...}}' style="font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; margin-top: 0.2rem;"></textarea>
-                            </div>
+                            </details>
                         </div>
                     </div>
 
@@ -251,20 +255,6 @@
                                         <option value="9:16">9:16 (vertical)</option>
                                     </select>
                                 </div>
-                                <div class="input-group">
-                                    <label for="comfy-resolution">Longest side (pixels)</label>
-                                    <input type="number" id="comfy-resolution" value="1024" step="64" min="256" max="2048">
-                                </div>
-                                <div class="input-group">
-                                    <label for="comfy-lora">LoRA (optional – only ERNIE Turbo / Z-Image Turbo)</label>
-                                    <select id="comfy-lora">
-                                        <option value="">none</option>
-                                    </select>
-                                </div>
-                                <div class="input-group" id="comfy-lora-strength-group" style="display: none;">
-                                    <label for="comfy-lora-strength">LoRA strength</label>
-                                    <input type="number" id="comfy-lora-strength" value="1.0" step="0.05" min="0" max="2">
-                                </div>
                             </div>
                                 <div class="input-group" id="comfy-picture-group" style="display: none;">
                                     <label id="comfy-picture-label">Picture 1 – the image to edit, or the scene</label>
@@ -383,6 +373,25 @@
                                 </div>
                                 <button id="comfy-batch-start-btn" class="btn btn-primary btn-full">Start batch</button>
                             </div>
+                            <!-- expert fields, folded (owner 2026-12-10): visible stay mode, model, aspect ratio and the pictures -->
+                            <details id="comfy-more" class="pg-more">
+                                <summary>More settings</summary>
+                                <div id="comfy-generate-more-fields">
+                                    <div class="input-group">
+                                        <label for="comfy-resolution">Longest side (pixels)</label>
+                                        <input type="number" id="comfy-resolution" value="1024" step="64" min="256" max="2048">
+                                    </div>
+                                    <div class="input-group">
+                                        <label for="comfy-lora">LoRA (optional – only ERNIE Turbo / Z-Image Turbo)</label>
+                                        <select id="comfy-lora">
+                                            <option value="">none</option>
+                                        </select>
+                                    </div>
+                                    <div class="input-group" id="comfy-lora-strength-group" style="display: none;">
+                                        <label for="comfy-lora-strength">LoRA strength</label>
+                                        <input type="number" id="comfy-lora-strength" value="1.0" step="0.05" min="0" max="2">
+                                    </div>
+                                </div>
                             <div class="config-grid" id="comfy-single-config-grid">
                                 <div class="input-group">
                                     <label for="comfy-steps">Steps</label>
@@ -402,6 +411,7 @@
                                 <label for="comfy-filename" title="Optional – also saves the image under this name (.png) on the server, retrievable through GET /api/comfyui/images/{filename}.">Save as a file (optional)</label>
                                 <input type="text" id="comfy-filename" placeholder="e.g. mountains-1">
                             </div>
+                            </details>
                             <button id="comfy-generate-btn" class="btn btn-primary">Generate image</button>
                         </div>
                     </div>
@@ -601,7 +611,7 @@ France is known for its cheese.</textarea></div>
                     </div>
                     <div class="card">
                         <div class="card-header"><h2>Sorted</h2></div>
-                        <pre id="rr-result" class="sw-result">Noch nichts sortiert.</pre>
+                        <pre id="rr-result" class="sw-result">Nothing sorted yet.</pre>
                     </div>
                 </div>
             </div>
@@ -690,12 +700,15 @@ France is known for its cheese.</textarea></div>
                                 </select>
                                 <div id="dl-layout" class="dl-panel" hidden></div>
                             </div>
+                            <details id="lay-more" class="pg-more">
+                                <summary>More settings</summary>
                             <div class="input-group lay-row">
                                 <label for="lay-steps">Steps</label>
                                 <input type="number" id="lay-steps" min="1" max="60" placeholder="default">
                                 <label for="lay-seed">Seed</label>
                                 <input type="number" id="lay-seed" placeholder="random">
                             </div>
+                            </details>
                             <div class="input-group">
                                 <label>Elements <span class="muted small">(draw them on the canvas on the right)</span></label>
                                 <div id="lay-elements" class="lay-elements"></div>
@@ -736,7 +749,7 @@ France is known for its cheese.</textarea></div>
                             </div>
                             <div class="input-group">
                                 <label>Models</label>
-                                <div id="cmp-models" class="cmp-models"><span class="muted small">Loading models …</span></div>
+                                <div id="cmp-models" class="cmp-models" role="group" aria-label="Models"><span class="muted small">Loading models …</span></div>
                                 <div id="dl-compare" class="dl-panel" hidden></div>
                             </div>
                             <div class="input-group">
@@ -753,10 +766,13 @@ France is known for its cheese.</textarea></div>
                                 <label for="cmp-steps">Step counts <span class="muted small">(empty = each model's default)</span></label>
                                 <input type="text" id="cmp-steps" placeholder="e.g. 4, 8, 20" inputmode="numeric">
                             </div>
+                            <details id="cmp-more" class="pg-more">
+                                <summary>More settings</summary>
                             <div class="input-group">
                                 <label for="cmp-seeds">Seeds <span class="muted small">(empty = one random seed for all)</span></label>
-                                <input type="text" id="cmp-seeds" placeholder="z. B. 7, 42" inputmode="numeric">
+                                <input type="text" id="cmp-seeds" placeholder="e.g. 7, 42" inputmode="numeric">
                             </div>
+                            </details>
                             <div id="cmp-count" class="cmp-count" aria-live="polite"></div>
                             <div style="display:flex; gap:8px; flex-wrap:wrap;">
                                 <button id="cmp-run" class="btn btn-primary">Start comparison</button>
@@ -847,6 +863,11 @@ France is known for its cheese.</textarea></div>
                             <div class="input-group video-row">
                                 <div><label for="video-seconds">Length (s)</label><input type="number" id="video-seconds" min="1" max="10" step="1"></div>
                                 <div><label for="video-resolution">Size</label><select id="video-resolution"></select></div>
+                            </div>
+                            <!-- expert fields, folded (owner 2026-12-10) -->
+                            <details id="video-more" class="pg-more">
+                                <summary>More settings</summary>
+                            <div class="input-group video-row">
                                 <div id="video-steps-group"><label for="video-steps">Steps</label><input type="number" id="video-steps" min="1" max="20" step="1"></div>
                                 <div><label for="video-seed">Seed</label><input type="number" id="video-seed" min="0" placeholder="random"></div>
                             </div>
@@ -859,9 +880,10 @@ France is known for its cheese.</textarea></div>
                             <label class="input-group video-check" id="video-sage-group" hidden>
                                 <input type="checkbox" id="video-sage"> SageAttention (faster attention; on by default for Wan)
                             </label>
-                            <details class="input-group">
-                                <summary>Avoid (negative prompt)</summary>
+                            <div class="input-group">
+                                <label for="video-negative">Avoid (negative prompt)</label>
                                 <textarea id="video-negative" rows="2" placeholder="default: cartoon, blurry, distorted faces, extra limbs …"></textarea>
+                            </div>
                             </details>
                             <button id="video-run-btn" class="btn btn-primary">Create video</button>
                             <button id="video-cancel-btn" class="btn btn-secondary" hidden>Cancel</button>
@@ -999,7 +1021,7 @@ France is known for its cheese.</textarea></div>
     </dialog>
     <script src="errors.js?v=1"></script>
     <script src="i18n.js?v=1"></script>
-    <script src="i18n.de.js?v=21"></script>
+    <script src="i18n.de.js?v=23"></script>
     <!-- additions:early -->
     <script src="models.js?v=3"></script>
     <script src="imagesteps.js?v=1"></script>
@@ -1009,19 +1031,21 @@ France is known for its cheese.</textarea></div>
     <script src="apierror.js?v=3"></script>
     <script src="progress.js?v=1"></script>
     <script src="safehtml.js?v=1"></script>
-    <script src="app.js?v=129"></script>
-    <script src="downloads.js?v=9"></script>
+    <script src="nav.js?v=1"></script>
+    <script src="app.js?v=130"></script>
+    <script src="downloads.js?v=10"></script>
     <script src="docsrender.js?v=1"></script>
     <script src="docs.js?v=4"></script>
     <script src="layout.js?v=25"></script>
-    <script src="compare.js?v=20"></script>
-    <script src="speech.js?v=9"></script>
+    <script src="cmppick.js?v=1"></script>
+    <script src="compare.js?v=21"></script>
+    <script src="speech.js?v=10"></script>
     <script src="talk.js?v=16"></script>
     <script src="texts.js?v=4"></script>
-    <script src="video.js?v=12"></script>
+    <script src="video.js?v=13"></script>
     <script src="pictures.js?v=3"></script>
-    <script src="overview.js?v=6"></script>
-    <script src="help.js?v=7"></script>
+    <script src="overview.js?v=8"></script>
+    <script src="help.js?v=8"></script>
     <!-- additions:late -->
     <script>document.getElementById('lang-slot').replaceWith(I18N.switcher());</script>
 </body>

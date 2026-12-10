@@ -11,9 +11,24 @@ Do NOT bump for UI-only, ComfyUI, documentation, or other changes that
 don't touch the llama.cpp/model-serving path.
 """
 
-BACKEND_VERSION = 30
+BACKEND_VERSION = 31
 
 VERSION_LOG = [
+    {
+        "version": 31,
+        "date": "2026-12-10",
+        "change": (
+            "Several llama.cpp versions side by side (GET /api/llamacpp): LLAMA_SERVER_BIN, prebuilt releases in "
+            "runtimes/ (installed by a click, sha256-checked) and own builds the owner adds by folder. Each load "
+            "picks its version: the owner's choice for the model, else the default (LLAMA_SERVER_BIN unless another "
+            "is set in the dashboard) unless known not to run it, else one known to run it. A load that fails "
+            "because the version can't run the model (unknown architecture / pre-tokenizer, unsupported tensor "
+            "type, unknown flag -- never memory, files, ports, GPUs) tries a version known to run it, else the "
+            "newest installed, once in the same request; outcomes, speeds per card (from the servers' logs) and "
+            "probe results are kept per model and version (llamacpp_compat.json). Motivation: Qwen4 needs b13004+, "
+            "the other models were verified on b12818."
+        ),
+    },
     {
         "version": 30,
         "date": "2026-12-06",

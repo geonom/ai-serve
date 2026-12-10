@@ -74,8 +74,17 @@ async def lifespan(app: FastAPI):
     from backend.loop_watch import LoopWatch
     loop_watch = LoopWatch()
     loop_watch.start(asyncio.get_running_loop())
-    scan_existing_llama_servers()
+    # AI_SERVE_NO_ADOPT=1: a test gateway beside the real one (with AI_SERVE_MULTI) leaves the real one alone -- it
+    # adopts none of its model servers (its keep-alive timers would stop them) and changes no exposure (its own empty
+    # service_exposure.json would take the real one's Tailscale routes away)
+    test_gateway = os.environ.get("AI_SERVE_NO_ADOPT", "").strip() not in ("", "0", "false", "no")
+    if not test_gateway:
+        scan_existing_llama_servers()
+    else:
+        logger.warning("AI_SERVE_NO_ADOPT: running llama-servers are not adopted, exposure is left as it is")
     try:
+        if test_gateway:
+            raise RuntimeError("test gateway (AI_SERVE_NO_ADOPT): exposure left alone")
         # Owner gates live in this process; Serve routes persist in tailscaled.
         from backend.routers import services as services_router
         errors = await services_router.apply_exposure()
@@ -201,6 +210,7 @@ async def _validation_error(request, exc):
 # Routers — order matters only for duplicate paths (first registered wins)
 from backend.routers import advice, audio_jobs, cluster, comfyui_compat, dashboard, gpu, gateway, hf_download, llm_formats, media, coordination, ocr, overview, plugins, services, smoketest, video_jobs, vision  # noqa: E402
 from backend.routers import versions as versions_router  # noqa: E402
+from backend.routers import llamacpp as llamacpp_router  # noqa: E402
 
 app.include_router(dashboard.router)
 app.include_router(cluster.router)
@@ -221,6 +231,7 @@ app.include_router(comfyui_compat.router)
 app.include_router(vision.router)
 app.include_router(advice.router)
 app.include_router(versions_router.router)
+app.include_router(llamacpp_router.router)
 
 # parts only the developer's own setup has (not in the public release): they add their routes, middleware and
 # open paths here, before the frontend is mounted

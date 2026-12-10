@@ -36,6 +36,21 @@ def _plugins_unreachable(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _llamacpp_versions_of_their_own(monkeypatch, tmp_path):
+    """Never this machine's llama.cpp versions, choices or compatibility book (llamacpp_runtimes.json,
+    llamacpp_compat.json), never its llama-server binaries, never GitHub: one version (the setting's, missing)
+    unless a test builds its own service."""
+    from backend import llamacpp_service as S
+
+    def no_network():
+        raise RuntimeError("no network in unit tests")
+    svc = S.RuntimeService(str(tmp_path / "llamacpp_runtimes.json"), str(tmp_path / "llamacpp_compat.json"),
+                           "/nonexistent-llama.cpp/build/bin/llama-server", str(tmp_path / "no-runtimes"),
+                           suggest_glob=str(tmp_path / "no-suggestions*"), release_fetcher=no_network)
+    monkeypatch.setattr(S, "RUNTIMES", svc)
+
+
+@pytest.fixture(autouse=True)
 def _no_cluster_devices(monkeypatch):
     """No enrolled devices unless a test says so -- otherwise a real node enrolled on
     this machine (cluster_nodes.json) would take requests in unrelated tests."""

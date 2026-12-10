@@ -190,40 +190,35 @@ def get_model_size_mb(model_path: str) -> float:
     return 0.0
 
 
-_llamacpp_version_cache: Optional[Dict[str, Any]] = None
+_llamacpp_version_cache: Dict[str, Dict[str, Any]] = {}
 
 
-def get_llamacpp_version() -> Dict[str, Any]:
-    """Query the configured llama-server binary for its build version.
+def get_llamacpp_version(binary: Optional[str] = None) -> Dict[str, Any]:
+    """Ask a llama-server binary for its build -- the default version's (backend/llamacpp_service.py) unless one is
+    named. Cached per binary: the file on disk doesn't change without a rebuild."""
+    if binary is None:
+        from backend.llamacpp_service import RUNTIMES
+        binary = RUNTIMES.default_binary()
+    cached = _llamacpp_version_cache.get(binary)
+    if cached is not None:
+        return cached
 
-    Cached in-process since the binary on disk doesn't change without a backend
-    restart (only a full rebuild of llama.cpp itself does).
-    """
-    global _llamacpp_version_cache
-    if _llamacpp_version_cache is not None:
-        return _llamacpp_version_cache
-
-    result = {"binary": LLAMA_SERVER_BIN, "build_number": None, "commit": None, "raw": None, "error": None}
+    result = {"binary": binary, "build_number": None, "commit": None, "raw": None, "error": None}
     try:
         proc = subprocess.run(
-            [LLAMA_SERVER_BIN, "--version"], capture_output=True, text=True, timeout=5,
+            [binary, "--version"], capture_output=True, text=True, timeout=5, env=llama_env(binary),
         )
         raw = (proc.stdout + proc.stderr).strip()
         result["raw"] = raw
         # llama.cpp's own --version output format has changed across builds:
         # older builds print "version: 9986 (91c631b21)"; newer ones print
-        # "version: 0.3.0-dev (build 10665, commit ca3d5a3e1)". Try the new
-        # form first, fall back to the old one so either build is parseable.
-        match = re.search(r"\(build\s+(\d+),\s*commit\s+([0-9a-f]+)\)", raw)
-        if not match:
-            match = re.search(r"version:\s*(\d+)\s*\(([0-9a-f]+)\)", raw)
-        if match:
-            result["build_number"] = int(match.group(1))
-            result["commit"] = match.group(2)
+        # "version: 0.3.0-dev (build 10665, commit ca3d5a3e1)". Either is parsed.
+        from backend.llamacpp_runtimes import parse_version
+        result["build_number"], result["commit"] = parse_version(raw)
     except Exception as e:
         result["error"] = str(e)
 
-    _llamacpp_version_cache = result
+    _llamacpp_version_cache[binary] = result
     return result
 
 
@@ -292,7 +287,7 @@ def _auto(models: List[Dict[str, str]]) -> Tuple[str, Optional[str]]:
     for port, info in list(state.managed_processes.items()):
         proc = info.get("process")
         if (proc and proc.poll() is None and not info.get("embedding") and not info.get("reranking")
-                and _can_chat(info["model"])):
+                and not info.get("probe") and _can_chat(info["model"])):
             if info.get("active_requests", 0) <= 0 and not info.get("loading"):
                 return info["model"], None
             busy = busy or info["model"]
@@ -573,12 +568,13 @@ def _apple_wired_limit_mb() -> int:
         return 0
 
 
-def llama_env() -> Dict[str, str]:
+def llama_env(binary: Optional[str] = None) -> Dict[str, str]:
     """The environment for a llama-server: a prebuilt llama.cpp (installer, runtimes/) keeps its libraries next to
-    the binary, so that folder goes first on the library path (harmless for a system install)."""
+    the binary, so that folder goes first on the library path (harmless for a system install). `binary`: the
+    version this server runs (backend/llamacpp_service.py), else LLAMA_SERVER_BIN."""
     env = os.environ.copy()
     env.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")   # numbers as nvidia-smi counts them (backend/gpu_ids.py)
-    lib_dir = os.path.dirname(LLAMA_SERVER_BIN)
+    lib_dir = os.path.dirname(binary or LLAMA_SERVER_BIN)
     if lib_dir:
         for var in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"):
             env[var] = os.pathsep.join(p for p in (lib_dir, env.get(var, "")) if p)
@@ -903,6 +899,11 @@ async def _reserve_split(need_mb: int, purpose: str, layers=None):
 async def stop_server_by_port(port: int):
     info = state.managed_processes.get(port)
     if info is not None:
+        try:     # the speeds of its runs, for the version table (backend/llamacpp_service.py)
+            from backend.llamacpp_service import RUNTIMES
+            RUNTIMES.harvest(port, info)
+        except Exception as e:
+            logger.warning(f"Port {port}: could not read its speeds: {e}")
         proc = info.get("process")
         log_file = info.get("log_file")
         if info.get("keep_alive_task"):
@@ -1089,6 +1090,15 @@ def llm_adapters_name(path: str) -> str:
     return name_from_file(path)
 
 
+def _runtime_id_of(cmd: List[str]) -> Optional[str]:
+    try:
+        from backend.llamacpp_service import RUNTIMES
+        r = RUNTIMES.runtime_of_command(cmd)
+        return r.id if r else None
+    except Exception:
+        return None
+
+
 def scan_existing_llama_servers():
     logger.info("Scanning for existing llama-server processes...")
     foreign = _foreign_ports()
@@ -1217,6 +1227,9 @@ def scan_existing_llama_servers():
                     "mmproj_path": mmproj_path,
                     # the adapters it was started with, by id (only a gateway load switches them per request)
                     "adapters": [llm_adapters_name(x) for x in lora_paths] if "--lora-init-without-apply" in cmd else [],
+                    # which llama.cpp version it runs, by its binary (None: one that isn't listed)
+                    "runtime": _runtime_id_of(cmd),
+                    "binary": cmd[0] if cmd else None,
                 }
                 # Confirmed live (2026-08-27): without this, an adopted instance never
                 # gets a keep_alive_task at all -- the "keep_alive": 300 line above is
@@ -1273,14 +1286,64 @@ async def get_or_load_model(
             from backend.config import LORA_DIRS
             adapters, _ = await asyncio.to_thread(llm_adapters.for_model, model_path, LORA_DIRS)
         if adapter and adapter not in [a.name for a in adapters]:
-            from fastapi import HTTPException
             have = ", ".join(a.name for a in adapters) or "none"
             raise HTTPException(status_code=400, detail=f"No adapter {adapter!r} for {os.path.basename(model_path)} "
                                                         f"(adapters for it: {have}; see GET /v1/llm/models)")
-        return await _load_locked(
-            model_path, gpu_id, ctx_size, threads, n_gpu_layers, keep_alive, mmproj_path, embedding,
-            draft_model_path, bundled_mtp, pooling, reranking, parallel, adapters, adapter,
-        )
+        # which llama.cpp version (backend/llamacpp_service.py): the owner's choice for this model, else the default
+        # unless known not to run it, else one known to -- and once more with another when this one can't run it
+        from backend.llamacpp_service import RUNTIMES
+        pick = await RUNTIMES.pick_async(model_path)
+        try:
+            return await _load_locked(
+                model_path, gpu_id, ctx_size, threads, n_gpu_layers, keep_alive, mmproj_path, embedding,
+                draft_model_path, bundled_mtp, pooling, reranking, parallel, adapters, adapter, pick,
+            )
+        except LoadCrash as e:
+            if e.failure.kind != "unsupported" or pick is None:
+                raise
+            nxt = await RUNTIMES.fallback_for(model_path, pick.runtime.id)
+            if nxt is None:
+                raise
+            name = os.path.basename(model_path)
+            logger.warning(f"llama.cpp {pick.runtime.label} can't run {name} ({e.failure.line}) -- trying "
+                           f"{nxt.runtime.label} ({nxt.choice.reason})")
+            from backend import events
+            events.record("model", "{model}: llama.cpp {a} can't run it -- trying {b}", model=name,
+                          a=pick.runtime.label, b=nxt.runtime.label)
+            try:
+                return await _load_locked(
+                    model_path, gpu_id, ctx_size, threads, n_gpu_layers, keep_alive, mmproj_path, embedding,
+                    draft_model_path, bundled_mtp, pooling, reranking, parallel, adapters, adapter, nxt,
+                )
+            except HTTPException as e2:
+                raise HTTPException(status_code=e2.status_code, detail=(
+                    f"llama.cpp {pick.runtime.label} can't run {name} ({e.failure.line}); with {nxt.runtime.label} "
+                    f"it failed too: {e2.detail}"))
+
+
+async def load_for_probe(model_path: str, runtime: Any, kind: str = "chat", ctx_size: int = 8192) -> int:
+    """A load of its own for a probe (backend/llamacpp_service.py): this version, through the GPU manager like any
+    load, never reusing a running instance and never reused by requests; the caller unloads it."""
+    from backend.llamacpp_runtimes import Choice
+    from backend.llamacpp_service import Pick
+    embedding, reranking = kind == "embedding", kind == "rerank"
+    mmproj = None if (embedding or reranking) else find_mmproj_path(model_path)
+    draft = None if (embedding or reranking) else find_draft_model_path(model_path)
+    bundled = bool(draft is None and not (embedding or reranking) and gguf_has_bundled_mtp(model_path))
+    abs_model = os.path.abspath(model_path)
+    lock = _model_load_locks.setdefault(abs_model, asyncio.Lock())
+    async with lock:
+        return await _load_locked(model_path, None, ctx_size, 8, -1, 3600, mmproj, embedding, draft, bundled, None,
+                                  reranking, 1, [], None, Pick(runtime, Choice(runtime.id, "probe")), probe=True)
+
+
+class LoadCrash(HTTPException):
+    """llama-server ended during its start; `failure` says why (backend/llamacpp_runtimes.py classify_failure):
+    unsupported = this version can't run this model, memory, other."""
+
+    def __init__(self, status_code: int, detail: str, failure: Any, runtime_id: Optional[str]):
+        super().__init__(status_code=status_code, detail=detail)
+        self.failure, self.runtime_id = failure, runtime_id
 
 
 async def _load_locked(
@@ -1299,6 +1362,8 @@ async def _load_locked(
     parallel: Optional[int] = None,
     adapters: Optional[List[Any]] = None,   # llm_adapters.Adapter: loaded with the model, switched off
     adapter: Optional[str] = None,          # the one this request wants: the instance must have it
+    pick: Optional[Any] = None,             # llamacpp_service.Pick: the llama.cpp version; None = by the rule
+    probe: bool = False,                    # a probe's own instance: never reuses one, never reused
 ) -> int:
     from fastapi import HTTPException
     adapters = adapters or []
@@ -1317,6 +1382,8 @@ async def _load_locked(
         embedding = True
 
     for port, info in list(state.managed_processes.items()):
+        if probe or info.get("probe"):
+            continue      # a probe's instance is its own (backend/llamacpp_service.py)
         if os.path.abspath(info["model"]) == os.path.abspath(model_path):
             if gpu_split.serves(gpu_id, info):   # a number: on that card alone; "all": a spread instance
                 proc = info.get("process")
@@ -1477,8 +1544,17 @@ async def _load_locked(
         embedding = False
         reranking = False
 
+    if pick is None:
+        try:
+            from backend.llamacpp_service import RUNTIMES
+            pick = RUNTIMES.pick(model_path)
+        except Exception as e:     # the version list must never make a load fail on its own
+            logger.warning(f"llama.cpp versions: {e} -- using {LLAMA_SERVER_BIN}")
+    binary = pick.runtime.path if pick is not None else LLAMA_SERVER_BIN
+    runtime_id = pick.runtime.id if pick is not None else None
+
     port = await reserve_free_port()
-    env = llama_env()
+    env = llama_env(binary)
     if split_devices:
         env["CUDA_VISIBLE_DEVICES"] = visible_devices_list(split_devices)   # in order: CUDA's device 0 leads
         logger.info(f"CUDA_VISIBLE_DEVICES={env['CUDA_VISIBLE_DEVICES']} (GPUs {split_devices}) for port {port}")
@@ -1487,7 +1563,7 @@ async def _load_locked(
         logger.info(f"CUDA_VISIBLE_DEVICES={env['CUDA_VISIBLE_DEVICES']} (GPU {target_gpu_id}) for port {port}")
 
     cmd = [
-        LLAMA_SERVER_BIN,
+        binary,
         "-m", model_path,
         "--port", str(port),
         "-c", str(ctx_size),
@@ -1496,6 +1572,8 @@ async def _load_locked(
         "--host", "127.0.0.1",
         "--jinja",
     ]
+    if pick is not None and pick.choice.reason != "default":
+        logger.info(f"{os.path.basename(model_path)}: llama.cpp {pick.runtime.label} ({pick.choice.reason})")
     if embedding:
         cmd.append("--embedding")
     if reranking:
@@ -1542,7 +1620,7 @@ async def _load_locked(
             from backend.cluster.local import MANAGER
             for r in reservations:
                 MANAGER.confirm(r.id, proc.pid)  # now bound to this process (on each card it uses)
-        remember_origin(proc.pid, "gateway")
+        remember_origin(proc.pid, "probe" if probe else "gateway")
         state.managed_processes[port] = {
             "process": proc,
             "log_file": log_file,
@@ -1567,6 +1645,10 @@ async def _load_locked(
             "parallel": parallel,
             "adapters": [a.name for a in adapters],   # llama-server's adapter ids, in order
             "loading": True,  # the GPU manager treats a loading instance as busy
+            "runtime": runtime_id,                    # the llama.cpp version (backend/llamacpp_service.py)
+            "runtime_reason": pick.choice.reason if pick is not None else None,
+            "binary": binary,
+            "probe": probe,
         }
 
         ready = False
@@ -1601,11 +1683,22 @@ async def _load_locked(
                 detail += (f" The model file ({os.path.realpath(model_path)}) is unreadable right now -- "
                            f"is the drive it lies on healthy and connected?")
                 status = 503
+            from backend.llamacpp_runtimes import Failure, classify_failure
+            failure = classify_failure(_tail_log_file(log_file_path, 400)) if crashed else Failure("other", reason)
+            if failure.kind == "unsupported" and pick is not None:
+                # this version can't run this model: remembered, so the next load takes another (and the gateway
+                # tries another one right away -- get_or_load_model)
+                from backend.llamacpp_service import RUNTIMES
+                RUNTIMES.record_load(model_path, pick.runtime.id, "unsupported", failure.line)
+                detail = f"llama.cpp {pick.runtime.label} can't run this model ({failure.line}). " + detail
             if log_tail:
                 detail += f" Last log lines:\n{log_tail}"
-            raise HTTPException(status_code=status, detail=detail)
+            raise LoadCrash(status, detail, failure, runtime_id)
 
         logger.info(f"Server ready on port {port} after {elapsed}s.")
+        if pick is not None:
+            from backend.llamacpp_service import RUNTIMES
+            RUNTIMES.record_load(model_path, pick.runtime.id, "ok")
         if adapters:
             # llama.cpp b12818 applies them at 1.0 to requests without `lora` despite --lora-init-without-apply: off
             # by default, also for clients on its port (the gateway sends `lora` with every request anyway)

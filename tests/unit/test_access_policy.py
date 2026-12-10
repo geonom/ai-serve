@@ -237,7 +237,9 @@ class TestForeignPagesCantActAsTheOwner:
                                       "/api/plugins/comfyui/install", "/api/plugins/comfyui/start",
                                       "/api/services/comfyui/start", "/api/services/x/exposure",
                                       "/api/model-servers", "/api/cluster/enroll", "/api/models/hf/download",
-                                      "/api/start", "/api/stop", "/api/models/unload", "/api/gpu/consumers/x/unload"])
+                                      "/api/start", "/api/stop", "/api/models/unload", "/api/gpu/consumers/x/unload",
+                                      "/api/llamacpp/runtimes", "/api/llamacpp/install", "/api/llamacpp/default",
+                                      "/api/llamacpp/pins", "/api/llamacpp/probe", "/api/llamacpp/runtimes/b1"])
     def test_owner_actions_refuse_another_local_page(self, path):
         for origin in ("http://localhost:8188", "http://127.0.0.1:5173", "https://my-pc.example-tailnet.ts.net:18080"):
             d = self.ask({"host": "localhost:8030", "origin": origin}, path=path)
@@ -255,7 +257,7 @@ class TestForeignPagesCantActAsTheOwner:
         assert self.ask({"host": "localhost:8030"}, path="/api/plugins/add/job1/confirm").allowed
 
     @pytest.mark.parametrize("path", ["/v1/chat/completions", "/api/status", "/api/plugins", "/api/plugins/available",
-                                      "/api/tts/generate"])
+                                      "/api/tts/generate", "/api/llamacpp"])
     def test_other_paths_still_take_this_machines_other_pages(self, path):
         assert self.ask({"host": "localhost:8030", "origin": "http://127.0.0.1:5173"}, path=path).allowed
 

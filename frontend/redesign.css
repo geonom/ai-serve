@@ -368,3 +368,9 @@ body[data-package="mac-app"] .offline-banner .pkg-other { display: none; }
 .overview-plugins-note:hover { text-decoration: underline; }
 .side-version { padding: 2px 2px 0; line-height: 1.35; overflow-wrap: anywhere; }
 .plugin-here { margin-top: 2px; color: var(--text-main); }
+/* llama.cpp versions (llamacpp.js): the model x version table stays quiet -- Probe shows where the pointer or focus is */
+.lc-table .lc-cell { white-space: nowrap; }
+.lc-table .lc-probe { opacity: 0; min-height: 24px; font-size: 13px; }
+.lc-table tr:hover .lc-probe, .lc-table .lc-probe:focus { opacity: 1; }
+@media (hover: none) { .lc-table .lc-probe { opacity: 1; } }
+.lc-opts .link-btn{margin-right:8px}.lc-opts .lc-on{font-weight:600;text-decoration:underline}.lc-more{margin:6px 0 10px}.lc-more summary{cursor:pointer}

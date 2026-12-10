@@ -36,6 +36,20 @@ class TestInstances:
         assert row["status"] == "outdated" and "9670" in row["have"] and "adopted" in row["note"]
         assert out["outdated"] == 1
 
+    def test_a_server_on_another_listed_version_by_choice_is_no_alarm(self):
+        """Several llama.cpp versions (owner 2026-12-10): a model runs on b13004 because the default can't run it,
+        or on b12010 because the owner chose it -- that is meant, not outdated."""
+        out, it = items(instances=[{"port": 4, "model": "q.gguf", "build_info": "b12010-x", "origin": "gateway",
+                                    "runtime": "llama.cpp-b12010", "runtime_reason": "pinned", "default": False}])
+        row = it[("server", "port 4")]
+        assert row["status"] == "ok" and "b12010" in row["have"] and "chosen" in row["note"]
+        assert out["outdated"] == 0 and out["differs"] == 0
+
+    def test_a_server_on_the_default_version_is_still_compared(self):
+        out, it = items(instances=[{"port": 5, "model": "q.gguf", "build_info": "b12010-x", "origin": "gateway",
+                                    "runtime": "llama.cpp-b12818", "runtime_reason": "default", "default": True}])
+        assert it[("server", "port 5")]["status"] == "outdated"
+
     def test_unknown_build(self):
         out, it = items(instances=[{"port": 3, "model": "m.gguf", "build_info": None}])
         assert it[("server", "port 3")]["status"] == "unknown" and out["outdated"] == 0

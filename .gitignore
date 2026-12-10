@@ -43,6 +43,9 @@ venv.*/
 services.json
 voice_library/
 instance_origins.json
+# llama.cpp versions: the owner's default/choices/folders, and which model runs with which (backend/llamacpp_service.py)
+llamacpp_runtimes.json
+llamacpp_compat.json
 # what the packages (AppImage, .app) add to the copy they install
 /bin/
 /.bundle

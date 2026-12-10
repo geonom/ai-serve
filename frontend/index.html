@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ai-serve</title>
     <link rel="stylesheet" href="style.css?v=1.4">
-    <link rel="stylesheet" href="redesign.css?v=8">
+    <link rel="stylesheet" href="redesign.css?v=10">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -81,6 +81,11 @@
                     <input id="compute-model-search" type="search" class="r-input" placeholder="Search models" aria-label="Search models"></div>
                 <div id="compute-models"><div class="empty-state">Loading…</div></div>
                 <div id="devices-place"></div>
+            </section>
+            <section class="r-card" aria-label="llama.cpp versions">
+                <div class="r-card-head"><h2 data-i18n>llama.cpp versions <span class="muted">which model runs with which</span></h2></div>
+                <p class="muted">Every model loads with the default version unless you choose another for it. When a version can't run a model (a new architecture or tokenizer), ai-serve tries one known to run it, else the newest here, once, and remembers how it went. Hover a mark for the reason or the speeds; Probe loads the model with that version, asks it a few questions and unloads it again. Nothing is ever deleted.</p>
+                <div id="llamacpp"><div class="empty-state">Loading…</div></div>
             </section>
             <section class="r-card" aria-label="More model servers">
                 <div class="r-card-head"><h2 data-i18n>More model servers <span class="muted">Ollama, LM Studio, llama-server …</span></h2></div>
@@ -363,12 +368,13 @@
     </div>
 
     <script src="i18n.js?v=1"></script>
-    <script src="i18n.de.js?v=22"></script>
+    <script src="i18n.de.js?v=24"></script>
     <script src="app.js?v=3.19"></script>
     <script src="services.js?v=12"></script>
     <script src="devices.js?v=9"></script>
     <script src="icons.js?v=4"></script>
-    <script src="compute.js?v=4"></script>
+    <script src="compute.js?v=5"></script>
+    <script src="llamacpp.js?v=2"></script>
     <script src="modelservers.js?v=3"></script>
     <script src="downloads.js?v=2"></script>
     <script src="pluginstore.js?v=4"></script>

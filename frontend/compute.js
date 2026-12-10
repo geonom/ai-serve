@@ -186,6 +186,7 @@ async function fetchCompute() {
     renderComputeModels();
     updateComputeCount();
     fetchVersions();
+    if (typeof fetchLlamacpp === 'function') fetchLlamacpp();
 }
 
 // Which parts are out of date compared with this machine (GET /api/versions, rules backend/versions.py; owner

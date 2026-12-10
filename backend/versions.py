@@ -52,8 +52,13 @@ def assess(coord: Dict[str, Any], instances: List[Dict[str, Any]], devices: List
     for i in instances:
         origin = i.get("origin") or ""
         note = {"adopted": "adopted: started outside ai-serve", "api_start": "started by hand"}.get(origin, "")
-        rows.append(_build_row("server", f"port {i.get('port')}", str(i.get("model") or ""),
-                               build_of(i.get("build_info")), want, note))
+        row = _build_row("server", f"port {i.get('port')}", str(i.get("model") or ""),
+                         build_of(i.get("build_info")), want, note)
+        if i.get("runtime") and i.get("default") is False and row["status"] in ("outdated", "differs"):
+            # another listed llama.cpp version, chosen for this model (backend/llamacpp_runtimes.py): meant
+            row["status"] = "ok"
+            row["note"] = f"llama.cpp version chosen for this model ({i.get('runtime_reason') or 'by hand'})"
+        rows.append(row)
     for d in devices:
         node = str(d.get("id"))
         if not d.get("online"):

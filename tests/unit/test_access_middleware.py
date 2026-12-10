@@ -103,6 +103,9 @@ def test_real_app_refuses_lan_and_strangers(monkeypatch):
     monkeypatch.setattr(network, "_ACTIVE", network.load_provider("tailscale", ""))   # not the default any more
     monkeypatch.setattr(tailscale, "info", lambda: tailscale.TailscaleInfo(owner=OWNER, dns_name="my-pc.x.ts.net"))
     monkeypatch.setattr(tailscale, "whois", lambda ip: {"100.64.7.11": OWNER}.get(ip, "someone@example.com"))
+    # a fresh middleware stack: an earlier test of the real app (in the full run) left "owner unknown" in the access
+    # middleware's short negative cache, which refused the owner's device below
+    monkeypatch.setattr(real_app, "middleware_stack", None)
     for path in ("/api/version", "/", "/api/services", "/v1/models"):
         assert client(real_app, "192.168.1.40").get(path).status_code == 403, path
         assert client(real_app, "100.90.1.2").get(path).status_code == 403, path

@@ -163,6 +163,11 @@ class StartRequest(BaseModel):
         description="Set to false to disable MTP speculative decoding auto-detection "
                      "(draft sidecar lookup and bundled-nextn-tensor detection).",
     )
+    runtime: Optional[str] = Field(
+        None,
+        description="The llama.cpp version to run it with: an id from GET /api/llamacpp. Omitted = the owner's "
+                     "choice for this model, else the default version (unless known not to run this model).",
+    )
 
 
 class CompareRequest(BaseModel):
@@ -234,6 +239,8 @@ class InstanceStatus(BaseModel):
     # llama-server -np the instance was started with (None = llama.cpp's own auto
     # choice, or an instance adopted after a backend restart).
     parallel: Optional[int] = None
+    runtime: Optional[str] = None          # the llama.cpp version it runs (GET /api/llamacpp); None = not listed
+    runtime_reason: Optional[str] = None   # why that one: default | pinned | known-good | newest-untried | probe ...
     # Set on the four port-less TTS engine entries (OmniVoice/Qwen3-TTS/CosyVoice/
     # Chatterbox) and on ComfyUI (frees VRAM, keeps the process) -- which endpoint the frontend's generic Stop & Unload button should
     # POST to, since none of them have a port to go through /api/stop with. See the
@@ -488,6 +495,18 @@ async def start_server(req: StartRequest):
     check_model_file_exists(req.model_path, "Model file")
     if req.mmproj_path:
         check_model_file_exists(req.mmproj_path, "Vision module (mmproj) file")
+    # the llama.cpp version (backend/llamacpp_service.py): asked for, else by the rule (no fallback here: /api/start
+    # answers before the model is loaded)
+    from backend.llamacpp_service import RUNTIMES, Pick
+    from backend.llamacpp_runtimes import Choice
+    if req.runtime:
+        chosen = RUNTIMES.get(req.runtime)
+        if chosen is None:
+            raise HTTPException(status_code=400, detail=f"No llama.cpp version {req.runtime!r} (GET /api/llamacpp)")
+        pick = Pick(chosen, Choice(chosen.id, "asked"))
+    else:
+        pick = await RUNTIMES.pick_async(req.model_path)
+    binary = pick.runtime.path if pick is not None else LLAMA_SERVER_BIN
 
     # port omitted -> auto-pick and atomically reserve a free one (guards against
     # two concurrent /api/start calls both defaulting to the same port and each
@@ -591,7 +610,7 @@ async def start_server(req: StartRequest):
             raise HTTPException(status_code=507, detail=f"No room for {os.path.basename(req.model_path)}: {why}")
 
     from backend.model_manager import llama_env
-    env = llama_env()
+    env = llama_env(binary)
     if split_devices:
         from backend.gpu_ids import visible_devices_list
         env["CUDA_VISIBLE_DEVICES"] = visible_devices_list(split_devices)   # in order: CUDA's device 0 leads
@@ -604,7 +623,7 @@ async def start_server(req: StartRequest):
         logger.info(f"CUDA_VISIBLE_DEVICES={env['CUDA_VISIBLE_DEVICES']} (GPU {target_gpu_id}) for port {port}")
 
     cmd = [
-        LLAMA_SERVER_BIN,
+        binary,
         "-m", req.model_path,
         "--port", str(port),
         "-c", str(req.ctx_size),
@@ -681,13 +700,58 @@ async def start_server(req: StartRequest):
             "origin": "api_start",   # someone's own instance: the gateway never restarts it (model_manager reuse)
             "keep_alive": 300,
             "keep_alive_task": None,
+            "runtime": pick.runtime.id if pick is not None else None,
+            "runtime_reason": pick.choice.reason if pick is not None else None,
+            "binary": binary,
         }
-        return {"status": "started", "pid": proc.pid, "port": port}
+        # followed in the background, so a crash by version (or the ready server) goes into the version table
+        asyncio.create_task(_watch_start(proc, port, req.model_path, pick.runtime.id if pick is not None else None,
+                                         log_file_path))
+        return {"status": "started", "pid": proc.pid, "port": port,
+                "runtime": pick.runtime.id if pick is not None else None}
     except Exception as e:
         if auto_picked and state.managed_processes.get(port, {}).get("reserving"):
             state.managed_processes.pop(port, None)
         logger.error(f"Failed to start llama-server on port {port}: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+async def _health_ok(port: int) -> bool:
+    try:
+        async with httpclient.AsyncClient(timeout=3) as c:
+            r = await c.get(f"http://127.0.0.1:{port}/health")
+            return r.status_code == 200
+    except Exception:
+        return False
+
+
+async def _watch_start(proc, port: int, model_path: str, rid: Optional[str], log_path: str,
+                       ready=_health_ok, poll_s: float = 2.0, limit_s: float = 1800) -> None:
+    """A start by hand (/api/start answers at once) followed until the server is ready or gone, so its outcome goes
+    into the version table like a gateway load's: ready = ok; a crash this version can't help (unknown architecture,
+    pre-tokenizer ...) = unsupported; anything else (memory, a port) says nothing about the version."""
+    if not rid:
+        return
+    from backend.llamacpp_service import RUNTIMES
+    from backend.llamacpp_runtimes import classify_failure
+    waited = 0.0
+    while waited <= limit_s:
+        if proc.poll() is not None:
+            try:
+                with open(log_path, encoding="utf-8", errors="replace") as f:
+                    tail = f.read()[-60000:]
+            except OSError:
+                return
+            failure = classify_failure(tail)
+            if failure.kind == "unsupported":
+                RUNTIMES.record_load(model_path, rid, "unsupported", failure.line)
+                logger.warning(f"Port {port}: llama.cpp {rid} can't run {os.path.basename(model_path)} ({failure.line})")
+            return
+        if await ready(port):
+            RUNTIMES.record_load(model_path, rid, "ok")
+            return
+        await asyncio.sleep(poll_s)
+        waited += poll_s or 1
 
 
 async def _raise_if_busy(port: int, info: Dict[str, Any], force: bool):
@@ -784,7 +848,7 @@ async def get_version():
         # how it was installed: "mac-app" from the Mac app's launcher, else "" (a plain word only)
         "package": pkg if re.fullmatch(r"[a-z][a-z0-9-]{0,30}", pkg := os.environ.get("AI_SERVE_PACKAGE", "")) else "",
         "components": {
-            "llamacpp": get_llamacpp_version(),
+            "llamacpp": await asyncio.to_thread(get_llamacpp_version),   # the default version (GET /api/llamacpp)
         },
     }
 
@@ -905,6 +969,8 @@ async def get_status():
             "tps": tps,
             "mmproj_path": info.get("mmproj_path"),
             "parallel": info.get("parallel"),
+            "runtime": info.get("runtime"),
+            "runtime_reason": info.get("runtime_reason"),
         })
 
     # Workers of GPU plugins (speech, transcription, other model servers ...; backend/plugins/registry.py): listed
@@ -944,13 +1010,18 @@ async def _tokenize_via_cli(model_path: str, content: str) -> dict:
     vocab-only, no VRAM/full-weight load (confirmed live: ~1s against a 27B model,
     dominated by mmap/file-open, not compute). Fallback path for /api/tokenize when no
     llama-server instance for the requested model is currently running."""
-    if not os.path.isfile(LLAMA_TOKENIZE_BIN) and not shutil.which(LLAMA_TOKENIZE_BIN):
+    # the llama-tokenize of the version this model loads with (a new tokenizer, e.g. Qwen4's, needs a new version)
+    from backend.llamacpp_service import RUNTIMES
+    from backend.model_manager import llama_env
+    tokenize_bin = RUNTIMES.tokenize_bin(model_path) if model_path else LLAMA_TOKENIZE_BIN
+    if not os.path.isfile(tokenize_bin) and not shutil.which(tokenize_bin):
         return {"success": False, "tokens_count": 0,
-                "error": f"llama-tokenize not found at '{LLAMA_TOKENIZE_BIN}' (set LLAMA_TOKENIZE_BIN)."}
+                "error": f"llama-tokenize not found at '{tokenize_bin}' (set LLAMA_TOKENIZE_BIN)."}
     try:
         proc = await asyncio.create_subprocess_exec(
-            LLAMA_TOKENIZE_BIN, "-m", model_path, "--stdin", "--show-count", "--no-parse-special",
+            tokenize_bin, "-m", model_path, "--stdin", "--show-count", "--no-parse-special",
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            env=llama_env(tokenize_bin),
         )
         stdout, stderr = await asyncio.wait_for(proc.communicate(input=content.encode("utf-8")), timeout=30.0)
         match = _TOKENIZE_COUNT_RE.search(stdout.decode("utf-8", "ignore"))

@@ -29,6 +29,8 @@ def _coordinator() -> Dict[str, Any]:
 
 async def _instances() -> List[Dict[str, Any]]:
     out = []
+    from backend.llamacpp_service import RUNTIMES
+    default = RUNTIMES.default_id()
     async with httpclient.AsyncClient(timeout=2.0) as c:
         for port, info in list(state.managed_processes.items()):
             proc = info.get("process")
@@ -44,7 +46,9 @@ async def _instances() -> List[Dict[str, Any]]:
                 except Exception:
                     build = None
             out.append({"port": port, "model": str(info.get("model") or "").rsplit("/", 1)[-1], "build_info": build,
-                        "origin": info.get("origin")})
+                        "origin": info.get("origin"), "runtime": info.get("runtime"),
+                        "runtime_reason": info.get("runtime_reason"),
+                        "default": info.get("runtime") == default if info.get("runtime") else None})
     return out
 
 

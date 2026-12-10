@@ -69,9 +69,9 @@ const DE = {
 const DE_PATTERNS = [
   [/^Chat, texts, describing images -- (\w+), 4-bit; runs with llama\.cpp on a GPU, a Mac or the CPU$/,
     'Chat, Texte, Bilder beschreiben – $1, 4 Bit; läuft mit llama.cpp auf einer Grafikkarte, einem Mac oder dem Prozessor'],
-  [/^Transcribes recordings \(WhisperX (large-v3-turbo\)|medium\) -- on the CPU); telling speakers apart with pyannote needs a Hugging Face token \(HF_TOKEN, see the README\)(; without a token: MOSS-Transcribe or Nemotron from Downloads)?$/,
+  [/^Transcribes recordings \(WhisperX (large-v3-turbo\)|medium\) -- on the CPU); telling speakers apart with pyannote needs a Hugging Face token \(HF_TOKEN, see docs\/install.md\)(; without a token: MOSS-Transcribe or Nemotron from Downloads)?$/,
     (m, which, alt) => 'Schreibt Aufnahmen ab (WhisperX ' + (which.startsWith('medium') ? 'medium) – auf dem Prozessor' : 'large-v3-turbo)') +
-      '; Sprecher zu trennen braucht für pyannote einen Hugging-Face-Schlüssel (HF_TOKEN, siehe README)' +
+      '; Sprecher zu trennen braucht für pyannote einen Hugging-Face-Schlüssel (HF_TOKEN, siehe docs/install.md)' +
       (alt ? '; ohne Schlüssel: MOSS-Transcribe oder Nemotron unter Downloads' : '')],
   [/^fits in ([\d.]+) GB on the GPU -- the most capable one here$/, 'passt in $1 GB der Grafikkarte – das fähigste hier'],
   [/^fits in ([\d.]+) GB on the GPU; the 12B needs ~12 GB$/, 'passt in $1 GB der Grafikkarte; das 12B braucht etwa 12 GB'],
@@ -90,8 +90,8 @@ const DE_PATTERNS = [
     'hier wird Chatterbox vorgeschlagen (geklonte Stimmen); Piper lässt sich jederzeit ergänzen'],
   [/^Whisper medium also runs on the CPU, slower$/, 'Whisper medium läuft auch auf dem Prozessor, langsamer'],
   [/^on a Mac through MLX$/, 'auf einem Mac über MLX'],
-  [/^Transcribes recordings \(mlx-whisper large-v3-turbo on the Mac's GPU, new and not yet tried on a Mac; WhisperX medium on the CPU as the fallback\); telling speakers apart with pyannote needs a Hugging Face token \(HF_TOKEN, see the README\)$/,
-    'Transkribiert Aufnahmen (mlx-whisper large-v3-turbo auf der Grafik des Mac, neu und auf einem Mac noch nicht erprobt; WhisperX medium auf dem Prozessor als Ersatz); Sprecher zu trennen braucht für pyannote einen Hugging-Face-Schlüssel (HF_TOKEN, siehe README)'],
+  [/^Transcribes recordings \(mlx-whisper large-v3-turbo on the Mac's GPU, new and not yet tried on a Mac; WhisperX medium on the CPU as the fallback\); telling speakers apart with pyannote needs a Hugging Face token \(HF_TOKEN, see docs\/install.md\)$/,
+    'Transkribiert Aufnahmen (mlx-whisper large-v3-turbo auf der Grafik des Mac, neu und auf einem Mac noch nicht erprobt; WhisperX medium auf dem Prozessor als Ersatz); Sprecher zu trennen braucht für pyannote einen Hugging-Face-Schlüssel (HF_TOKEN, siehe docs/install.md)'],
   [/^both image editors fit \(([\d.]+) GB on the GPU\)$/, 'beide Bildbearbeiter passen ($1 GB auf der Grafikkarte)'],
   [/^the smaller editor \(FLUX\.2 \[klein\]\) fits in ([\d.]+) GB on the GPU; Qwen-Image-Edit wants ~12 GB$/,
     'der kleinere Bearbeiter (FLUX.2 [klein]) passt in $1 GB der Grafikkarte; Qwen-Image-Edit will etwa 12 GB'],

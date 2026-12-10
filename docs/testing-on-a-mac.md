@@ -1,6 +1,6 @@
 # Testing ai-serve on a Mac (Apple Silicon)
 
-What still needs a real Mac (see the Status table in the README). Each step says what to run and what to send back.
+What still needs a real Mac (see [status.md](status.md)). Each step says what to run and what to send back.
 Use a fresh copy so nothing from an earlier install helps it along:
 
     git clone https://github.com/geonom/ai-serve ~/ai-serve-test && cd ~/ai-serve-test
@@ -8,11 +8,11 @@ Use a fresh copy so nothing from an earlier install helps it along:
 Keep the terminal output of each step. If something fails, the plugin's log is in `plugins/<name>/logs/` and the
 gateway's in `logs/`.
 
-Done on an M5 Pro with 24 GB (2026-12-01, README Status): install with `--recommended`, Gemma 4 12B and E4B with a
+Done on an M5 Pro with 24 GB (2026-12-01, [status.md](status.md)): install with `--recommended`, Gemma 4 12B and E4B with a
 picture, Whisper, Piper, Iris, and Chatterbox through MLX (after a fix: it now gets ai-serve's default voice when no
 clip is given, and `"model": "chatterbox"` means the MLX one on a Mac). On 2026-12-03, from a fresh copy with
 `scripts/test_on_a_mac.sh`: faces (ai-serve-vision) and cutting out with ComfyUI + BiRefNet -- that script runs both
-and writes a report to send back. Sections 2 and 3 below also ran that day (README Status) -- they stay here for
+and writes a report to send back. Sections 2 and 3 below also ran that day ([status.md](status.md)) -- they stay here for
 other Macs. Still open: section 1.
 
 A fresh copy still shares Hugging Face's download cache (`~/.cache/huggingface`) with other installs. For real

@@ -1,9 +1,9 @@
 # 🦙 AI-Serve Dashboard API Guide
 
 > Engines named below (OmniVoice, CosyVoice, Qwen3-TTS, VoxCPM, Nemotron, MOSS …) are only there once their plugin
-> provider is set up; the installer offers some of them (see the README's offers).
+> provider is set up; the installer offers some of them ([install.md](install.md#what-the-installer-offers)).
 > Errors on `/v1` carry `detail` and OpenAI's `error` object; what is promised is in `docs/contracts/v1.md`. Everything here was exercised on the developer's
-> NVIDIA Linux machine – see the README's *Status* for what has been tried elsewhere.
+> NVIDIA Linux machine – see [status.md](status.md) for what has been tried elsewhere.
 
 The AI-Serve Dashboard provides a RESTful API to manage multiple `llama-server` instances programmatically.
 

@@ -123,7 +123,7 @@ def offers(m: Machine) -> List[Offer]:
               what=("Transcribes recordings (mlx-whisper large-v3-turbo on the Mac's GPU, new and not yet tried on a Mac; "
                     "WhisperX medium on the CPU as the fallback)" if m.apple_silicon
                     else "Transcribes recordings (WhisperX " + ("large-v3-turbo)" if m.nvidia else "medium) -- on the CPU"))
-                   + "; telling speakers apart with pyannote needs a Hugging Face token (HF_TOKEN, see the README)"
+                   + "; telling speakers apart with pyannote needs a Hugging Face token (HF_TOKEN, see docs/install.md)"
                    + ("; without a token: MOSS-Transcribe or Nemotron from Downloads" if m.nvidia else ""),
               size_gb=stt_size, license="BSD-2 / MIT", plugin="ai-serve-stt", git="https://github.com/geonom/ai-serve-stt",
               setup=("setup.sh", "--download")),

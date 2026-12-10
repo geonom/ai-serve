@@ -31,7 +31,7 @@ const HELP = {
     texts: {
         title: "Compare texts",
         intro: "How similar texts are in meaning – and which texts fit a question best. That's the basis of every search “by meaning instead of by words”.",
-        caption: "Dog and puppy are close together, stock market and shares too – across, hardly at all.",
+        caption: "The three messages about the late delivery lie close together – the one in another language too –, so do the two order changes and the two allergen questions; the invoice complaint stands alone.",
         steps: [
             "Enter texts at the top left, one per line, and press “Compare”.",
             "On the right, the table shows how close each pair of texts is (1 = same meaning).",

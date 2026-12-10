@@ -577,28 +577,34 @@
             <div class="dashboard multi">
                 <div class="sidebar">
                     <div class="card">
-                        <div class="card-header"><h2>Similarity</h2><p class="subtitle">An embedding model turns every text into a vector; similar meaning = similar direction.</p></div>
+                        <div class="card-header"><h2>Similarity</h2><p class="subtitle">An embedding model turns each text into a vector: texts that mean the same lie close together, whatever the wording or language – for finding duplicates, grouping requests, searching by meaning.</p></div>
                         <div class="controls">
                             <div class="input-group"><label for="emb-model">Embedding model</label><select id="emb-model"></select></div>
                             <div class="input-group"><label for="emb-texts">Texts (one per line)</label>
-                                <textarea id="emb-texts" rows="7">The dog is playing in the garden.
-A puppy romps around outside on the lawn.
-The stock market closed with losses today.
-Share prices fell in the afternoon.</textarea></div>
+                                <textarea id="emb-texts" rows="9">Our order hasn't arrived yet - it was due on Tuesday.
+Where is our delivery? We expected it two days ago.
+Wo bleibt unsere Lieferung? Sie war für Dienstag angekündigt.
+Can we change Friday's order to 20 cakes instead of 12?
+Please increase our order for this Friday from 12 to 20.
+Does the lemon poppy seed cheesecake contain nuts?
+Is there any trace of almonds in the lemon cake?
+Invoice 4471 charges us twice for the same delivery.</textarea></div>
                             <button id="emb-run" class="btn btn-primary">Compare</button>
                             <div id="emb-status" class="muted small"></div>
                         </div>
                     </div>
                     <div class="card">
-                        <div class="card-header"><h2>Sort by question</h2><p class="subtitle">A rerank model scores how well each text answers the question.</p></div>
+                        <div class="card-header"><h2>Sort by question</h2><p class="subtitle">A rerank model scores how well each passage answers the question – the step that finds the right passage in your documents before a chat model answers from it.</p></div>
                         <div class="controls">
                             <div class="input-group"><label for="rr-model">Model</label><select id="rr-model"></select><div id="rr-note" class="muted small"></div></div>
-                            <div class="input-group"><label for="rr-query">Question</label><input id="rr-query" type="text" value="What is the capital of France?"></div>
+                            <div class="input-group"><label for="rr-query">Question</label><input id="rr-query" type="text" value="Can we still cancel tomorrow&#39;s delivery without paying for it?"></div>
                             <div class="input-group"><label for="rr-docs">Texts (one per line)</label>
-                                <textarea id="rr-docs" rows="5">Berlin is the capital of Germany.
-Paris is the capital of France.
-The Eiffel Tower is in Paris.
-France is known for its cheese.</textarea></div>
+                                <textarea id="rr-docs" rows="8">Orders can be cancelled free of charge up to 48 hours before the delivery date; later cancellations are charged at 50 % of the order value.
+Deliveries are made Monday to Friday between 6 and 10 a.m.; Saturday deliveries cost a surcharge of £15.
+Invoices are payable within 14 days without deduction.
+Cancelled orders are refunded to the original payment method within five working days.
+All cakes may contain traces of nuts, as they are made in a bakery that also processes almonds and hazelnuts.
+Changes to the quantity of an order are possible until 12 noon on the day before delivery.</textarea></div>
                             <button id="rr-run" class="btn btn-primary">Sort</button>
                             <div id="rr-status" class="muted small"></div>
                         </div>

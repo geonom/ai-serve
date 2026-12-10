@@ -1,7 +1,7 @@
 # Changelog
 
-What changed between releases. What has actually been run on which machine is in the README's
-[Status](README.md#status); this list does not repeat it.
+What changed between releases. What has actually been run on which machine is in
+[docs/status.md](docs/status.md); this list does not repeat it.
 
 ## Unreleased
 
@@ -20,6 +20,10 @@ What changed between releases. What has actually been run on which machine is in
 - **Progress everywhere a step takes long:** the setup page shows the whole plan, a bar and the time left; plugin
   setups and model loads report how far they got; the Playground says "getting ready" instead of an error.
 - **Updating the Mac app** over a running version, and the app says when it was updated.
+- **Several llama.cpp versions side by side** (*Compute & models → More → llama.cpp versions*): install a release by a click
+  or add a folder of your own; a table shows which model loaded with which version, how fast, and a short probe on
+  request. A load that a version can't run (an unknown architecture, for example) tries the next version known to
+  work, by itself. How-to: [docs/UPDATE_LLAMA_CPP.md](docs/UPDATE_LLAMA_CPP.md).
 - **Setting up a plugin later:** a plugin that waits for your yes (declined before, or added by URL) shows
   *Set up …* in the Plugins card; its plan comes again, nothing is downloaded again.
 
@@ -33,6 +37,16 @@ What changed between releases. What has actually been run on which machine is in
 - **Downloads don't hang on a dead network route.** With an IPv6 address that gets nothing through, a download or a
   model load asking Hugging Face could wait for an hour; the gateway and every plugin now try each address for at
   most 10 s and let IPv6 and IPv4 take turns.
+- **Calmer dashboard and Playground:** rarely used settings are folded away, cards without anything to show stay
+  hidden, and the Playground's pages sit in four areas (Text, Images, Video, Speech). The Playground asks the gateway
+  again when the page is reloaded (the "Ask again" button is gone).
+- **The Playground's *Compare texts*** starts with examples from real use: messages that mean the same in other
+  words or another language, and the passage of a business's terms that answers a question.
+- **Documentation:** the READMEs describe and show what each part does; installing, security and what has been
+  tried where are pages of their own ([docs/install.md](docs/install.md), [docs/security.md](docs/security.md),
+  [docs/status.md](docs/status.md)); the Playground has a README.
+- For development: `AI_SERVE_NO_ADOPT=1` (with `AI_SERVE_MULTI=1`) keeps a second gateway from taking over the first
+  one's running models.
 
 ### Security
 

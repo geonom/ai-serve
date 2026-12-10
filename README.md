@@ -53,6 +53,25 @@ flowchart LR
     G -.->|"not enough RAM / VRAM<br/>or model missing"| D["your other<br/>machines"]
 ```
 
+## Try it
+
+**On a Mac with Apple Silicon:** download `ai-serve-arm64.dmg` from the
+[release page](https://github.com/geonom/ai-serve/releases), drag ai-serve onto Applications and open it. The app
+isn't signed by Apple, so macOS blocks it the first time; allowing it takes a detour through System Settings --
+[how](docs/install.md#on-a-mac-without-a-terminal).
+
+**On Linux (or a Mac, with a terminal):** you need `git` and [uv](https://docs.astral.sh/uv/).
+
+```bash
+git clone https://github.com/geonom/ai-serve.git && cd ai-serve
+./install.sh            # looks at your machine and suggests what fits; everything is optional
+./ai-serve start        # then open http://localhost:8030
+```
+
+The installer suggests a set that fits your graphics card, memory and disk -- e.g. Gemma 4 for chat (it also reads
+pictures), Chatterbox or Piper for speech, Whisper for transcription, Iris or ComfyUI for making pictures. More models and plugins can
+be added later from the dashboard. Everything in detail: [docs/install.md](docs/install.md).
+
 ## Examples
 
 Made with ai-serve's plugins for Kernweiß, a made-up vegan cheesecake bakery, on a Linux machine with an RTX 3090.
@@ -107,25 +126,6 @@ https://github.com/user-attachments/assets/b1a71566-3754-4dc8-8884-ef2301c47c5f
 </td>
 </tr>
 </table>
-
-## Try it
-
-**On a Mac with Apple Silicon:** download `ai-serve-arm64.dmg` from the
-[release page](https://github.com/geonom/ai-serve/releases), drag ai-serve onto Applications and open it. The app
-isn't signed by Apple, so macOS blocks it the first time; allowing it takes a detour through System Settings --
-[how](docs/install.md#on-a-mac-without-a-terminal).
-
-**On Linux (or a Mac, with a terminal):** you need `git` and [uv](https://docs.astral.sh/uv/).
-
-```bash
-git clone https://github.com/geonom/ai-serve.git && cd ai-serve
-./install.sh            # looks at your machine and suggests what fits; everything is optional
-./ai-serve start        # then open http://localhost:8030
-```
-
-The installer suggests a set that fits your graphics card, memory and disk -- e.g. Gemma 4 for chat (it also reads
-pictures), Chatterbox or Piper for speech, Whisper for transcription, Iris or ComfyUI for making pictures. More models and plugins can
-be added later from the dashboard. Everything in detail: [docs/install.md](docs/install.md).
 
 ## Plugins
 

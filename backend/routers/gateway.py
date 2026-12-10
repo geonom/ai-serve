@@ -32,7 +32,7 @@ from backend.model_manager import (
     HEADER_CACHE,
 )
 from backend.gguf_split import total_size
-from backend.response_processing import is_loadable_gguf, is_draft_head, process_completion_response
+from backend.response_processing import is_loadable_gguf, is_draft_head, process_completion_response, structured_output
 from backend.plugins import llm as llm_plugins
 from backend.cluster.service import SERVICE as CLUSTER, Upstream
 from backend.state import state
@@ -68,6 +68,11 @@ _GPU_ID_DESC = (
     "optionally, its UUID (GET /api/gpu/status lists both). \"all\": spread the model over every GPU "
     "(for a model no single card holds; each card's share reserved with the GPU manager; never done unasked)."
 )
+
+
+def _sampling(req) -> Dict[str, Any]:
+    """The caller's max_tokens / temperature, only those it named (a missing one is the upstream's default)."""
+    return {k: v for k, v in (("temperature", req.temperature), ("max_tokens", req.max_tokens)) if v is not None}
 
 
 class UnifiedChatRequest(BaseModel):
@@ -152,8 +157,11 @@ class ChatCompletionRequest(BaseModel):
 
     model: str
     messages: List[Dict[str, Any]]
-    temperature: Optional[float] = 0.7
-    max_tokens: Optional[int] = 2048
+    # None = not sent upstream: llama-server then writes until the context ends and samples with the model's own
+    # defaults, as OpenAI does (2026-12-10: a 2048 default cut Hermes Agent's file writes; tests
+    # test_gateway_openai_defaults.py).
+    temperature: Optional[float] = None
+    max_tokens: Optional[int] = None
     stream: Optional[bool] = False
     response_format: Optional[Dict[str, Any]] = None
     modalities: Optional[List[str]] = None
@@ -689,18 +697,15 @@ async def unified_chat_completion(req: UnifiedChatRequest, request: Request):
                     })
                 payload: Dict[str, Any] = {
                     "messages": current_messages,
-                    "temperature": req.temperature,
-                    "max_tokens": req.max_tokens,
+                    **_sampling(req),
                     "stream": False,
                 }
                 ctk = _build_chat_template_kwargs(req.thinking, default=_thinking_default(up), effort_off=_effort_off(up))
                 if ctk:
                     payload["chat_template_kwargs"] = ctk
-                if req.response_format:
-                    payload["response_format"] = {
-                        "type": "json_schema",
-                        "json_schema": {"name": "structured_schema", "strict": True, "schema": req.response_format},
-                    }
+                upstream_format = structured_output(req.response_format)[0]
+                if upstream_format:
+                    payload["response_format"] = upstream_format
 
                 async with _upstream_client(up, CHAT_UPSTREAM_TIMEOUT_S) as client:
                     t0 = time.time()
@@ -787,13 +792,14 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
     _begin_request(up)
 
     # Streaming fast-path
+    if req.response_format and not structured_output(req.response_format)[2]:
+        req.response_format = None   # {"type": "text"}: a plain chat
     if req.stream and not req.response_format and not req.modalities:
         stream_messages = _inject_thinking_instruction(processed_messages,
                                                        req.thinking if _prompt_line_needed(up) else None)
         payload = {
             "messages": stream_messages,
-            "temperature": req.temperature,
-            "max_tokens": req.max_tokens,
+            **_sampling(req),
             "stream": True,
         }
         ctk = _build_chat_template_kwargs(req.thinking, req.chat_template_kwargs,
@@ -872,8 +878,7 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
                     })
                 payload = {
                     "messages": current_messages,
-                    "temperature": req.temperature,
-                    "max_tokens": req.max_tokens,
+                    **_sampling(req),
                     "stream": False,
                 }
                 ctk = _build_chat_template_kwargs(req.thinking, req.chat_template_kwargs,
@@ -910,12 +915,9 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
                     # not a one-shot override, since there's no reason to expect the model
                     # would stop chaining calls on its own.
                     payload["parallel_tool_calls"] = False
-                if req.response_format:
-                    schema_data = req.response_format.get("json_schema", {}).get("schema") or req.response_format
-                    payload["response_format"] = {
-                        "type": "json_schema",
-                        "json_schema": {"name": "structured_schema", "strict": True, "schema": schema_data},
-                    }
+                upstream_format = structured_output(req.response_format)[0]
+                if upstream_format:
+                    payload["response_format"] = upstream_format
 
                 async with _upstream_client(up, CHAT_UPSTREAM_TIMEOUT_S) as client:
                     t0 = time.time()

@@ -11,9 +11,21 @@ Do NOT bump for UI-only, ComfyUI, documentation, or other changes that
 don't touch the llama.cpp/model-serving path.
 """
 
-BACKEND_VERSION = 31
+BACKEND_VERSION = 32
 
 VERSION_LOG = [
+    {
+        "version": 32,
+        "date": "2026-12-10",
+        "change": (
+            "/v1/chat/completions no longer fills in max_tokens 2048 and temperature 0.7 when the caller names "
+            "none: nothing is sent upstream, so llama-server writes until the context ends and samples with the "
+            "model's own defaults, as OpenAI reads a missing max_tokens. Motivation: Hermes Agent sends no "
+            "max_tokens in one-shot mode; a whole source file in one tool call was cut at 2048 tokens and the run "
+            "ended. Also OpenAI's JSON mode: response_format {\"type\": \"json_object\"} goes upstream as JSON mode and "
+            "the answer must parse as JSON (it was taken for a schema, every answer 422); {\"type\": \"text\"} = plain."
+        ),
+    },
     {
         "version": 31,
         "date": "2026-12-10",

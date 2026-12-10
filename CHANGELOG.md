@@ -3,6 +3,20 @@
 What changed between releases. What has actually been run on which machine is in
 [docs/status.md](docs/status.md); this list does not repeat it.
 
+## v0.3.1-beta (2026-12-10)
+
+### Changed
+
+- **`/v1/chat/completions` without `max_tokens` or `temperature`** passes none on: the model writes until its context
+  ends and samples with its own defaults, as OpenAI and llama-server read it. Before, the gateway filled in 2048 tokens
+  and 0.7, which cut off coding agents that write a whole file in one reply. A caller that names a limit keeps it.
+
+### Fixed
+
+- **OpenAI's JSON mode** (`response_format: {"type": "json_object"}`) works: the model answers in JSON mode and the
+  answer has to parse as JSON. It used to be taken for a JSON schema, and every answer ended in 422 after four tries.
+  `{"type": "text"}` is a plain chat (and may stream).
+
 ## v0.3.0-beta (2026-12-10)
 
 ### Added

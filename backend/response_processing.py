@@ -371,6 +371,24 @@ def strip_thinking_tags(text: str) -> str:
     return _THINK_TAG_RE.sub("", text).strip()
 
 
+def structured_output(response_format: Optional[Any]) -> tuple:
+    """What a chat's response_format asks for: (what to send upstream, schema to check against, must be JSON).
+
+    OpenAI's forms: {"type": "text"} = plain text; {"type": "json_object"} = JSON mode, any JSON; {"type":
+    "json_schema", "json_schema": {"schema": ...}} = that schema. Anything else is ai-serve's own bare JSON schema.
+    (2026-12-10: json_object used to be taken for a schema and every answer failed with 422.)"""
+    if not response_format or not isinstance(response_format, dict):
+        return None, None, False
+    kind = response_format.get("type")
+    if kind == "text":
+        return None, None, False
+    if kind == "json_object":
+        return {"type": "json_object"}, None, True
+    schema = (response_format.get("json_schema") or {}).get("schema") if kind == "json_schema" else response_format
+    return ({"type": "json_schema", "json_schema": {"name": "structured_schema", "strict": True, "schema": schema}},
+            schema, True)
+
+
 def process_completion_response(
     message: Dict[str, Any],
     thinking: Optional[bool],
@@ -415,13 +433,8 @@ def process_completion_response(
             reasoning = ""
 
     parsed_data = None
-    if response_format:
-        import jsonschema
-        schema_data = (
-            response_format.get("json_schema", {}).get("schema")
-            if isinstance(response_format, dict) and "json_schema" in response_format
-            else response_format
-        )
+    _, schema_data, wants_json = structured_output(response_format)
+    if wants_json:
         json_str = raw_content.strip()
         if json_str.startswith("```"):
             lines = json_str.split("\n")
@@ -431,6 +444,8 @@ def process_completion_response(
                 lines = lines[:-1]
             json_str = "\n".join(lines).strip()
         parsed_data = json.loads(json_str)
-        jsonschema.validate(instance=parsed_data, schema=schema_data)
+        if schema_data is not None:
+            import jsonschema
+            jsonschema.validate(instance=parsed_data, schema=schema_data)
 
     return raw_content, reasoning, parsed_data

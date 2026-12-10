@@ -493,7 +493,6 @@
         "type": "null"
        }
       ],
-      "default": 2048,
       "title": "Max Tokens"
      },
      "messages": {
@@ -600,7 +599,6 @@
         "type": "null"
        }
       ],
-      "default": 0.7,
       "title": "Temperature"
      },
      "thinking": {

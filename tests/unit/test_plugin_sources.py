@@ -13,7 +13,7 @@ from backend.plugins import sources as S
 
 OFFICIAL_IDS = {"ai-serve-tts", "ai-serve-stt", "ai-serve-image", "ai-serve-sd", "ai-serve-vision", "ai-serve-piper",
                 "ai-serve-strata", "ai-serve-benchmark", "ai-serve-search", "ai-serve-code", "ai-serve-mail",
-                "ai-serve-searxng"}
+                "ai-serve-searxng", "ai-serve-assistant"}
 
 
 def test_the_official_list():
@@ -184,3 +184,10 @@ def test_every_official_plugin_text_has_its_german():
         if s.official:
             for t in [s.name, s.description, s.model_licenses, *s.here.values()]:
                 assert not t or t in keys or t in ("Strata", "Benchmark"), t
+
+
+def test_the_assistant_is_listed():
+    # owner 2026-12-11: installable with a click like the tool plugins it uses
+    srcs, _ = S.load(None)
+    a = S.find(srcs, "ai-serve-assistant")
+    assert a.capabilities == ("assistant",) and a.manifest_id == "assistant" and a.published

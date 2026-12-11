@@ -102,6 +102,14 @@ OFFICIAL: Tuple[PluginSource, ...] = (
                  here={"apple": "On this Mac: yes, quickly.", "nvidia": "Here: yes, quickly (no graphics card needed).",
                        "cpu": "Without a graphics card: yes, quickly."},
                  model_licenses="Each voice says its licence (some are non-commercial)."),
+    PluginSource("ai-serve-assistant", "Assistant", _gh("ai-serve-assistant"), ("assistant",),
+                 "A personal assistant: projects with your files, conversations, and jobs it works through step by "
+                 "step with ai-serve's models and the tools you switch on (search, code, mail). Also for other apps "
+                 "through /v1/assistant/jobs. For you alone.",
+                 0.3, "AGPL-3.0", manifest_id="assistant", official=True,
+                 here={"apple": "On this Mac: yes (not tried on a Mac yet).",
+                       "nvidia": "Here: yes (no graphics card of its own; it uses ai-serve's models).",
+                       "cpu": "Without a graphics card: yes, as fast as the language model here."}),
     PluginSource("ai-serve-search", "Web search", _gh("ai-serve-search"), ("tools",),
                  "Lets the assistant and other agents search and read public pages -- Wikipedia without any setup, "
                  "the whole web with the SearXNG plugin; never pages on this computer or in your home network. Each "

@@ -3,6 +3,24 @@
 What changed between releases. What has actually been run on which machine is in
 [docs/status.md](docs/status.md); this list does not repeat it.
 
+## Unreleased
+
+### Added
+
+- **Tools for agents (tool hub):** `GET /v1/tools`, `POST /v1/tools/call` and an MCP endpoint `/v1/tools/mcp` gather
+  the tools of `tools` plugins. Every tool is off until you switch it on (*Access & API → Tools for agents*); tools
+  that reach the internet or run code ask you first (`202` + a confirmation you answer in the dashboard), and one
+  marked `"confirm": "always"` (sending mail) asks every time. New plugins: [ai-serve-search](https://github.com/geonom/ai-serve-search)
+  (Wikipedia without setup, the whole web through [ai-serve-searxng](https://github.com/geonom/ai-serve-searxng)),
+  [ai-serve-code](https://github.com/geonom/ai-serve-code) (Python in a sandbox, Linux) and
+  [ai-serve-mail](https://github.com/geonom/ai-serve-mail).
+- **Assistant:** capability `assistant` and `POST /v1/assistant/jobs` (a goal and files in, a job with `result.text`,
+  `files`, `data` out), first plugin [ai-serve-assistant](https://github.com/geonom/ai-serve-assistant).
+- **LoRAs through `/v1/images`:** `GET /v1/images/loras[?model=]` lists the image plugins' LoRAs with the models each
+  was made for; `/v1/images/generations` takes `loras: [{name, strength}]`, `/v1/images/edits` the same list as JSON
+  in a `loras` field, for models whose `/v1/images/models` row says `loras: true`. Before, LoRAs were only reachable
+  through ComfyUI's own job API (`/api/comfyui/*`). Needs ai-serve-image with the same change.
+
 ## v0.3.2-beta (2026-12-10)
 
 ### Fixed

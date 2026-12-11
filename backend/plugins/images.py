@@ -93,6 +93,35 @@ async def forward(p: registry.Plugin, endpoint: str, request_id: Optional[str] =
         raise RuntimeError(f"{p.name}: {type(e).__name__}")
 
 
+_LORA_FIELDS = ("name", "base_model", "description", "trigger_words", "recommended_strength", "models")
+
+
+def lora_row(raw: Any, plugin_id: str) -> Optional[Dict[str, Any]]:
+    """One row of a plugin's LoRA listing as the gateway passes it on: known fields only, plus `provider`."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("name"), str) or not raw["name"]:
+        return None
+    out = {k: raw[k] for k in _LORA_FIELDS if raw.get(k) is not None}
+    out["provider"] = plugin_id
+    return out
+
+
+async def loras(p: registry.Plugin, model: Optional[str] = None) -> List[Dict[str, Any]]:
+    """The plugin's LoRAs (only those made for `model` when given); [] when it lists none. Network errors and
+    refusals raise RuntimeError."""
+    if "loras" not in p.provision.endpoints:
+        return []
+    if not await registry.ensure_running(p):
+        raise RuntimeError(f"{p.name} is not reachable -- see Apps & Services, logs/service-{p.id}.log")
+    try:
+        r = await registry.call(p, "loras", "GET", timeout=10.0, params={"model": model} if model else None)
+        data = r.json().get("data") if r.status_code == 200 else None
+    except (httpx.HTTPError, ValueError, AttributeError) as e:
+        raise RuntimeError(f"{p.name}: {type(e).__name__}")
+    if not isinstance(data, list):
+        raise RuntimeError(f"{p.name}: LoRA listing answered {r.status_code}")
+    return [row for row in (lora_row(x, p.id) for x in data) if row]
+
+
 async def cancel(request_id: str) -> bool:
     """Ask every image plugin that can cancel to stop this request (only the one running it knows it)."""
     hit = False

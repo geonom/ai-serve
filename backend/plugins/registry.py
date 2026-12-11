@@ -162,11 +162,16 @@ async def ensure_running(p: Plugin, timeout_s: float = 40.0) -> bool:
             logger.warning(f"plugin {p.id} not reachable and not startable: {getattr(e, 'message', e)}")
             return False
         logger.info(f"Starting plugin {p.id} on demand")
-        svc._launched[p.id] = runtime.launch(plan, svc._log_path(p.id))
+        proc = svc._launched[p.id] = runtime.launch(plan, svc._log_path(p.id))
         deadline = asyncio.get_running_loop().time() + timeout_s
         while asyncio.get_running_loop().time() < deadline:
             if await running(p):
                 return True
+            if proc.poll() not in (None, 0):          # its start script failed (e.g. "Run ./setup.sh first.");
+                # exit 0 may be a script that put its server in the background -- that one is still waited for
+                logger.warning(f"plugin {p.id} ended at start (exit {proc.returncode}), "
+                               f"see {svc._log_path(p.id)}")
+                return False
             await asyncio.sleep(0.5)
         logger.warning(f"plugin {p.id} did not come up in time")
         return False

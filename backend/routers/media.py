@@ -345,6 +345,15 @@ class OpenAISpeechRequest(BaseModel):
     stream: Optional[bool] = None
 
 
+class ImageLora(BaseModel):
+    """One LoRA for /v1/images: a name from GET /v1/images/loras and how strongly it applies."""
+    name: str = Field(..., min_length=1, max_length=300)
+    strength: float = Field(1.0, ge=-2.0, le=2.0)
+
+
+MAX_IMAGE_LORAS = 4
+
+
 class ImageGenerationRequest(BaseModel):
     prompt: str
     n: Optional[int] = 1
@@ -364,6 +373,8 @@ class ImageGenerationRequest(BaseModel):
     # layout -- the plugin's prompt enhancer builds the layout (image-serve's MOSS-Image)
     medium: Optional[str] = None
     brief: Optional[Dict[str, Any]] = None
+    # extension: LoRAs from GET /v1/images/loras, for models whose /v1/images/models row says `loras: true`
+    loras: Optional[List[ImageLora]] = Field(None, max_length=MAX_IMAGE_LORAS)
 
 
 class ImageGenerationResponseDataItem(BaseModel):
@@ -1138,11 +1149,63 @@ async def _image_target(model: Optional[str], task: str):
     return await image_plugins.find(entry["id"])
 
 
+def _lora_check(entry: Dict[str, Any], loras) -> None:
+    """A model whose row doesn't say `loras: true` gets none -- refused here, before the plugin queues anything."""
+    if loras and not entry.get("loras"):
+        raise HTTPException(status_code=400, detail=f"{entry['label']} takes no LoRAs (see GET /v1/images/models: "
+                                                    f"rows with loras: true)")
+
+
+def _form_loras(raw: Optional[str]) -> Optional[List[Dict[str, Any]]]:
+    """`loras` of a multipart edit: the JSON text of the list generations take."""
+    if raw is None:
+        return None
+    from pydantic import TypeAdapter, ValidationError
+    try:
+        items = TypeAdapter(List[ImageLora]).validate_json(raw)
+    except ValidationError:
+        raise HTTPException(status_code=400, detail="loras: JSON, a list of {name, strength -2..2}")
+    if len(items) > MAX_IMAGE_LORAS:
+        raise HTTPException(status_code=400, detail=f"at most {MAX_IMAGE_LORAS} LoRAs")
+    return [i.model_dump() for i in items]
+
+
+@router.get("/v1/images/loras", summary="LoRAs the image plugins offer (extension), each with the models it fits")
+async def image_loras(model: Optional[str] = None):
+    """Rows {name, provider, models?, base_model?, description?, trigger_words?, recommended_strength?}; `models` =
+    the catalog ids it was made for ([] = not known). `model` = only those made for it ([] for a model that takes
+    none)."""
+    from backend.plugins import images as image_plugins
+    from backend.plugins import registry
+    if model is not None:
+        found = await image_plugins.find(model)
+        if found is None:
+            raise HTTPException(status_code=400, detail=f"unknown image model {model!r}")
+        p, entry = found
+        if not entry.get("loras"):
+            return {"object": "list", "data": []}
+        try:
+            return {"object": "list", "data": await image_plugins.loras(p, entry["id"])}
+        except RuntimeError as e:
+            raise HTTPException(status_code=503, detail=str(e))
+    rows, errors = [], []
+    for p in registry.providers("image"):
+        try:
+            rows += await image_plugins.loras(p)
+        except RuntimeError as e:
+            errors.append(str(e))
+    out = {"object": "list", "data": rows}
+    if errors:
+        out["errors"] = errors
+    return out
+
+
 @router.post("/v1/images/generations", summary="OpenAI-compatible image generation (routed to the image plugin of the model)")
 async def openai_image_generation(req: ImageGenerationRequest, x_request_id: Optional[str] = Header(None)):
     from backend.plugins import images as image_plugins
     rid = x_request_id if x_request_id and re.fullmatch(r"[A-Za-z0-9_-]{16,64}", x_request_id) else None
     p, entry = await _image_target(req.model, "generate")
+    _lora_check(entry, req.loras)
     # only what the caller sent: the schema's defaults (size 1024x1024, response_format url) aren't theirs
     body = {**req.model_dump(exclude_unset=True, exclude_none=True), "model": entry["id"]}
     try:
@@ -1200,6 +1263,8 @@ async def openai_image_edit(
     reference: Optional[UploadFile] = File(None),
     aspect_ratio: Optional[str] = Form(None),   # extension: the output's shape (else the first image's)
     scale: Optional[int] = Form(None),          # extension, task=upscale only
+    # extension: JSON text of [{name, strength}] (GET /v1/images/loras), for edit/style models with loras: true
+    loras: Optional[str] = Form(None),
     x_request_id: Optional[str] = Header(None),
 ):
     if seed is not None and not 0 <= seed < 2 ** 50:
@@ -1217,11 +1282,11 @@ async def openai_image_edit(
     ref = None if reference is None else (reference.filename or "reference.png", await reference.read(),
                                           reference.content_type or "application/octet-stream")
     return await _image_edit(model, task, uploads, prompt=prompt, seed=seed, aspect_ratio=aspect_ratio, scale=scale,
-                             reference=ref, x_request_id=x_request_id)
+                             reference=ref, loras=_form_loras(loras), x_request_id=x_request_id)
 
 
 async def _image_edit(model, task, uploads, prompt=None, seed=None, aspect_ratio=None, scale=None, reference=None,
-                      x_request_id=None):
+                      loras=None, x_request_id=None):
     """Checks against the model's catalog row, then the plugin listing it does the work. `uploads`: (filename,
     bytes, content type) per image."""
     from backend.plugins import images as image_plugins
@@ -1229,6 +1294,7 @@ async def _image_edit(model, task, uploads, prompt=None, seed=None, aspect_ratio
         raise HTTPException(status_code=400, detail="scale: 2 or 4, with task=upscale")
     images = uploads
     p, entry = await _image_target(model, task)
+    _lora_check(entry, loras)
     top = entry.get("max_images") or 1
     if len(images) > top:
         raise HTTPException(status_code=400, detail=f"{entry['label']} takes at most {top} image{'s' if top > 1 else ''}")
@@ -1238,7 +1304,8 @@ async def _image_edit(model, task, uploads, prompt=None, seed=None, aspect_ratio
     fields = {"model": entry["id"], "task": task, **({"prompt": prompt} if prompt else {}),
               **({"seed": str(seed)} if seed is not None else {}),
               **({"aspect_ratio": aspect_ratio} if aspect_ratio else {}),
-              **({"scale": str(scale)} if scale is not None else {})}
+              **({"scale": str(scale)} if scale is not None else {}),
+              **({"loras": json.dumps(loras)} if loras else {})}
     files = [("image", u) for u in images]
     if reference is not None:
         files.append(("reference", reference))

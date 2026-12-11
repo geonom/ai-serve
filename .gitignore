@@ -30,6 +30,7 @@ dashboard_layout.json
 cluster_nodes.json
 cluster_hashes.json
 gpu_pins.json
+tool_policy.json
 gpu_needs.json
 
 # this machine / downloads (ai-serve.example.env documents the settings)

@@ -39,7 +39,8 @@ CAPABILITIES: Dict[str, Dict[str, Any]] = {
     "llm": {"required": ("openai",), "optional": ("sparse", "load"), "list": "data"},
     # comfyui_api: a path prefix the gateway forwards /api/comfyui/* to (compatibility with apps that use ComfyUI's
     # job API from before image plugins existed)
-    "image": {"required": ("catalog", "generate"), "optional": ("edit", "cancel", "jobs", "comfyui_api"), "list": "data"},
+    "image": {"required": ("catalog", "generate"), "optional": ("edit", "cancel", "jobs", "comfyui_api", "loras"),
+              "list": "data"},
     "video": {"required": ("catalog", "jobs"), "optional": (), "list": "data"},
     "audio": {"required": ("catalog", "jobs"), "optional": (), "list": "data"},          # music, sound effects
     "tts": {"required": ("catalog", "generate"), "optional": ("status", "jobs"), "list": "engines"},
@@ -54,6 +55,9 @@ CAPABILITIES: Dict[str, Dict[str, Any]] = {
     "tools": {"required": ("mcp",), "optional": (), "list": "tools", "no_gpu": True},
     # realtime speech conversation over a WebSocket (OpenAI-Realtime-like)
     "realtime": {"required": ("catalog", "realtime"), "optional": (), "list": "data"},
+    # a personal assistant for apps (2026-12-10, first plugin: ai-serve-assistant): `jobs` takes a goal in words
+    # (+ files) and answers with the job contract below -- result.text (its answer), result.files, result.data
+    "assistant": {"required": ("jobs",), "optional": (), "list": "data", "no_gpu": True},
     # model advice (2026-10-25, first plugin: model-bench): which language models suit a domain under speed / memory
     # limits, from measurements; catalog = the domains it can rank for, `recommend` ranks (normalize_recommendation)
     "advice": {"required": ("catalog", "recommend"), "optional": (), "list": "data", "no_gpu": True},
@@ -199,6 +203,8 @@ def _image(raw):
             "media": _strings(raw.get("media"), pattern=re.compile(r"^[a-z][a-z0-9_]{0,31}$"), limit=20),
             "aspect_ratios": _strings(raw.get("aspect_ratios"), pattern=_ASPECT) or ["1:1"],
             "text_in_image": raw.get("text_in_image") is True, "layout": raw.get("layout") is True,
+            # takes `loras` (GET /v1/images/loras lists them; the plugin's `loras` endpoint)
+            "loras": raw.get("loras") is True,
             "steps": {"default": _int(steps.get("default"), 1, 200), "adjustable": steps.get("adjustable") is not False,
                       "max": _int(steps.get("max"), 1, 200)}}
 
@@ -321,7 +327,9 @@ def _tool(item: Dict[str, Any]) -> Dict[str, Any]:
     risk = item.get("risk") if item.get("risk") in TOOL_RISKS else "execute"
     schema = item.get("inputSchema") if isinstance(item.get("inputSchema"), dict) else {"type": "object"}
     return {"id": name, "label": _text(item.get("title"), 120) or name, "description": _text(item.get("description"), 1000),
-            "risk": risk, "input_schema": schema, "available": True}
+            "risk": risk, "input_schema": schema, "available": True,
+            # added 2026-12-10: the plugin wants a person's yes for every call (e.g. sending mail), whatever the owner set
+            "always_ask": item.get("confirm") == "always"}
 
 
 def _common(item: Dict[str, Any], capability: str) -> Dict[str, Any]:

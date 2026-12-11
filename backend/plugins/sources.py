@@ -102,6 +102,33 @@ OFFICIAL: Tuple[PluginSource, ...] = (
                  here={"apple": "On this Mac: yes, quickly.", "nvidia": "Here: yes, quickly (no graphics card needed).",
                        "cpu": "Without a graphics card: yes, quickly."},
                  model_licenses="Each voice says its licence (some are non-commercial)."),
+    PluginSource("ai-serve-search", "Web search", _gh("ai-serve-search"), ("tools",),
+                 "Lets the assistant and other agents search and read public pages -- Wikipedia without any setup, "
+                 "the whole web with the SearXNG plugin; never pages on this computer or in your home network. Each "
+                 "call asks you first until you let it run on its own.",
+                 0.1, "AGPL-3.0", manifest_id="search", official=True, published=False,
+                 here={"apple": "On this Mac: yes.", "nvidia": "Here: yes (no graphics card needed).",
+                       "cpu": "Without a graphics card: yes."}),
+    PluginSource("ai-serve-searxng", "SearXNG", _gh("ai-serve-searxng"), ("tools",),
+                 "A search engine of your own for the web search plugin, so it searches the whole web instead of "
+                 "only Wikipedia. Runs on this computer only; no account, no key, no Docker. Your searches go to the "
+                 "search engines it asks.",
+                 0.2, "AGPL-3.0", manifest_id="searxng", official=True, published=False,
+                 here={"apple": "On this Mac: yes (not tried on a Mac yet).",
+                       "nvidia": "Here: yes (no graphics card needed).", "cpu": "Without a graphics card: yes."}),
+    PluginSource("ai-serve-code", "Code sandbox", _gh("ai-serve-code"), ("tools",),
+                 "Lets the assistant and other agents run Python code and its tests in a sandbox -- no network, no "
+                 "access to your files, time and memory limits. Each run asks you first until you let it run on its "
+                 "own.",
+                 0.1, "AGPL-3.0", platforms=("linux",), manifest_id="code", official=True, published=False,
+                 here={"apple": "Not on a Mac yet.", "nvidia": "Here: yes (needs bubblewrap).",
+                       "cpu": "Here: yes (needs bubblewrap)."}),
+    PluginSource("ai-serve-mail", "Mail", _gh("ai-serve-mail"), ("tools",),
+                 "Lets the assistant and other agents read, sort and write your mail (one account, IMAP/SMTP). Every "
+                 "mail it sends waits for your yes.",
+                 0.1, "AGPL-3.0", manifest_id="mail", official=True, published=False,
+                 here={"apple": "On this Mac: yes.", "nvidia": "Here: yes (no graphics card needed).",
+                       "cpu": "Without a graphics card: yes."}),
     PluginSource("ai-serve-strata", "Strata", _gh("ai-serve-strata"), ("llm",),
                  "A very large language model spread over all graphics cards of this computer.",
                  None, "AGPL-3.0", platforms=("linux",), manifest_id="strata", official=True,

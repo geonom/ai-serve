@@ -39,7 +39,8 @@ class FakeImageServer:
                 {"id": "iris-turbo", "label": "Iris-3B Turbo (Plugin)", "available": True, "tasks": ["generate"],
                  "aspect_ratios": ["1:1", "16:9"], "steps": {"default": 4, "adjustable": False, "max": 4},
                  "license": "Apache-2.0", "commercial_use": True, "aliases": ["iris"]},
-                {"id": "pix-edit", "label": "Pix Edit", "available": True, "tasks": ["edit"]},
+                {"id": "pix-edit", "label": "Pix Edit", "available": True, "tasks": ["edit"], "loras": True},
+                {"id": "lora-gen", "label": "Lora Gen", "available": True, "tasks": ["generate"], "loras": True},
                 {"id": "group-edit", "label": "Group Edit", "available": True, "tasks": ["edit"], "max_images": 5,
                  "aspect_ratios": ["1:1", "16:9"]},
                 {"id": "cutter", "label": "Cutter", "available": True, "tasks": ["remove_background"],
@@ -51,6 +52,12 @@ class FakeImageServer:
             return httpx.Response(200, json={"created": 1, "data": [{"b64_json": PNG}]})
         if path == "/v1/images/edits":
             return httpx.Response(200, json={"created": 1, "data": [{"b64_json": PNG}]})
+        if path == "/v1/images/loras":
+            rows = [{"name": "a/pen.safetensors", "base_model": "lora-gen", "models": ["lora-gen"]},
+                    {"name": "edit/light.safetensors", "models": ["pix-edit"]}]
+            model = request.url.params.get("model")
+            return httpx.Response(200, json={"object": "list",
+                                             "data": [r for r in rows if not model or model in r["models"]]})
         if path == "/v1/images/cancel":
             return httpx.Response(200, json={"cancelled": True})
         if path == "/status":
@@ -66,8 +73,8 @@ def server(monkeypatch):
                         command=("./run.sh",), env={}, port=PORT, bind="127.0.0.1", match=("sd_plugin",),
                         identity="none", ui=False, provides=parse_provides({"image": {
                             "catalog": "/v1/images/models", "generate": "/v1/images/generations",
-                            "edit": "/v1/images/edits", "cancel": "/v1/images/cancel", "status": "/status",
-                            "release": "/release", "gpu": "shared"}}))
+                            "edit": "/v1/images/edits", "cancel": "/v1/images/cancel", "loras": "/v1/images/loras",
+                            "status": "/status", "release": "/release", "gpu": "shared"}}))
     monkeypatch.setattr(svc, "_registry", lambda: ServiceRegistry([m], [], {}))
     monkeypatch.setattr(registry, "_transport", httpx.MockTransport(fake))
     monkeypatch.setattr(registry, "ensure_running", fake.ensure_running)
@@ -247,3 +254,65 @@ def test_an_unknown_model_name_is_refused_not_replaced():
         r = client.post("/v1/images/generations", json={"model": name, "prompt": "a fox"})
         assert r.status_code == 200 and r.json()["model"] == "iris-turbo", name
     assert client.post("/v1/images/generations", json={"prompt": "a fox"}).json()["model"] == "iris-turbo"
+
+
+# --- LoRAs (2026-12-11, owner: the assistant still used /api/comfyui for pictures because /v1/images knew none) -----
+
+def test_rows_say_whether_a_model_takes_loras():
+    rows = {r["id"]: r for r in client.get("/v1/images/models?task=all").json()["data"]}
+    assert rows["lora-gen"]["loras"] is True and rows["iris-turbo"]["loras"] is False
+
+
+def test_lora_listing_comes_from_the_plugins(server):
+    rows = client.get("/v1/images/loras").json()["data"]
+    assert [(r["name"], r["provider"]) for r in rows] == [("a/pen.safetensors", "sd-serve"),
+                                                          ("edit/light.safetensors", "sd-serve")]
+    rows = client.get("/v1/images/loras?model=LORA-GEN").json()["data"]
+    assert [r["name"] for r in rows] == ["a/pen.safetensors"]
+    assert server.calls[-1][1] == "/v1/images/loras"
+    assert client.get("/v1/images/loras?model=nope").status_code == 400
+    assert client.get("/v1/images/loras?model=iris-turbo").json()["data"] == []   # takes none: plugin not asked
+
+
+def test_generation_forwards_loras(server):
+    lo = [{"name": "a/pen.safetensors", "strength": 0.6}]
+    r = client.post("/v1/images/generations", json={"model": "lora-gen", "prompt": "x", "loras": lo})
+    assert r.status_code == 200, r.text
+    assert server.calls[-1][2]["loras"] == [{"name": "a/pen.safetensors", "strength": 0.6}]
+
+
+@pytest.mark.parametrize("loras", [[{"name": "a"}] * 5, [{"name": "a", "strength": 9}], [{"strength": 1}], "a"])
+def test_generation_refuses_bad_loras_before_the_plugin(server, loras):
+    n = len(server.calls)
+    r = client.post("/v1/images/generations", json={"model": "lora-gen", "prompt": "x", "loras": loras})
+    assert r.status_code in (400, 422)
+    assert not [c for c in server.calls[n:] if c[1] == "/v1/images/generations"]
+
+
+def test_a_model_without_loras_refuses_them_before_the_plugin(server):
+    n = len(server.calls)
+    r = client.post("/v1/images/generations", json={"model": "iris-turbo", "prompt": "x",
+                                                    "loras": [{"name": "a/pen.safetensors"}]})
+    assert r.status_code == 400 and "LoRA" in r.json()["detail"]
+    assert not [c for c in server.calls[n:] if c[1] == "/v1/images/generations"]
+
+
+def test_edit_forwards_loras_as_json(server):
+    lo = json.dumps([{"name": "edit/light.safetensors", "strength": 0.5}])
+    r = client.post("/v1/images/edits", files={"image": ("a.png", b"\x89PNG", "image/png")},
+                    data={"prompt": "p", "model": "pix-edit", "loras": lo})
+    assert r.status_code == 200, r.text
+    body = server.calls[-1][2]
+    assert b'name="loras"' in body and b"edit/light.safetensors" in body
+
+
+@pytest.mark.parametrize("model,loras", [("pix-edit", "not json"), ("pix-edit", '{"name": "x"}'),
+                                         ("group-edit", '[{"name": "x"}]'), ("cutter", '[{"name": "x"}]')])
+def test_edit_refuses_bad_loras_before_the_plugin(server, model, loras):
+    n = len(server.calls)
+    data = {"model": model, "loras": loras, **({} if model == "cutter" else {"prompt": "p"})}
+    if model == "cutter":
+        data["task"] = "remove_background"
+    r = client.post("/v1/images/edits", files={"image": ("a.png", b"\x89PNG", "image/png")}, data=data)
+    assert r.status_code == 400
+    assert not [c for c in server.calls[n:] if c[1] == "/v1/images/edits"]

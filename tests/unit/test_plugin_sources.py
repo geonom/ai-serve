@@ -12,7 +12,8 @@ import pytest
 from backend.plugins import sources as S
 
 OFFICIAL_IDS = {"ai-serve-tts", "ai-serve-stt", "ai-serve-image", "ai-serve-sd", "ai-serve-vision", "ai-serve-piper",
-                "ai-serve-strata", "ai-serve-benchmark"}
+                "ai-serve-strata", "ai-serve-benchmark", "ai-serve-search", "ai-serve-code", "ai-serve-mail",
+                "ai-serve-searxng"}
 
 
 def test_the_official_list():
@@ -22,7 +23,9 @@ def test_the_official_list():
     assert set(by) == OFFICIAL_IDS
     assert all(s.official and s.repo.startswith("https://github.com/geonom/ai-serve-") for s in srcs)
     assert by["ai-serve-image"].manifest_id == "comfyui" and set(by["ai-serve-image"].capabilities) >= {"image", "video", "audio"}
-    assert all(s.published for s in srcs)                  # every official plugin has its repository (2026-12-03)
+    # every official plugin has its repository (2026-12-03) -- but the search plugin (2026-12-10), until it's pushed
+    new = ("ai-serve-search", "ai-serve-code", "ai-serve-mail", "ai-serve-searxng")   # until they're pushed
+    assert all(s.published for s in srcs if s.id not in new) and not any(by[i].published for i in new)
     assert by["ai-serve-vision"].capabilities == ("vision",)
 
 
@@ -82,8 +85,8 @@ class TestListing:
         assert rows["my-plugin"]["state"] == "unsupported"            # linux only, this is a Mac
         unpublished = [s.id for s in srcs if not s.published]
         for i in unpublished:
-            if rows[i]["state"] != "installed":
-                assert rows[i]["state"] == "unpublished"
+            if rows[i]["state"] != "installed":       # a Linux-only one is "unsupported" on this Mac first
+                assert rows[i]["state"] in ("unpublished", "unsupported")
 
     def test_rows_carry_what_a_page_shows(self):
         srcs, _ = S.load(None)

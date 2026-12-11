@@ -171,6 +171,17 @@
       ],
       "title": "Image[]"
      },
+     "loras": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Loras"
+     },
      "model": {
       "anyOf": [
        {
@@ -1026,6 +1037,21 @@
       ],
       "title": "Layout"
      },
+     "loras": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/ImageLora"
+        },
+        "maxItems": 4,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Loras"
+     },
      "medium": {
       "anyOf": [
        {
@@ -1115,6 +1141,29 @@
      "prompt"
     ],
     "title": "ImageGenerationRequest",
+    "type": "object"
+   },
+   "ImageLora": {
+    "description": "One LoRA for /v1/images: a name from GET /v1/images/loras and how strongly it applies.",
+    "properties": {
+     "name": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "strength": {
+      "default": 1.0,
+      "maximum": 2.0,
+      "minimum": -2.0,
+      "title": "Strength",
+      "type": "number"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "ImageLora",
     "type": "object"
    },
    "ImageUpscaleRequest": {
@@ -1525,6 +1574,175 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/v1/assistant/jobs": {
+   "post": {
+    "description": "The assistant plans and works through it step by step with its tools (documents, tables, images, speech, web\nsearch when switched on ...). `confirm_plan: true` lets a larger plan start without a person looking at it first;\na tool that asks first still waits for the person's yes (the job's `message` says so). Poll GET\n/v1/assistant/jobs/{id}; `result.text` is the assistant's answer, `result.files` what it made.",
+    "operationId": "create_assistant_job_v1_assistant_jobs_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "examples": [
+         {
+          "confirm_plan": true,
+          "files": [
+           {
+            "data_base64": "<base64>",
+            "name": "report.pdf"
+           }
+          ],
+          "goal": "Summarise the attached report in five points and make a table of its figures"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Give the personal assistant a job: a goal in words, optionally with files"
+   }
+  },
+  "/v1/assistant/jobs/{ref}": {
+   "get": {
+    "operationId": "assistant_job_v1_assistant_jobs__ref__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ref",
+      "required": true,
+      "schema": {
+       "title": "Ref",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "An assistant job: status, what it does or waits for, its answer"
+   }
+  },
+  "/v1/assistant/jobs/{ref}/cancel": {
+   "post": {
+    "operationId": "cancel_assistant_job_v1_assistant_jobs__ref__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ref",
+      "required": true,
+      "schema": {
+       "title": "Ref",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel an assistant job"
+   }
+  },
+  "/v1/assistant/jobs/{ref}/files/{name}": {
+   "get": {
+    "operationId": "assistant_job_file_v1_assistant_jobs__ref__files__name__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ref",
+      "required": true,
+      "schema": {
+       "title": "Ref",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "A file an assistant job made"
+   }
+  },
   "/v1/audio/jobs": {
    "post": {
     "description": "`model` (from GET /v1/audio/models?task=all) or `task` (music | sound; default music), `prompt`, and as the model\nallows `lyrics`, `seconds`, `seed` and its own extras. Answers 202 `{id, status}`; poll GET /v1/audio/jobs/{id}.",
@@ -2147,6 +2365,51 @@
     "summary": "OpenAI-compatible image generation (routed to the image plugin of the model)"
    }
   },
+  "/v1/images/loras": {
+   "get": {
+    "description": "Rows {name, provider, models?, base_model?, description?, trigger_words?, recommended_strength?}; `models` =\nthe catalog ids it was made for ([] = not known). `model` = only those made for it ([] for a model that takes\nnone).",
+    "operationId": "image_loras_v1_images_loras_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "model",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Model"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "LoRAs the image plugins offer (extension), each with the models it fits"
+   }
+  },
   "/v1/images/models": {
    "get": {
     "description": "task: generate (default) | edit | style | remove_background | upscale | all. Every image model comes from an\nimage plugin (backend/plugins/images.py); `default` is the plugin's suggestion for that task.",
@@ -2519,6 +2782,194 @@
      }
     },
     "summary": "Decisions with probabilities (decision models such as LiquidAI d1)"
+   }
+  },
+  "/v1/tools": {
+   "get": {
+    "operationId": "list_tools_v1_tools_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "enabled",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Enabled",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Agent tools of the tools plugins, with the owner's mode (off | ask | auto)"
+   }
+  },
+  "/v1/tools/call": {
+   "post": {
+    "operationId": "call_tool_v1_tools_call_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "title": "Body"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Run one tool -- at once (auto) or after the person's yes (ask: 202)"
+   }
+  },
+  "/v1/tools/confirmations": {
+   "get": {
+    "operationId": "pending_confirmations_v1_tools_confirmations_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Calls waiting for this person's yes"
+   }
+  },
+  "/v1/tools/confirmations/{cid}": {
+   "get": {
+    "operationId": "get_confirmation_v1_tools_confirmations__cid__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "cid",
+      "required": true,
+      "schema": {
+       "title": "Cid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "One confirmation: state and, once run, the result"
+   },
+   "post": {
+    "operationId": "decide_confirmation_v1_tools_confirmations__cid__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "cid",
+      "required": true,
+      "schema": {
+       "title": "Cid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "title": "Body"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "The person's answer: {\"allow\": true} runs the stored call once"
+   }
+  },
+  "/v1/tools/mcp": {
+   "post": {
+    "operationId": "tools_mcp_v1_tools_mcp_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "MCP server (streamable HTTP) for agents: the tools the owner switched on"
    }
   },
   "/v1/video/jobs": {

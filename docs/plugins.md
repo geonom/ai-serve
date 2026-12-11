@@ -42,7 +42,7 @@ A plugin is an ordinary app (`docs/service-manifest.md`) whose `llama-serve.serv
 ```
 
 - **capability**: `llm`, `image`, `video`, `audio`, `tts`, `stt`, `documents`, `translate`, `moderation`,
-  `model3d`, `vision`, `tools`, `realtime` or `advice` (below). One app may provide several.
+  `model3d`, `vision`, `tools`, `realtime`, `advice` or `assistant` (below). One app may provide several.
 - **endpoints**: plain paths on the app's own port. The gateway only ever calls
   `http://127.0.0.1:<port><path>` -- no hosts, queries, `..` or `//` are accepted, so a manifest can't point the
   gateway anywhere else.
@@ -142,6 +142,12 @@ never started, stopped or unloaded by ai-serve and has no GPU in the GPU manager
   also takes OpenAI's `image[]`), in prompt order "picture 1, 2 …", at most the entry's `max_images`; `aspect_ratio`
   = the output's shape (one of the entry's `aspect_ratios`, else the first image's).
 - `cancel`: `POST {"request_id"}`. Optional `jobs` for slow models.
+- `loras` (optional, 2026-12-11): `GET` → `{"data": [{"name", "models"?, "base_model"?, "description"?,
+  "trigger_words"?, "recommended_strength"?}]}`, `?model=<id>` = only those made for it (`models`: the catalog ids
+  it fits). `generate` then takes `loras: [{"name", "strength"}]` (strength -2..2, default 1, at most 4) and `edit`
+  the same list as JSON text in a `loras` field, for entries with `loras: true`; the plugin refuses a name it doesn't
+  list (400) -- nothing else may reach its loader. The gateway's `GET /v1/images/loras` merges the plugins' listings
+  (`provider` added) and refuses `loras` for a model whose row doesn't say `loras: true`.
 
 ### video -- text to video, picture to video
 
@@ -236,8 +242,29 @@ biometric data:** a vision plugin never stores or logs them.
 `{"tools": {"mcp": "/mcp"}}`: an MCP server over streamable HTTP. Its `tools/list` answer is the catalog
 (`name` → id, `title`, `description`, `inputSchema`) plus a field ai-serve adds: **`risk`** -- `read` (looks
 things up), `write` (changes the plugin's own data), `external` (reaches the internet or other services),
-`execute` (runs code / changes the machine). A tool without a risk counts as `execute`. The owner decides which
+`execute` (runs code / changes the machine). A tool without a risk counts as `execute`. A tool with `"confirm": "always"` (added 2026-12-10, e.g. sending mail) waits for a person's yes on every call, even when the owner set it to run on its own. The owner decides which
 tools models may call; nothing is enabled just because a plugin offers it.
+
+The gateway's side, the **tool hub** (2026-12-10; `backend/plugins/tools.py`, rules `tool_rules.py` with the threat
+model, routes `routers/tools.py`): `GET /v1/tools` lists every tool with the owner's mode -- `off` (default), `ask`
+(each call waits for the person's yes), `auto`. Switching a tool on (`PUT /api/tools/policy {"tools": {name: mode}}`,
+owner at home only; file `tool_policy.json`) gives `read`/`write` tools `auto` and `external`/`execute` ones `ask`
+unless the owner picks otherwise. `POST /v1/tools/call {"name", "arguments"}` runs a tool or answers 202 with a
+confirmation; the person answers `POST /v1/tools/confirmations/{id} {"allow": bool}` -- a yes runs exactly the
+stored arguments, once. Confirmations belong to the person they were asked for (the person an app names, else the
+owner), lapse after 10 minutes, at most 20 open per person. Agents use `/v1/tools/mcp` (only tools not `off`; no way
+to confirm through it -- `hub_confirmation_status` only reads the state). The hub talks to a plugin with a fresh MCP
+session per call (initialize, notifications/initialized, the request) and accepts JSON or SSE answers; only text
+content passes on, capped at 200 000 characters, arguments at 64 KB.
+
+### assistant -- a personal assistant for apps
+
+`{"assistant": {"jobs": "/api/v1/jobs"}}` (2026-12-10, first plugin: ai-serve-assistant; never a GPU of its own --
+it uses the gateway's models and tools). `POST {jobs}` `{goal, files?: [{name, data_base64}], confirm_plan?}` ->
+202 `{id}`; `GET {jobs}/{id}` answers the job contract with `result.text` (the assistant's answer), `result.files`
+(below `{jobs}/{id}/`) and `result.data`; `POST {jobs}/{id}/cancel`. While a job waits for a person (a larger plan
+without `confirm_plan`, or a tool that asks first) its status stays `running` and `message` says what it waits for.
+The gateway's side: `/v1/assistant/jobs` (`backend/routers/assistant_jobs.py`), the first `assistant` plugin answers.
 
 ### advice -- which language model for what
 

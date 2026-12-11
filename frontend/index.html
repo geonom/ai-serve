@@ -280,6 +280,13 @@
 
         <!-- API Explorer & Docs Tab -->
         <section id="api-doc-tab" class="tab-content">
+            <div class="card">
+                <div class="card-header">
+                    <h2>Tools for agents</h2>
+                    <p class="subtitle">What models may call through /v1/tools: off, ask first, or run on their own. Calls waiting for your yes appear here.</p>
+                </div>
+                <div id="agent-tools"></div>
+            </div>
             <div class="card api-card">
                 <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
                     <div>
@@ -378,7 +385,7 @@
     </div>
 
     <script src="i18n.js?v=1"></script>
-    <script src="i18n.de.js?v=25"></script>
+    <script src="i18n.de.js?v=27"></script>
     <script src="app.js?v=3.19"></script>
     <script src="services.js?v=12"></script>
     <script src="devices.js?v=10"></script>
@@ -391,6 +398,7 @@
     <script src="hfdownload.js?v=3"></script>
     <script src="overview.js?v=5"></script>
     <script src="welcome.js?v=1"></script>
+    <script src="tools.js?v=2"></script>
     <script>document.getElementById('lang-bar').append(I18N.switcher());</script>
 </body>
 </html>

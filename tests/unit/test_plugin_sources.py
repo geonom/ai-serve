@@ -23,8 +23,8 @@ def test_the_official_list():
     assert set(by) == OFFICIAL_IDS
     assert all(s.official and s.repo.startswith("https://github.com/geonom/ai-serve-") for s in srcs)
     assert by["ai-serve-image"].manifest_id == "comfyui" and set(by["ai-serve-image"].capabilities) >= {"image", "video", "audio"}
-    # every official plugin has its repository (2026-12-03) -- but the search plugin (2026-12-10), until it's pushed
-    new = ("ai-serve-search", "ai-serve-code", "ai-serve-mail", "ai-serve-searxng")   # until they're pushed
+    # every official plugin has its repository (2026-12-03; search, searxng, code, mail since 2026-12-11)
+    new = ()                                       # plugins listed before their repository is pushed
     assert all(s.published for s in srcs if s.id not in new) and not any(by[i].published for i in new)
     assert by["ai-serve-vision"].capabilities == ("vision",)
 

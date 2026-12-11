@@ -240,8 +240,12 @@ def machine() -> O.Machine:
         free_gb = shutil.disk_usage(HERE).free / 1e9
     except OSError:
         free_gb = 0
+    try:
+        macos_major = int(platform.mac_ver()[0].split(".")[0]) if platform.system() == "Darwin" else 0
+    except ValueError:
+        macos_major = 0
     return O.Machine(platform.system(), platform.machine(), nvidia=nvidia, gpus_mb=tuple(gpus), ram_mb=ram_mb,
-                     disk_free_gb=free_gb)
+                     disk_free_gb=free_gb, macos_major=macos_major)
 
 
 def ask(question: str, default: bool = False) -> bool:

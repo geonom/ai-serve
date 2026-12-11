@@ -44,6 +44,7 @@ class Machine:
     gpus_mb: Tuple[int, ...] = ()   # memory of each NVIDIA GPU; () = none or not measured
     ram_mb: int = 0                 # 0 = unknown
     disk_free_gb: float = 0         # where ai-serve lives; 0 = unknown
+    macos_major: int = 0            # 26 for macOS 26; 0 = unknown or not a Mac
 
     @property
     def apple_silicon(self) -> bool:
@@ -101,6 +102,31 @@ def _comfyui(m: Machine) -> Offer:
                  plugin="ai-serve-image", git="https://github.com/geonom/ai-serve-image", setup=("setup.sh", "--models", models))
 
 
+# mote's packs as its setup picks them (ai-serve-mote's rules.py = mote's own rule): the largest pack whose first shard
+# + the vision tower + 1 GiB fit 80 % of Metal's working set; download = both shards + the 0.9 GB vision tower.
+_MOTE_PACKS = (("UD-IQ1_S", 9.75, 22.2), ("UD-IQ1_M", 10.83, 23.3), ("UD-IQ2_XXS", 11.88, 24.3),
+               ("UD-IQ2_XS", 12.95, 25.4), ("UD-IQ2_M", 15.09, 27.5), ("UD-Q3_K_XL", 19.36, 31.8),
+               ("UD-Q4_K_XL", 24.72, 37.1), ("UD-Q6_K", 29.19, 51.8), ("Q8_0", 38.23, 60.9))
+
+
+def _mote(m: Machine) -> Optional[Offer]:
+    """Qwen4-35B-A3B through mote (owner 2026-12-11): Apple Silicon with macOS 26 or later; offered, never suggested
+    while mote calls itself an experiment."""
+    if not m.apple_silicon or (m.macos_major and m.macos_major < 26):
+        return None
+    ram = m.ram_mb / 1024 if m.ram_mb else 16
+    budget = int(ram * (2 / 3 if ram <= 36 else 3 / 4) * 0.8) * (1 << 30) / 1e9
+    name, _, size = _MOTE_PACKS[0]
+    for pack in _MOTE_PACKS:
+        if pack[1] + 1.98 <= budget:
+            name, _, size = pack
+    return Offer(id="mote-qwen4", label="Language model Qwen4-35B-A3B through mote (experimental)",
+                 what=f"A larger language model that also reads images, on the Mac's GPU through mote (Zig + Metal); "
+                      f"this Mac gets {name}; a separate plugin from github.com/geonom/ai-serve-mote",
+                 size_gb=size, license="Apache-2.0 (Qwen4) / MIT (mote)",
+                 plugin="ai-serve-mote", git="https://github.com/geonom/ai-serve-mote", setup=("setup.sh",))
+
+
 def offers(m: Machine) -> List[Offer]:
     tts_provider = "chatterbox-mlx" if m.apple_silicon else "chatterbox"
     tts_size = 2.8 if m.apple_silicon else (6.5 if m.nvidia else 4.0)
@@ -137,7 +163,7 @@ def offers(m: Machine) -> List[Offer]:
               what="Finds faces (YuNet) and tells them apart (AuraFace), finds objects -- /v1/vision/analyze",
               size_gb=0.5, license="Apache-2.0 / MIT (models)", plugin="ai-serve-vision", git="https://github.com/geonom/ai-serve-vision",
               setup=("setup.sh",)),
-    ]
+    ] + [x for x in (_mote(m),) if x]
 
 
 def exclusive_groups() -> List[Tuple[str, ...]]:
@@ -203,6 +229,7 @@ def recommend(m: Machine) -> List[Tuple[str, bool, str]]:
     want["stt-whisper"] = (True, "runs on the GPU" if m.nvidia else
                            "on a Mac through MLX" if m.apple_silicon else "Whisper medium also runs on the CPU, slower")
     want["vision-faces"] = (False, "only needed for face and object analysis -- add it any time")
+    want["mote-qwen4"] = (False, "mote calls itself an experiment -- tick it to try it")
     if m.nvidia and known and gpu >= 12:
         want["image-comfyui"] = (True, f"both image editors fit ({on_gpu})")
     elif m.nvidia and known and gpu >= 8:

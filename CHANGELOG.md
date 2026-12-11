@@ -16,12 +16,22 @@ What changed between releases. What has actually been run on which machine is in
   [ai-serve-searxng](https://github.com/geonom/ai-serve-searxng)),
   [ai-serve-code](https://github.com/geonom/ai-serve-code) (Python in a sandbox, Linux) and
   [ai-serve-mail](https://github.com/geonom/ai-serve-mail).
+- **Plugin settings:** one format for every plugin, shown in its card on *Apps & Services* (*Settings*): switches,
+  choices, texts, numbers, lists and secrets (a secret is never shown again). The plugin names the address in its
+  status; the gateway checks its answer and your changes before they reach it (`GET/PUT /api/plugins/<id>/settings`,
+  owner at home, from the dashboard only). Contract: [docs/plugins.md](docs/plugins.md), Settings. New plugin
+  [ai-serve-folders](https://github.com/geonom/ai-serve-folders): folders you open, as read-only tools for agents.
+- **Maps:** new plugin [ai-serve-maps](https://github.com/geonom/ai-serve-maps) -- places, distances, routes and map
+  pictures from OpenStreetMap as agent tools, by OpenStreetMap's usage policies.
 - **Assistant:** capability `assistant` and `POST /v1/assistant/jobs` (a goal and files in, a job with `result.text`,
   `files`, `data` out), first plugin [ai-serve-assistant](https://github.com/geonom/ai-serve-assistant).
 - **LoRAs through `/v1/images`:** `GET /v1/images/loras[?model=]` lists the image plugins' LoRAs with the models each
   was made for; `/v1/images/generations` takes `loras: [{name, strength}]`, `/v1/images/edits` the same list as JSON
   in a `loras` field, for models whose `/v1/images/models` row says `loras: true`. Before, LoRAs were only reachable
   through ComfyUI's own job API (`/api/comfyui/*`). Needs ai-serve-image with the same change.
+- **Qwen4-35B-A3B on a Mac through mote:** a new plugin, ai-serve-mote, runs
+  [mote](https://github.com/ddalcu/mote) (an engine in Zig and Metal for this one model) on Apple Silicon with macOS 26
+  or later. Offered in the setup (not ticked) and listed under Plugins. Not yet tried on a Mac.
 
 ## v0.3.2-beta (2026-12-10)
 

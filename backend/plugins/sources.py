@@ -143,12 +143,28 @@ OFFICIAL: Tuple[PluginSource, ...] = (
                  0.1, "AGPL-3.0", manifest_id="folders", official=True,
                  here={"apple": "On this Mac: yes (not tried on a Mac yet).",
                        "nvidia": "Here: yes (no graphics card needed).", "cpu": "Without a graphics card: yes."}),
+    PluginSource("ai-serve-maps", "Maps", _gh("ai-serve-maps"), ("tools",),
+                 "Lets the assistant and other agents find places, measure distances, plan routes by car, bike or on "
+                 "foot and draw map pictures, from OpenStreetMap. Each call asks you first until you let it run on its "
+                 "own.",
+                 0.1, "AGPL-3.0", manifest_id="maps", official=True,
+                 here={"apple": "On this Mac: yes (not tried on a Mac yet).",
+                       "nvidia": "Here: yes (no graphics card needed).", "cpu": "Without a graphics card: yes."}),
     PluginSource("ai-serve-strata", "Strata", _gh("ai-serve-strata"), ("llm",),
                  "A very large language model spread over all graphics cards of this computer.",
                  None, "AGPL-3.0", platforms=("linux",), manifest_id="strata", official=True,
                  here={"apple": "Not on a Mac.", "nvidia": "With NVIDIA cards and a lot of RAM; takes every card while "
                                                            "it runs.",
                        "cpu": "Needs NVIDIA cards."}),
+    # owner 2026-12-11: for the Mac crowd -- Qwen4-35B-A3B through mote (Zig + Metal, github.com/ddalcu/mote, MIT);
+    # its setup picks the pack by mote's own rule (24 GB Mac: UD-IQ1_M, 16 GB: UD-IQ1_S)
+    PluginSource("ai-serve-mote", "Qwen4 on the Mac (mote)", _gh("ai-serve-mote"), ("llm",),
+                 "Qwen4-35B-A3B, a large language model that also reads images, on a Mac's graphics chip through mote, "
+                 "a small engine made for this one model. Experimental.",
+                 23.3, "AGPL-3.0", platforms=("darwin",), manifest_id="mote", official=True,
+                 here={"apple": "On this Mac: yes, with macOS 26 or later (not tried on a Mac by us yet).",
+                       "nvidia": "Only on a Mac with Apple Silicon.", "cpu": "Only on a Mac with Apple Silicon."},
+                 model_licenses="Qwen4: Apache-2.0; mote: MIT."),
     # an app, not a capability (owner 2026-12-08): its results pages; it measures the models through /v1
     PluginSource("ai-serve-benchmark", "Benchmark", _gh("ai-serve-benchmark"), (),
                  "Tests which of your language models can do which everyday task, how reliably and how fast. Early "

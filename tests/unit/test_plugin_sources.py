@@ -13,7 +13,7 @@ from backend.plugins import sources as S
 
 OFFICIAL_IDS = {"ai-serve-tts", "ai-serve-stt", "ai-serve-image", "ai-serve-sd", "ai-serve-vision", "ai-serve-piper",
                 "ai-serve-strata", "ai-serve-benchmark", "ai-serve-web", "ai-serve-code", "ai-serve-mail",
-                "ai-serve-searxng", "ai-serve-assistant", "ai-serve-folders"}
+                "ai-serve-searxng", "ai-serve-mote", "ai-serve-assistant", "ai-serve-folders", "ai-serve-maps"}
 
 
 def test_the_official_list():
@@ -184,6 +184,15 @@ def test_every_official_plugin_text_has_its_german():
         if s.official:
             for t in [s.name, s.description, s.model_licenses, *s.here.values()]:
                 assert not t or t in keys or t in ("Strata", "Benchmark"), t
+
+
+def test_mote_is_for_macs():
+    # owner 2026-12-11: Qwen4-35B-A3B through mote (Zig + Metal) for the Mac crowd, also in the dashboard's list
+    srcs, _ = S.load(None)
+    m = S.find(srcs, "ai-serve-mote")
+    assert m.platforms == ("darwin",) and m.capabilities == ("llm",) and m.manifest_id == "mote"
+    assert "Apache-2.0" in m.model_licenses
+    assert S.state(m, [], "linux") == "unsupported"
 
 
 def test_the_assistant_is_listed():

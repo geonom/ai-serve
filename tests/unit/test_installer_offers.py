@@ -186,3 +186,24 @@ def test_comfyui_on_a_mac_is_the_light_set_and_not_suggested():
         assert "image-comfyui" not in _yes(m)
     why = _why(MAC24, "image-comfyui")
     assert "Z-Image" in why and "untried" in why
+
+
+# ---- mote (owner 2026-12-11: for the Mac crowd, offered to tick, not suggested while mote is an experiment) --------
+
+def test_mote_is_offered_on_apple_silicon_only_and_never_suggested():
+    for m in (MAC24, MAC16, MAC8, MAC):
+        mote = {x.id: x for x in o.offers(m)}.get("mote-qwen4")
+        assert mote and mote.plugin == "ai-serve-mote" and mote.git == "https://github.com/geonom/ai-serve-mote"
+        assert mote.setup == ("setup.sh",) and "Apache-2.0" in mote.license
+        assert "mote-qwen4" not in _yes(m) and "experiment" in _why(m, "mote-qwen4")
+    for m in (BIG_NV, CPU, LINUX_CPU):
+        assert "mote-qwen4" not in {x.id for x in o.offers(m)}
+    old = o.Machine("Darwin", "arm64", ram_mb=24576, disk_free_gb=500, macos_major=15)
+    assert "mote-qwen4" not in {x.id for x in o.offers(old)}          # mote needs macOS 26
+    assert "mote-qwen4" in {x.id for x in o.offers(o.Machine("Darwin", "arm64", ram_mb=24576, macos_major=26))}
+
+
+def test_mote_size_follows_the_pack_this_mac_gets():
+    size = lambda m: {x.id: x for x in o.offers(m)}["mote-qwen4"].size_gb
+    assert size(MAC24) == 23.3 and size(MAC16) == 22.2                # UD-IQ1_M / UD-IQ1_S + the vision tower
+    assert "UD-IQ1_M" in {x.id: x for x in o.offers(MAC24)}["mote-qwen4"].what

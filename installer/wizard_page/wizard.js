@@ -62,6 +62,9 @@ const DE = {
   'Apache-2.0 / MIT (models)': 'Apache-2.0 / MIT (Modelle)',
   'Gemma Terms of Use (commercial use allowed)': 'Gemma-Nutzungsbedingungen (kommerzielle Nutzung erlaubt)',
   'MIT (plugin, voices) / GPL-3.0 (Piper, run as its own program)': 'MIT (Plugin, Stimmen) / GPL-3.0 (Piper, läuft als eigenes Programm)',
+  'Language model Qwen4-35B-A3B through mote (experimental)': 'Sprachmodell Qwen4-35B-A3B über mote (experimentell)',
+  'Apache-2.0 (Qwen4) / MIT (mote)': 'Apache-2.0 (Qwen4) / MIT (mote)',
+  'mote calls itself an experiment -- tick it to try it': 'mote nennt sich selbst ein Experiment – zum Ausprobieren ankreuzen',
   'Z-Image Turbo, editing from up to four images (FLUX.2 [klein] 4B); Qwen-Image-Edit 2511 and MOSS-Image as later downloads':
     'Z-Image Turbo, Bearbeiten aus bis zu vier Bildern (FLUX.2 [klein] 4B); Qwen-Image-Edit 2511 und MOSS-Image als spätere Downloads',
 };
@@ -73,6 +76,8 @@ const DE_PATTERNS = [
     (m, which, alt) => 'Schreibt Aufnahmen ab (WhisperX ' + (which.startsWith('medium') ? 'medium) – auf dem Prozessor' : 'large-v3-turbo)') +
       '; Sprecher zu trennen braucht für pyannote einen Hugging-Face-Schlüssel (HF_TOKEN, siehe docs/install.md)' +
       (alt ? '; ohne Schlüssel: MOSS-Transcribe oder Nemotron unter Downloads' : '')],
+  [/^A larger language model that also reads images, on the Mac's GPU through mote \(Zig \+ Metal\); this Mac gets ([\w-]+); a separate plugin from github\.com\/owner\/ai-serve-mote$/,
+    'Ein größeres Sprachmodell, das auch Bilder liest, auf der Grafik des Macs über mote (Zig + Metal); dieser Mac bekommt $1; ein eigenes Plugin von github.com/geonom/ai-serve-mote'],
   [/^fits in ([\d.]+) GB on the GPU -- the most capable one here$/, 'passt in $1 GB der Grafikkarte – das fähigste hier'],
   [/^fits in ([\d.]+) GB on the GPU; the 12B needs ~12 GB$/, 'passt in $1 GB der Grafikkarte; das 12B braucht etwa 12 GB'],
   [/^no GPU: on the CPU the smallest one answers fastest$/, 'keine Grafikkarte: auf dem Prozessor antwortet das kleinste am schnellsten'],

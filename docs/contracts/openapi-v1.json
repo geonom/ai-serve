@@ -2956,6 +2956,52 @@
     "summary": "The person's answer: {\"allow\": true} runs the stored call once"
    }
   },
+  "/v1/tools/files/{plugin}/{fid}": {
+   "get": {
+    "operationId": "tool_file_v1_tools_files__plugin___fid__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "plugin",
+      "required": true,
+      "schema": {
+       "title": "Plugin",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "fid",
+      "required": true,
+      "schema": {
+       "title": "Fid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "A file a tool downloaded (e.g. fetch_file) -- pictures and PDFs only, kept by the plugin an hour"
+   }
+  },
   "/v1/tools/mcp": {
    "post": {
     "operationId": "tools_mcp_v1_tools_mcp_post",

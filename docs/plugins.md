@@ -257,6 +257,12 @@ to confirm through it -- `hub_confirmation_status` only reads the state). The hu
 session per call (initialize, notifications/initialized, the request) and accepts JSON or SSE answers; only text
 content passes on, capped at 200 000 characters, arguments at 64 KB.
 
+**Files a tool fetched** (2026-12-11, first: ai-serve-web's `fetch_file`): bytes never go through a result. The plugin
+declares `{"tools": {"mcp": "/mcp", "files": "/files"}}`, keeps the file and names it in `structuredContent` as
+`file: {"id": <20-64 of [A-Za-z0-9_-]>}`; the hub adds `file.url` = `/v1/tools/files/<plugin>/<id>`, where the
+gateway fetches `GET {files}/<id>` from the plugin and passes it on only when it is `image/jpeg|png|gif|webp` or
+`application/pdf` and at most 25 MB (else 502), as an attachment with `nosniff`.
+
 ### assistant -- a personal assistant for apps
 
 `{"assistant": {"jobs": "/api/v1/jobs"}}` (2026-12-10, first plugin: ai-serve-assistant; never a GPU of its own --

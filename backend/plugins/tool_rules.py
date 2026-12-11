@@ -153,8 +153,20 @@ def _cut(text: str) -> str:
     return text[:MAX_RESULT_CHARS] + f"\n[... cut: {len(text) - MAX_RESULT_CHARS} more characters]"
 
 
-def shape_result(raw: Any) -> Dict[str, Any]:
-    """A plugin's tools/call result -> what callers get: text content only, capped; structuredContent when small."""
+# a file a tool fetched (its plugin's optional `files` endpoint): the result names it by a plain random id, the bytes
+# come from GET /v1/tools/files/<plugin>/<id> -- only these types, so the gateway never serves a page or a script
+FILE_TYPES = ("image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf")
+MAX_FILE_BYTES = 25 * 1024 * 1024
+_FILE_ID = re.compile(r"[A-Za-z0-9_-]{20,64}")
+
+
+def file_id_ok(fid: Any) -> bool:
+    return isinstance(fid, str) and _FILE_ID.fullmatch(fid) is not None
+
+
+def shape_result(raw: Any, plugin: Optional[str] = None) -> Dict[str, Any]:
+    """A plugin's tools/call result -> what callers get: text content only, capped; structuredContent when small.
+    A `file: {id}` in structuredContent gets the address the caller fetches it at (only a plain id)."""
     if not isinstance(raw, dict):
         return {"content": [], "isError": True}
     content = [{"type": "text", "text": _cut(c["text"])} for c in raw.get("content") or []
@@ -162,6 +174,9 @@ def shape_result(raw: Any) -> Dict[str, Any]:
     out: Dict[str, Any] = {"content": content}
     sc = raw.get("structuredContent")
     if isinstance(sc, dict) and len(json.dumps(sc, ensure_ascii=False)) <= MAX_RESULT_CHARS:
+        f = sc.get("file")
+        if plugin and isinstance(f, dict) and file_id_ok(f.get("id")):
+            sc = {**sc, "file": {**f, "url": f"/v1/tools/files/{plugin}/{f['id']}"}}
         out["structuredContent"] = sc
     out["isError"] = raw.get("isError") is True
     return out

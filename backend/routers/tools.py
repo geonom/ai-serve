@@ -83,6 +83,18 @@ async def decide_confirmation(request: Request, cid: str, body: Any = Body(...))
         raise _refused(e)
 
 
+@router.get("/v1/tools/files/{plugin}/{fid}",
+            summary="A file a tool downloaded (e.g. fetch_file) -- pictures and PDFs only, kept by the plugin an hour")
+async def tool_file(plugin: str, fid: str):
+    try:
+        ctype, data, name = await hub.file(plugin, fid)
+    except R.ToolRefusal as e:
+        raise _refused(e)
+    return Response(data, media_type=ctype, headers={"Content-Disposition": f'attachment; filename="{name}"',
+                                                     "X-Content-Type-Options": "nosniff",
+                                                     "Content-Security-Policy": "sandbox"})
+
+
 @router.get("/api/tools/policy", summary="The owner's mode per tool")
 async def get_policy(request: Request):
     _owner_at_home(request)

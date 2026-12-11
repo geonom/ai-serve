@@ -27,7 +27,16 @@ class FakeMcp:
     async def ensure_running(self, p, timeout_s=40.0):
         return True
 
+    files = {}                     # id -> (content-type, bytes) the plugin's /files endpoint serves
+
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path.startswith("/files/"):
+            self.calls.append({"file": request.url.path})
+            hit = self.files.get(request.url.path[len("/files/"):])
+            if hit is None:
+                return httpx.Response(404, json={"detail": "no such file"})
+            return httpx.Response(200, content=hit[1], headers={"content-type": hit[0],
+                                                                 "content-disposition": 'attachment; filename="p.png"'})
         assert request.url.path == "/mcp"
         msg = json.loads(request.content)
         if msg.get("method") == "initialize":
@@ -60,10 +69,11 @@ class FakeMcp:
         return httpx.Response(200, json={"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32601, "message": "x"}})
 
 
-def _manifest():
+def _manifest(files=False):
+    provides = {"tools": {"mcp": "/mcp", "files": "/files"}} if files else {"tools": {"mcp": "/mcp"}}
     return ServiceManifest(id="search-plugin", name="search", description="d", project_dir=Path("/x"),
                            command=("./run.sh",), env={}, port=PORT, bind="127.0.0.1", match=("x",), identity="none",
-                           ui=False, provides=parse_provides({"tools": {"mcp": "/mcp"}}))
+                           ui=False, provides=parse_provides(provides))
 
 
 @pytest.fixture
@@ -245,3 +255,61 @@ def test_catalog_asks_the_plugins_side_by_side(monkeypatch):
     entries, errors = asyncio.run(hub.catalog(fresh=True))
     assert time.monotonic() - t0 < 1.8
     assert errors == ["a: not reachable", "b: not reachable"]          # in the plugins' order
+
+
+
+# ---- files a tool downloaded (fetch_file): the hub passes only text, the bytes come from GET /v1/tools/files/... ----
+
+FID = "AbCdEfGhIjKlMnOpQrStUvWxYz012345"
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 50
+
+
+@pytest.fixture
+def with_files(fake, monkeypatch):
+    from backend.routers import services as svc
+    monkeypatch.setattr(svc, "_registry", lambda: ServiceRegistry([_manifest(files=True)], [], {}))
+    fake.files = {FID: ("image/png", PNG)}
+    return fake
+
+
+def test_a_downloaded_file_comes_through_the_gateway(with_files):
+    r = client.get(f"/v1/tools/files/search-plugin/{FID}")
+    assert r.status_code == 200 and r.content == PNG
+    assert r.headers["content-type"] == "image/png" and r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["content-disposition"].startswith("attachment")
+
+
+def test_files_only_from_a_plugin_that_declares_them(fake):
+    fake.files = {FID: ("image/png", PNG)}
+    assert client.get(f"/v1/tools/files/search-plugin/{FID}").status_code == 404
+    assert fake.calls == []
+
+
+def test_odd_ids_and_unknown_plugins_never_reach_a_plugin(with_files):
+    for path in (f"/v1/tools/files/nobody/{FID}", "/v1/tools/files/search-plugin/short",
+                 "/v1/tools/files/search-plugin/" + "a" * 100, "/v1/tools/files/search-plugin/..%2F..%2Fmcp"):
+        assert client.get(path).status_code in (404, 422), path
+    assert with_files.calls == []
+    assert client.get("/v1/tools/files/search-plugin/" + "Z" * 32).status_code == 404     # asked, not there
+
+
+def test_only_pictures_and_pdfs_pass(with_files):
+    with_files.files[FID] = ("text/html", b"<script>alert(1)</script>")
+    assert client.get(f"/v1/tools/files/search-plugin/{FID}").status_code == 502
+
+
+def test_a_tool_answer_naming_a_file_gets_its_gateway_address(with_files, monkeypatch):
+    _switch(web_search="auto")
+    real = FakeMcp.__call__
+
+    def answer_with_file(self, request):
+        if request.url.path == "/mcp" and json.loads(request.content).get("method") == "tools/call":
+            msg = json.loads(request.content)
+            return httpx.Response(200, json={"jsonrpc": "2.0", "id": msg["id"], "result": {
+                "content": [{"type": "text", "text": "got it"}],
+                "structuredContent": {"name": "p.png", "file": {"id": FID}}, "isError": False}})
+        return real(self, request)
+    monkeypatch.setattr(FakeMcp, "__call__", answer_with_file)
+    r = client.post("/v1/tools/call", json={"name": "web_search", "arguments": {}})
+    assert r.json()["result"]["structuredContent"]["file"] == {"id": FID,
+                                                               "url": f"/v1/tools/files/search-plugin/{FID}"}

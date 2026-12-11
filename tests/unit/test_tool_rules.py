@@ -221,3 +221,21 @@ def test_a_tool_that_always_asks_never_runs_on_its_own():
         R.decide(send, R.ToolPolicy({}))          # off stays off
     assert R.effective_mode(send, "auto") == "ask" and R.effective_mode(send, "off") == "off"
     assert R.effective_mode(READ, "auto") == "auto"
+
+
+
+def test_a_named_file_gets_its_gateway_address_only_with_a_plain_id():
+    fid = "AbCdEfGhIjKlMnOpQrStUvWx"
+    out = R.shape_result({"content": [], "structuredContent": {"file": {"id": fid}}}, plugin="web")
+    assert out["structuredContent"]["file"]["url"] == f"/v1/tools/files/web/{fid}"
+    for bad in ("../../x", "short", "a" * 100, 5, None):
+        out = R.shape_result({"content": [], "structuredContent": {"file": {"id": bad}}}, plugin="web")
+        assert "url" not in out["structuredContent"]["file"]
+    out = R.shape_result({"content": [], "structuredContent": {"file": {"id": fid}}})        # no plugin: as it was
+    assert "url" not in out["structuredContent"]["file"]
+
+
+def test_file_ids_and_types():
+    assert R.file_id_ok("AbCdEfGhIjKlMnOpQrStUvWx") and R.file_id_ok("a-b_c" * 5)
+    assert not any(R.file_id_ok(x) for x in ("", "short", "a" * 65, "a/b" * 10, "a.b" * 10, None))
+    assert R.FILE_TYPES == ("image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf")

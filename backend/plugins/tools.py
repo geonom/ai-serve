@@ -9,6 +9,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -160,7 +161,28 @@ async def run(tool: Dict[str, Any], arguments: Dict[str, Any]) -> Dict[str, Any]
         result = await mcp_request(p, "tools/call", {"name": tool["id"], "arguments": arguments}, CALL_TIMEOUT_S)
     except McpError as e:
         return {"content": [{"type": "text", "text": f"{tool['id']} failed: {e}"}], "isError": True}
-    return R.shape_result(result)
+    return R.shape_result(result, plugin=p.id)
+
+
+async def file(plugin_id: str, fid: str) -> Tuple[str, bytes, str]:
+    """A file a tool of `plugin_id` downloaded -> (content type, bytes, file name). ToolRefusal: 404 unknown / not
+    declared / not there, 502 a type outside FILE_TYPES or too large, 503 the plugin doesn't answer."""
+    p = next((x for x in registry.providers("tools") if x.id == plugin_id), None)
+    if p is None or "files" not in p.provision.endpoints or not R.file_id_ok(fid):
+        raise R.ToolRefusal(404, "no such file")
+    if not await registry.ensure_running(p, 30.0):
+        raise R.ToolRefusal(503, f"{plugin_id} isn't reachable")
+    try:
+        r = await registry.call(p, "files", suffix=f"/{fid}", timeout=CALL_TIMEOUT_S)
+    except httpx.HTTPError:
+        raise R.ToolRefusal(503, f"{plugin_id} isn't reachable")
+    if r.status_code == 404:
+        raise R.ToolRefusal(404, "no such file (a downloaded file is kept for an hour)")
+    ctype = r.headers.get("content-type", "").split(";")[0].strip().lower()
+    if r.status_code != 200 or ctype not in R.FILE_TYPES or len(r.content) > R.MAX_FILE_BYTES:
+        raise R.ToolRefusal(502, f"{plugin_id} answered with something that isn't a picture or PDF")
+    m = re.search(r'filename="([A-Za-z0-9._-]{1,100})"', r.headers.get("content-disposition", ""))
+    return ctype, r.content, (m.group(1) if m else f"{fid}")
 
 
 async def call(name: str, arguments: Dict[str, Any], person: str) -> Dict[str, Any]:

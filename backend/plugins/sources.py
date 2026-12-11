@@ -110,15 +110,15 @@ OFFICIAL: Tuple[PluginSource, ...] = (
                  here={"apple": "On this Mac: yes (not tried on a Mac yet).",
                        "nvidia": "Here: yes (no graphics card of its own; it uses ai-serve's models).",
                        "cpu": "Without a graphics card: yes, as fast as the language model here."}),
-    PluginSource("ai-serve-search", "Web search", _gh("ai-serve-search"), ("tools",),
-                 "Lets the assistant and other agents search and read public pages -- Wikipedia without any setup, "
-                 "the whole web with the SearXNG plugin; never pages on this computer or in your home network. Each "
-                 "call asks you first until you let it run on its own.",
-                 0.1, "AGPL-3.0", manifest_id="search", official=True,
+    PluginSource("ai-serve-web", "Web", _gh("ai-serve-web"), ("tools",),
+                 "Lets the assistant and other agents search the web, read public pages and download pictures and "
+                 "PDFs -- Wikipedia search without any setup, the whole web with the SearXNG plugin; never this "
+                 "computer or your home network. Each call asks you first until you let it run on its own.",
+                 0.1, "AGPL-3.0", manifest_id="web", official=True,
                  here={"apple": "On this Mac: yes.", "nvidia": "Here: yes (no graphics card needed).",
                        "cpu": "Without a graphics card: yes."}),
     PluginSource("ai-serve-searxng", "SearXNG", _gh("ai-serve-searxng"), ("tools",),
-                 "A search engine of your own for the web search plugin, so it searches the whole web instead of "
+                 "A search engine of your own for the web plugin, so it searches the whole web instead of "
                  "only Wikipedia. Runs on this computer only; no account, no key, no Docker. Your searches go to the "
                  "search engines it asks.",
                  0.2, "AGPL-3.0", manifest_id="searxng", official=True,

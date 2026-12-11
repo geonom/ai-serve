@@ -51,8 +51,9 @@ CAPABILITIES: Dict[str, Dict[str, Any]] = {
     "model3d": {"required": ("catalog", "jobs"), "optional": (), "list": "data"},
     # image analysis: faces (boxes, landmarks, embeddings), objects; `analyze` takes images + the tasks wanted
     "vision": {"required": ("catalog", "analyze"), "optional": (), "list": "data"},
-    # agent tools: an MCP server (streamable HTTP); its tools/list result is the catalog
-    "tools": {"required": ("mcp",), "optional": (), "list": "tools", "no_gpu": True},
+    # agent tools: an MCP server (streamable HTTP); its tools/list result is the catalog. Optional `files`: GET
+    # {files}/<id> serves a file a tool downloaded (2026-12-11, ai-serve-web's fetch_file) -- results carry text only
+    "tools": {"required": ("mcp",), "optional": ("files",), "list": "tools", "no_gpu": True},
     # realtime speech conversation over a WebSocket (OpenAI-Realtime-like)
     "realtime": {"required": ("catalog", "realtime"), "optional": (), "list": "data"},
     # a personal assistant for apps (2026-12-10, first plugin: ai-serve-assistant): `jobs` takes a goal in words

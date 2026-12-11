@@ -10,8 +10,10 @@ What changed between releases. What has actually been run on which machine is in
 - **Tools for agents (tool hub):** `GET /v1/tools`, `POST /v1/tools/call` and an MCP endpoint `/v1/tools/mcp` gather
   the tools of `tools` plugins. Every tool is off until you switch it on (*Access & API → Tools for agents*); tools
   that reach the internet or run code ask you first (`202` + a confirmation you answer in the dashboard), and one
-  marked `"confirm": "always"` (sending mail) asks every time. New plugins: [ai-serve-search](https://github.com/geonom/ai-serve-search)
-  (Wikipedia without setup, the whole web through [ai-serve-searxng](https://github.com/geonom/ai-serve-searxng)),
+  marked `"confirm": "always"` (sending mail) asks every time. A file a tool fetched (a picture or PDF) comes
+  through `GET /v1/tools/files/<plugin>/<id>`, never inside a result. New plugins: [ai-serve-web](https://github.com/geonom/ai-serve-web)
+  (search, read pages, download pictures and PDFs; Wikipedia without setup, the whole web through
+  [ai-serve-searxng](https://github.com/geonom/ai-serve-searxng)),
   [ai-serve-code](https://github.com/geonom/ai-serve-code) (Python in a sandbox, Linux) and
   [ai-serve-mail](https://github.com/geonom/ai-serve-mail).
 - **Assistant:** capability `assistant` and `POST /v1/assistant/jobs` (a goal and files in, a job with `result.text`,

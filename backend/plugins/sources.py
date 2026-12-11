@@ -137,6 +137,12 @@ OFFICIAL: Tuple[PluginSource, ...] = (
                  0.1, "AGPL-3.0", manifest_id="mail", official=True,
                  here={"apple": "On this Mac: yes.", "nvidia": "Here: yes (no graphics card needed).",
                        "cpu": "Without a graphics card: yes."}),
+    PluginSource("ai-serve-folders", "Folders", _gh("ai-serve-folders"), ("tools",),
+                 "Lets the assistant and other agents look into folders you open: list, find and read files, hand on "
+                 "pictures and PDFs. Read only; never system folders, your whole home folder or hidden files.",
+                 0.1, "AGPL-3.0", manifest_id="folders", official=True,
+                 here={"apple": "On this Mac: yes (not tried on a Mac yet).",
+                       "nvidia": "Here: yes (no graphics card needed).", "cpu": "Without a graphics card: yes."}),
     PluginSource("ai-serve-strata", "Strata", _gh("ai-serve-strata"), ("llm",),
                  "A very large language model spread over all graphics cards of this computer.",
                  None, "AGPL-3.0", platforms=("linux",), manifest_id="strata", official=True,

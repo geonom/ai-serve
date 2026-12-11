@@ -585,5 +585,7 @@ I18N.add({
     "On this Mac: yes (not tried on a Mac yet).": "Auf diesem Mac: ja (auf einem Mac noch nicht ausprobiert).",
     "Mail": "Mail",
     "Lets the assistant and other agents read, sort and write your mail (one account, IMAP/SMTP). Every mail it sends waits for your yes.": "Lässt den Assistenten und andere Agenten deine Mails lesen, sortieren und schreiben (ein Konto, IMAP/SMTP). Jede Mail, die er sendet, wartet auf dein Ja.",
+    "Lets the assistant and other agents look into folders you open: list, find and read files, hand on pictures and PDFs. Read only; never system folders, your whole home folder or hidden files.": "Lässt den Assistenten und andere Agenten in Ordner schauen, die du freigibst: Dateien auflisten, finden und lesen, Bilder und PDFs weitergeben. Nur lesend; nie Systemordner, dein ganzer Benutzerordner oder versteckte Dateien.",
+    "Folders": "Ordner",
 });
 I18N.apply(document.body);

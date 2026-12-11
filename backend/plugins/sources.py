@@ -150,6 +150,18 @@ OFFICIAL: Tuple[PluginSource, ...] = (
                  0.1, "AGPL-3.0", manifest_id="maps", official=True,
                  here={"apple": "On this Mac: yes (not tried on a Mac yet).",
                        "nvidia": "Here: yes (no graphics card needed).", "cpu": "Without a graphics card: yes."}),
+    PluginSource("ai-serve-nextcloud", "Nextcloud", _gh("ai-serve-nextcloud"), ("tools",),
+                 "Lets the assistant and other agents read your Nextcloud calendar and notes and create and change "
+                 "entries, with an app password you enter in its settings. Deleting is off unless you switch it on.",
+                 0.1, "AGPL-3.0", manifest_id="nextcloud", official=True,
+                 here={"apple": "On this Mac: yes (not tried on a Mac yet).",
+                       "nvidia": "Here: yes (no graphics card needed).", "cpu": "Without a graphics card: yes."}),
+    PluginSource("ai-serve-libreoffice", "LibreOffice", _gh("ai-serve-libreoffice"), ("tools",),
+                 "Lets the assistant and other agents write and edit documents, spreadsheets and slides with "
+                 "LibreOffice, only in a working folder you choose. Brings its own LibreOffice (about 220 MB).",
+                 0.1, "AGPL-3.0", platforms=("linux",), manifest_id="libreoffice", official=True,
+                 here={"apple": "Not on a Mac yet.", "nvidia": "Here: yes (no graphics card needed).",
+                       "cpu": "Without a graphics card: yes."}),
     PluginSource("ai-serve-strata", "Strata", _gh("ai-serve-strata"), ("llm",),
                  "A very large language model spread over all graphics cards of this computer.",
                  None, "AGPL-3.0", platforms=("linux",), manifest_id="strata", official=True,

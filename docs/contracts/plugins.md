@@ -47,6 +47,8 @@ answer the gateway at those paths. Gateway and plugins are updated independently
 - **jobs**: `POST` -> 202 `{id}`; `GET {id}` -> `status` (`queued` `running` `done` `failed` `cancelled`),
   `progress`, `message`, `error`, `result.files` [{`name`, `url`}] under the plugin's own paths; `POST {id}/cancel`.
 - **release** (`gpu: shared`): frees idle GPU memory, 409 while busy.
+- **tools** (`tools/list`): `name`, `description`, `inputSchema`, `risk`; optional `confirm: "always"` (2026-12-10),
+  `personal` bool + `reads` text (2026-12-11: reads the owner's own data; not offered through MCP unless allowed).
 - **settings** (added 2026-12-11, optional): the status names `settings` (a path); `GET` there → `fields`
   [{`key`, `type` (`bool` `choice` `text` `number` `list` `secret`), `label`, `value`, ...}], `PUT {"values"}` → the
   fields again or 400 `{"errors"}`. A secret's value is only `{"set": bool}`. Details: `docs/plugins.md`, Settings.

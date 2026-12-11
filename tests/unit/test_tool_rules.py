@@ -238,4 +238,15 @@ def test_a_named_file_gets_its_gateway_address_only_with_a_plain_id():
 def test_file_ids_and_types():
     assert R.file_id_ok("AbCdEfGhIjKlMnOpQrStUvWx") and R.file_id_ok("a-b_c" * 5)
     assert not any(R.file_id_ok(x) for x in ("", "short", "a" * 65, "a/b" * 10, "a.b" * 10, None))
-    assert R.FILE_TYPES == ("image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf")
+    assert R.FILE_TYPES[:5] == ("image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf")
+    assert "application/vnd.openxmlformats-officedocument.presentationml.presentation" in R.FILE_TYPES   # pptx
+    assert "text/html" not in R.FILE_TYPES and "application/zip" not in R.FILE_TYPES
+
+
+def test_the_bytes_must_be_what_the_type_says():
+    docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    assert R.file_bytes_ok(docx, b"PK\x03\x04rest") and R.file_bytes_ok("application/pdf", b"%PDF-1.7")
+    assert R.file_bytes_ok("image/webp", b"RIFF1234WEBPVP8 ")
+    assert not R.file_bytes_ok(docx, b"<html><script>")
+    assert not R.file_bytes_ok("application/pdf", b"PK\x03\x04")
+    assert not R.file_bytes_ok("text/html", b"<html>")

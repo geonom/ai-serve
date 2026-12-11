@@ -331,7 +331,10 @@ def _tool(item: Dict[str, Any]) -> Dict[str, Any]:
     return {"id": name, "label": _text(item.get("title"), 120) or name, "description": _text(item.get("description"), 1000),
             "risk": risk, "input_schema": schema, "available": True,
             # added 2026-12-10: the plugin wants a person's yes for every call (e.g. sending mail), whatever the owner set
-            "always_ask": item.get("confirm") == "always"}
+            "always_ask": item.get("confirm") == "always",
+            # added 2026-12-11: the tool reads the owner's own data (mail, notes, files ...) and what, in a few words --
+            # agents through the MCP endpoint don't get it unless the owner allows it (tool_rules.offered)
+            "personal": item.get("personal") is True, "reads": _text(item.get("reads"), 160)}
 
 
 def _common(item: Dict[str, Any], capability: str) -> Dict[str, Any]:

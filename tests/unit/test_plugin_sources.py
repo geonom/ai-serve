@@ -13,7 +13,8 @@ from backend.plugins import sources as S
 
 OFFICIAL_IDS = {"ai-serve-tts", "ai-serve-stt", "ai-serve-image", "ai-serve-sd", "ai-serve-vision", "ai-serve-piper",
                 "ai-serve-strata", "ai-serve-benchmark", "ai-serve-web", "ai-serve-code", "ai-serve-mail",
-                "ai-serve-searxng", "ai-serve-mote", "ai-serve-assistant", "ai-serve-folders", "ai-serve-maps"}
+                "ai-serve-searxng", "ai-serve-mote", "ai-serve-assistant", "ai-serve-folders", "ai-serve-maps", "ai-serve-nextcloud",
+                "ai-serve-libreoffice"}
 
 
 def test_the_official_list():

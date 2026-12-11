@@ -179,17 +179,19 @@ async def file(plugin_id: str, fid: str) -> Tuple[str, bytes, str]:
     if r.status_code == 404:
         raise R.ToolRefusal(404, "no such file (a downloaded file is kept for an hour)")
     ctype = r.headers.get("content-type", "").split(";")[0].strip().lower()
-    if r.status_code != 200 or ctype not in R.FILE_TYPES or len(r.content) > R.MAX_FILE_BYTES:
-        raise R.ToolRefusal(502, f"{plugin_id} answered with something that isn't a picture or PDF")
-    m = re.search(r'filename="([A-Za-z0-9._-]{1,100})"', r.headers.get("content-disposition", ""))
+    if r.status_code != 200 or ctype not in R.FILE_TYPES or len(r.content) > R.MAX_FILE_BYTES \
+            or not R.file_bytes_ok(ctype, r.content):
+        raise R.ToolRefusal(502, f"{plugin_id} answered with something that isn't a picture, PDF or office document")
+    m = re.search(r'filename="([A-Za-z0-9._ -]{1,100})"', r.headers.get("content-disposition", ""))
     return ctype, r.content, (m.group(1) if m else f"{fid}")
 
 
-async def call(name: str, arguments: Dict[str, Any], person: str) -> Dict[str, Any]:
-    """{"status": "done", "result"} or {"status": "needs_confirmation", "confirmation"}; ToolRefusal otherwise."""
+async def call(name: str, arguments: Dict[str, Any], person: str, channel: str = "hub") -> Dict[str, Any]:
+    """{"status": "done", "result"} or {"status": "needs_confirmation", "confirmation"}; ToolRefusal otherwise.
+    channel: "hub" (/v1/tools/call) or "mcp" (/v1/tools/mcp) -- personal tools only through "mcp" when allowed."""
     tool = await find(name)
-    if R.decide(tool, load_policy()) == "confirm":
-        c = CONFIRMATIONS.create(tool, arguments, person, time.time())
+    if R.decide(tool, load_policy(), channel) == "confirm":
+        c = CONFIRMATIONS.create(tool, arguments, person, time.time(), channel)
         logger.info(f"tool {name}: waiting for {person}'s confirmation {c.id}")
         return {"status": "needs_confirmation", "confirmation": c.public()}
     logger.info(f"tool {name} ({tool['plugin']}) called")
@@ -206,7 +208,7 @@ async def confirm(cid: str, person: str, allow: bool) -> Dict[str, Any]:
     try:
         if tool is None:
             raise R.ToolRefusal(404, "no such tool any more")
-        R.decide(tool, load_policy())          # switched off since it was asked: not run
+        R.decide(tool, load_policy(), c.channel)   # switched off since it was asked: not run
     except R.ToolRefusal as e:
         result = {"content": [{"type": "text", "text": e.detail}], "isError": True}
     else:

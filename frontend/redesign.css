@@ -389,3 +389,8 @@ body[data-package="mac-app"] .offline-banner .pkg-other { display: none; }
 .plugin-setting-line { display: flex; align-items: center; gap: 0.5rem; }
 .plugin-setting input[type=text], .plugin-setting input[type=password], .plugin-setting input[type=number],
 .plugin-setting select, .plugin-setting textarea { width: 100%; box-sizing: border-box; }
+/* Tools for agents: your data apart from abilities (tools.js) */
+.tool-group { margin: 1rem 0 0.3rem; }
+.tool-reads { font-size: 0.85em; margin-top: 0.15rem; }
+.tool-outside { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0.5rem 0; }
+.tool-outside input { width: auto; flex: none; margin-top: 0.2rem; }

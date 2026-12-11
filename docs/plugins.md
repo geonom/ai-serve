@@ -242,7 +242,7 @@ biometric data:** a vision plugin never stores or logs them.
 `{"tools": {"mcp": "/mcp"}}`: an MCP server over streamable HTTP. Its `tools/list` answer is the catalog
 (`name` → id, `title`, `description`, `inputSchema`) plus a field ai-serve adds: **`risk`** -- `read` (looks
 things up), `write` (changes the plugin's own data), `external` (reaches the internet or other services),
-`execute` (runs code / changes the machine). A tool without a risk counts as `execute`. A tool with `"confirm": "always"` (added 2026-12-10, e.g. sending mail) waits for a person's yes on every call, even when the owner set it to run on its own. The owner decides which
+`execute` (runs code / changes the machine). A tool without a risk counts as `execute`. A tool with `"confirm": "always"` (added 2026-12-10, e.g. sending mail) waits for a person's yes on every call, even when the owner set it to run on its own. A tool with `"personal": true` (added 2026-12-11) reads the owner's own data -- mail, notes, files, calendar -- and says what in `"reads"` (a few words, e.g. "your Nextcloud notes"); a plugin may set it per its own settings. The dashboard shows such tools under *Your data*, apart from abilities, and agents through `/v1/tools/mcp` (Claude Code and the like, whose model usually runs at an outside service) neither see nor run them unless the owner switches `personal_outside` on (`PUT /api/tools/policy {"personal_outside": true}`). The assistant and apps on `/v1/tools/call` use ai-serve's own models and get them as the owner set each tool. The owner decides which
 tools models may call; nothing is enabled just because a plugin offers it.
 
 The gateway's side, the **tool hub** (2026-12-10; `backend/plugins/tools.py`, rules `tool_rules.py` with the threat
@@ -260,8 +260,9 @@ content passes on, capped at 200 000 characters, arguments at 64 KB.
 **Files a tool fetched** (2026-12-11, first: ai-serve-web's `fetch_file`): bytes never go through a result. The plugin
 declares `{"tools": {"mcp": "/mcp", "files": "/files"}}`, keeps the file and names it in `structuredContent` as
 `file: {"id": <20-64 of [A-Za-z0-9_-]>}`; the hub adds `file.url` = `/v1/tools/files/<plugin>/<id>`, where the
-gateway fetches `GET {files}/<id>` from the plugin and passes it on only when it is `image/jpeg|png|gif|webp` or
-`application/pdf` and at most 25 MB (else 502), as an attachment with `nosniff`.
+gateway fetches `GET {files}/<id>` from the plugin and passes it on only when it is `image/jpeg|png|gif|webp`,
+`application/pdf` or an office document (`.docx .xlsx .pptx .odt .ods .odp` by their standard types, since
+2026-12-11), its first bytes match the type, and at most 25 MB (else 502), as an attachment with `nosniff`.
 
 ### assistant -- a personal assistant for apps
 

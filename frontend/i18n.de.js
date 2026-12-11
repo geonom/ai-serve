@@ -594,6 +594,10 @@ I18N.add({
     "Folders": "Ordner",
     "Lets the assistant and other agents find places, measure distances, plan routes by car, bike or on foot and draw map pictures, from OpenStreetMap. Each call asks you first until you let it run on its own.": "Lässt den Assistenten und andere Agenten Orte finden, Entfernungen messen, Routen mit Auto, Rad oder zu Fuß planen und Kartenbilder zeichnen, aus OpenStreetMap. Jeder Aufruf fragt dich erst, bis du ihn selbstständig laufen lässt.",
     "Maps": "Karten",
+    "Nextcloud": "Nextcloud",
+    "LibreOffice": "LibreOffice",
+    "Lets the assistant and other agents read your Nextcloud calendar and notes and create and change entries, with an app password you enter in its settings. Deleting is off unless you switch it on.": "Lässt den Assistenten und andere Agenten deinen Nextcloud-Kalender und deine Notizen lesen und Einträge anlegen und ändern, mit einem App-Passwort, das du in den Einstellungen einträgst. Löschen ist aus, bis du es einschaltest.",
+    "Lets the assistant and other agents write and edit documents, spreadsheets and slides with LibreOffice, only in a working folder you choose. Brings its own LibreOffice (about 220 MB).": "Lässt den Assistenten und andere Agenten mit LibreOffice Dokumente, Tabellen und Folien schreiben und bearbeiten, nur in einem Arbeitsordner, den du wählst. Bringt ein eigenes LibreOffice mit (etwa 220 MB).",
     "Settings": "Einstellungen",
     "One entry per line": "Ein Eintrag pro Zeile",
     "Saved -- leave empty to keep it": "Gespeichert – leer lassen, um es zu behalten",
@@ -603,5 +607,12 @@ I18N.add({
     "Not saved: {err}": "Nicht gespeichert: {err}",
     "Plugin {id}: settings saved": "Plugin {id}: Einstellungen gespeichert",
     "Couldn't load the settings: {err}": "Die Einstellungen ließen sich nicht laden: {err}",
+    "Reads: {what}": "Liest: {what}",
+    "Your data": "Deine Daten",
+    "Abilities": "Fähigkeiten",
+    "Tools that read your own mail, notes, files or calendar. The assistant uses ai-serve's own models, so what they read stays on this computer.": "Werkzeuge, die deine eigenen Mails, Notizen, Dateien oder deinen Kalender lesen. Der Assistent nutzt ai-serves eigene Modelle, was sie lesen, bleibt also auf diesem Rechner.",
+    "Also for agents through MCP (e.g. Claude Code) -- their model usually runs at an outside service, so what these tools read would go there": "Auch für Agenten über MCP (z. B. Claude Code) – deren Modell läuft meist bei einem fremden Dienst, was diese Werkzeuge lesen, ginge also dorthin",
+    "Your data: also for agents through MCP": "Deine Daten: auch für Agenten über MCP",
+    "Your data: not for agents through MCP": "Deine Daten: nicht für Agenten über MCP",
 });
 I18N.apply(document.body);

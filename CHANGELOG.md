@@ -21,6 +21,14 @@ What changed between releases. What has actually been run on which machine is in
   status; the gateway checks its answer and your changes before they reach it (`GET/PUT /api/plugins/<id>/settings`,
   owner at home, from the dashboard only). Contract: [docs/plugins.md](docs/plugins.md), Settings. New plugin
   [ai-serve-folders](https://github.com/geonom/ai-serve-folders): folders you open, as read-only tools for agents.
+- **Your data apart from abilities:** a tool can say it reads your own data (`"personal": true`, and what). *Tools
+  for agents* shows such tools under *Your data*; agents through MCP (Claude Code and the like, usually with an
+  outside model) don't get them unless you switch that on.
+- **Office documents from tools:** besides pictures and PDFs, a tool can hand on Word, Excel and PowerPoint files and
+  their OpenDocument kin (`GET /v1/tools/files/...`); every file's first bytes must match its type. New plugins:
+  [ai-serve-libreoffice](https://github.com/geonom/ai-serve-libreoffice) (documents, spreadsheets, slides with
+  LibreOffice, in a working folder you choose) and [ai-serve-nextcloud](https://github.com/geonom/ai-serve-nextcloud)
+  (your Nextcloud's calendar and notes).
 - **Maps:** new plugin [ai-serve-maps](https://github.com/geonom/ai-serve-maps) -- places, distances, routes and map
   pictures from OpenStreetMap as agent tools, by OpenStreetMap's usage policies.
 - **Assistant:** capability `assistant` and `POST /v1/assistant/jobs` (a goal and files in, a job with `result.text`,

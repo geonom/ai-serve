@@ -37,7 +37,8 @@ def _owner_at_home(request: Request) -> None:
 def _row(e: Dict[str, Any]) -> Dict[str, Any]:
     return {"id": e["id"], "label": e["label"], "description": e["description"], "risk": e["risk"],
             "input_schema": e["input_schema"], "provider": e["plugin"], "available": e["available"],
-            "mode": e["mode"], "always_ask": e.get("always_ask", False)}
+            "mode": e["mode"], "always_ask": e.get("always_ask", False),
+            "personal": e.get("personal", False), "reads": e.get("reads", "")}
 
 
 @router.get("/v1/tools", summary="Agent tools of the tools plugins, with the owner's mode (off | ask | auto)")
@@ -106,9 +107,13 @@ async def put_policy(request: Request, body: Any = Body(...)):
     _owner_at_home(request)
     try:
         changes = R.parse_policy_update(body)
+        switches = R.parse_policy_switches(body)
         policy = hub.load_policy()
         for name, mode in changes.items():
             policy = policy.with_mode(name, mode)
+        if switches:
+            from dataclasses import replace
+            policy = replace(policy, **switches)
     except R.ToolRefusal as e:
         raise _refused(e)
     hub.save_policy(policy)
@@ -162,9 +167,11 @@ async def _mcp_handle(msg: Any, person: str) -> Optional[Dict[str, Any]]:
         return _rpc(rid, {})
     if method == "tools/list":
         entries, _ = await hub.catalog()
+        policy = hub.load_policy()
         tools = [{"name": e["id"], "title": e["label"], "description": e["description"],
                   "inputSchema": e["input_schema"], "risk": e["risk"]}
-                 for e in entries if e["mode"] != "off" and e["available"] and e["id"] != STATUS_TOOL]
+                 for e in entries if e["mode"] != "off" and e["available"] and e["id"] != STATUS_TOOL
+                 and R.offered(e, policy, "mcp")]
         return _rpc(rid, {"tools": tools + [STATUS_TOOL_DEF]})
     if method == "tools/call":
         name, args = params.get("name"), params.get("arguments")
@@ -174,7 +181,7 @@ async def _mcp_handle(msg: Any, person: str) -> Optional[Dict[str, Any]]:
                 c = hub.CONFIRMATIONS.get(cid, person, time.time()).public()
                 return _rpc(rid, _text(c))
             name, args = R.parse_call({"name": name, "arguments": args})
-            out = await hub.call(name, args, person)
+            out = await hub.call(name, args, person, channel="mcp")
         except R.ToolRefusal as e:
             return _rpc(rid, _text(e.detail, is_error=True))
         if out["status"] == "needs_confirmation":

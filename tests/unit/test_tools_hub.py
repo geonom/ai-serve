@@ -293,8 +293,14 @@ def test_odd_ids_and_unknown_plugins_never_reach_a_plugin(with_files):
     assert client.get("/v1/tools/files/search-plugin/" + "Z" * 32).status_code == 404     # asked, not there
 
 
-def test_only_pictures_and_pdfs_pass(with_files):
+def test_only_pictures_pdfs_and_office_documents_pass(with_files):
     with_files.files[FID] = ("text/html", b"<script>alert(1)</script>")
+    assert client.get(f"/v1/tools/files/search-plugin/{FID}").status_code == 502
+    pptx = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    with_files.files[FID] = (pptx, b"PK\x03\x04" + b"0" * 40)                 # owner 2026-12-11: also pptx
+    r = client.get(f"/v1/tools/files/search-plugin/{FID}")
+    assert r.status_code == 200 and r.headers["content-type"] == pptx
+    with_files.files[FID] = (pptx, b"<html><script>alert(1)</script>")         # a page passed off as a document
     assert client.get(f"/v1/tools/files/search-plugin/{FID}").status_code == 502
 
 

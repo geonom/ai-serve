@@ -17,6 +17,11 @@ Threat model:
   then even the owner's `auto` means `ask`.
 - **Huge arguments or answers** -- arguments are capped before they reach a plugin, answers before they reach a
   model; only text content passes (no binary blobs into a context).
+- **The owner's own data leaving through an outside model** -- a plugin marks a tool that reads the owner's data
+  (mail, notes, files, calendar) `"personal": true`. Agents through the MCP endpoint (channel "mcp": Claude Code and
+  the like, whose model usually runs at an outside service) neither see nor run such tools unless the owner switches
+  `personal_outside` on. The assistant and apps (/v1/tools/call, channel "hub") use ai-serve's models and get them as
+  the owner set each tool. (The hub can't see which model an agent really uses: the split is by the way it comes in.)
 - Not covered here, on purpose: code running on this machine as the owner can do what the owner can. The hub
   protects against what models are told, not against local programs.
 
@@ -59,8 +64,10 @@ def _check_id(tool_id: Any) -> str:
 
 @dataclass(frozen=True)
 class ToolPolicy:
-    """The owner's choice per tool id: off (default) | ask | auto."""
+    """The owner's choice per tool id: off (default) | ask | auto; and whether personal tools are offered through the
+    MCP endpoint too (personal_outside, default off)."""
     modes: Mapping[str, str] = field(default_factory=dict)
+    personal_outside: bool = False
 
     @classmethod
     def empty(cls) -> "ToolPolicy":
@@ -80,7 +87,7 @@ class ToolPolicy:
                 errors.append(f"tool policy: {k}: mode must be one of {', '.join(MODES)}")
             elif v != "off":
                 modes[k] = v
-        return cls(modes), errors
+        return cls(modes, raw.get("personal_outside") is True), errors
 
     def mode(self, tool_id: str) -> str:
         return self.modes.get(tool_id, "off")
@@ -92,15 +99,37 @@ class ToolPolicy:
         modes = {k: v for k, v in self.modes.items() if k != tool_id}
         if mode != "off":
             modes[tool_id] = mode
-        return ToolPolicy(modes)
+        return ToolPolicy(modes, self.personal_outside)
 
     def to_json(self) -> Dict[str, Any]:
-        return {"tools": dict(sorted(self.modes.items()))}
+        out: Dict[str, Any] = {"tools": dict(sorted(self.modes.items()))}
+        if self.personal_outside:
+            out["personal_outside"] = True
+        return out
+
+
+SWITCHES = ("personal_outside",)
+
+
+def parse_policy_switches(body: Any) -> Dict[str, bool]:
+    """The switches in PUT /api/tools/policy (e.g. {"personal_outside": true}) -> the changes."""
+    out = {}
+    for k in SWITCHES:
+        if isinstance(body, dict) and k in body:
+            if not isinstance(body[k], bool):
+                raise ToolRefusal(400, f"{k}: true or false")
+            out[k] = body[k]
+    return out
 
 
 def parse_policy_update(body: Any) -> Dict[str, str]:
-    """PUT /api/tools/policy {"tools": {name: mode}} -> the changes (only the named tools change)."""
-    if not isinstance(body, dict) or set(body) != {"tools"} or not isinstance(body["tools"], dict) or not body["tools"]:
+    """PUT /api/tools/policy {"tools": {name: mode}, "personal_outside"?: bool} -> the tool changes (only the named
+    tools change; the switches: parse_policy_switches)."""
+    if not isinstance(body, dict) or not body or not set(body) <= {"tools", *SWITCHES}:
+        raise ToolRefusal(400, 'expected {"tools": {name: "off" | "ask" | "auto"}}')
+    if "tools" not in body:
+        return {}
+    if not isinstance(body["tools"], dict) or not body["tools"]:
         raise ToolRefusal(400, 'expected {"tools": {name: "off" | "ask" | "auto"}}')
     out = {}
     for k, v in body["tools"].items():
@@ -116,10 +145,18 @@ def effective_mode(tool: Mapping[str, Any], mode: str) -> str:
     return "ask" if mode == "auto" and tool.get("always_ask") else mode
 
 
-def decide(tool: Optional[Mapping[str, Any]], policy: ToolPolicy) -> str:
+def offered(tool: Mapping[str, Any], policy: ToolPolicy, channel: str = "hub") -> bool:
+    """Whether a tool is offered on this way in at all: personal tools not through "mcp" unless the owner allows it."""
+    return not (channel == "mcp" and tool.get("personal") and not policy.personal_outside)
+
+
+def decide(tool: Optional[Mapping[str, Any]], policy: ToolPolicy, channel: str = "hub") -> str:
     """"call" (run it now) or "confirm" (ask the person first); ToolRefusal when it may not run at all."""
     if tool is None:
         raise ToolRefusal(404, "no such tool (GET /v1/tools lists them)")
+    if not offered(tool, policy, channel):
+        raise ToolRefusal(403, f"{tool['id']} reads the owner's personal data and isn't offered to agents through MCP "
+                               "-- the owner can allow it (Access & API -> Tools for agents)")
     mode = effective_mode(tool, policy.mode(tool["id"]))
     if mode == "off":
         raise ToolRefusal(403, f"{tool['id']} is switched off -- the owner switches tools on in the dashboard "
@@ -154,8 +191,27 @@ def _cut(text: str) -> str:
 
 
 # a file a tool fetched (its plugin's optional `files` endpoint): the result names it by a plain random id, the bytes
-# come from GET /v1/tools/files/<plugin>/<id> -- only these types, so the gateway never serves a page or a script
-FILE_TYPES = ("image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf")
+# come from GET /v1/tools/files/<plugin>/<id> -- only these types, so the gateway never serves a page or a script.
+# Office documents since 2026-12-11 (owner: "Office-Dateien erlauben, auch pptx"): Word, Excel, PowerPoint and their
+# OpenDocument kin -- all ZIP containers; ODF files can hold macros, which nothing here runs.
+OFFICE_TYPES = (
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",       # .docx
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",             # .xlsx
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",     # .pptx
+    "application/vnd.oasis.opendocument.text",                                       # .odt
+    "application/vnd.oasis.opendocument.spreadsheet",                                # .ods
+    "application/vnd.oasis.opendocument.presentation",                               # .odp
+)
+FILE_TYPES = ("image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf") + OFFICE_TYPES
+_MAGIC = {"image/jpeg": (b"\xff\xd8\xff",), "image/png": (b"\x89PNG\r\n\x1a\n",), "image/gif": (b"GIF87a", b"GIF89a"),
+          "application/pdf": (b"%PDF-",), **{t: (b"PK\x03\x04",) for t in OFFICE_TYPES}}
+
+
+def file_bytes_ok(ctype: str, data: bytes) -> bool:
+    """The bytes are what the type says (a plugin can't pass a page off as a document)."""
+    if ctype == "image/webp":
+        return data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    return ctype in _MAGIC and data.startswith(_MAGIC[ctype])
 MAX_FILE_BYTES = 25 * 1024 * 1024
 _FILE_ID = re.compile(r"[A-Za-z0-9_-]{20,64}")
 
@@ -197,6 +253,7 @@ class Confirmation:
     state: str = "pending"            # pending | allowed | declined | expired | done | failed
     decided_at: Optional[float] = None
     result: Optional[Dict[str, Any]] = None
+    channel: str = "hub"              # the way the call came in: decided again by it after the yes
 
     def public(self) -> Dict[str, Any]:
         out = {"id": self.id, "tool": self.tool, "plugin": self.plugin, "risk": self.risk,
@@ -221,7 +278,8 @@ class Confirmations:
             if c.state != "pending" and now > (c.decided_at or c.created_at) + KEEP_DECIDED_S:
                 del self._all[cid]
 
-    def create(self, tool: Mapping[str, Any], arguments: Dict[str, Any], person: str, now: float) -> Confirmation:
+    def create(self, tool: Mapping[str, Any], arguments: Dict[str, Any], person: str, now: float,
+               channel: str = "hub") -> Confirmation:
         self._tidy(now)
         if sum(1 for c in self._all.values() if c.person == person and c.state == "pending") >= MAX_PENDING_PER_PERSON:
             raise ToolRefusal(429, "too many open confirmations -- answer or let some lapse first")
@@ -230,7 +288,7 @@ class Confirmations:
             raise RuntimeError("bad confirmation id")
         c = Confirmation(id=cid, tool=tool["id"], plugin=tool.get("plugin", ""), risk=tool.get("risk", "execute"),
                          arguments=copy.deepcopy(arguments), person=person, created_at=now,
-                         expires_at=now + CONFIRM_TTL_S)
+                         expires_at=now + CONFIRM_TTL_S, channel=channel)
         self._all[cid] = c
         return c
 

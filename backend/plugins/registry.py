@@ -80,6 +80,18 @@ async def call(p: Plugin, endpoint: str, method: str = "GET", suffix: str = "", 
         return await c.request(method, target, **kw)
 
 
+async def settings_call(p: Plugin, path: str, method: str = "GET", timeout: float = 15.0, **kw) -> httpx.Response:
+    """A request to the settings address a plugin's status names -- only a checked plain path on its own loopback
+    port (backend/plugins/settings.py settings_path)."""
+    from backend.plugins.settings import settings_path
+    if settings_path({"settings": path}) != path:
+        raise ContractError("odd settings address")
+    if not isinstance(p.port, int) or not 1024 <= p.port <= 65535:
+        raise ContractError("plugin port must be 1024-65535")
+    async with _client(timeout) as c:
+        return await c.request(method, f"http://127.0.0.1:{p.port}{path}", **kw)
+
+
 async def status(p: Plugin) -> Optional[Dict[str, Any]]:
     """The plugin's checked status, or None when it doesn't answer (or declares no status)."""
     if "status" not in p.provision.endpoints:

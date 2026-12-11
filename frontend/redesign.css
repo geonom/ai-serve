@@ -381,3 +381,11 @@ body[data-package="mac-app"] .offline-banner .pkg-other { display: none; }
 .lc-table tr:hover .lc-probe, .lc-table .lc-probe:focus { opacity: 1; }
 @media (hover: none) { .lc-table .lc-probe { opacity: 1; } }
 .lc-opts .link-btn{margin-right:8px}.lc-opts .lc-on{font-weight:600;text-decoration:underline}.lc-more{margin:6px 0 10px}.lc-more summary{cursor:pointer}
+
+/* Plugin settings (pluginsettings.js): one form per plugin card, the same for every plugin */
+.plugin-settings h4 { margin: 0 0 0.5rem; }
+.plugin-settings-form { display: grid; gap: 0.7rem; }
+.plugin-setting { display: grid; gap: 0.25rem; }
+.plugin-setting-line { display: flex; align-items: center; gap: 0.5rem; }
+.plugin-setting input[type=text], .plugin-setting input[type=password], .plugin-setting input[type=number],
+.plugin-setting select, .plugin-setting textarea { width: 100%; box-sizing: border-box; }

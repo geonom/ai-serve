@@ -342,6 +342,24 @@ dashboard, `/api/stop` on its port, `unload_all`).
   (on that GPU). **409** while busy unless `force` -- the GPU manager never forces.
 - `logs`: `GET ?tail=N` → `{"logs": "text"}`.
 
+## Settings (every capability, optional)
+
+One format for every plugin, shown in its card on *Apps & Services* (owner 2026-12-11). The plugin's status names the
+address: `"settings": "/plugin/settings"` (a plain path on its own port -- in the status and not the manifest, so older
+gateways, which refuse unknown manifest fields, just don't show it).
+
+- `GET` → `{"fields": [...], "note"?}`. Each field: `key` (`[a-z][a-z0-9_]{0,40}`), `type`, `label` (English), optional
+  `labels` {"de": ...}, `help`, `helps`, `value`. Types: `bool`; `choice` with `options` [{`value`, `label`,
+  `labels`?}]; `text` (`max_length`, `placeholder`); `number` (`min`, `max`, `integer`); `list` (of texts);
+  `secret` -- its `value` is only `{"set": bool}`, never the secret.
+- `PUT {"values": {key: value}}` → the fields again (200), or 400 `{"errors": {key: "why"}, "errors_i18n"?: {"de":
+  {key: "warum"}}}`. Only keys the plugin
+  listed arrive, with well-typed values (`backend/plugins/settings.py` checks them first); an empty secret is left out
+  (= keep it). The plugin still checks every value itself.
+- The dashboard reaches it through `GET/PUT /api/plugins/<id>/settings` -- the owner at home only, and changes only
+  from the dashboard's own page. A plugin answers its settings address only from this machine and refuses requests
+  carrying a browser `Origin` of another page.
+
 ## Downloads: `install` (every capability, optional)
 
 What a plugin can still download for this machine -- models, engines, their environments. Owner, 2026-10-22: a

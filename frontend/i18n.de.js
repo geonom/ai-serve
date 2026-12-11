@@ -587,5 +587,14 @@ I18N.add({
     "Lets the assistant and other agents read, sort and write your mail (one account, IMAP/SMTP). Every mail it sends waits for your yes.": "Lässt den Assistenten und andere Agenten deine Mails lesen, sortieren und schreiben (ein Konto, IMAP/SMTP). Jede Mail, die er sendet, wartet auf dein Ja.",
     "Lets the assistant and other agents look into folders you open: list, find and read files, hand on pictures and PDFs. Read only; never system folders, your whole home folder or hidden files.": "Lässt den Assistenten und andere Agenten in Ordner schauen, die du freigibst: Dateien auflisten, finden und lesen, Bilder und PDFs weitergeben. Nur lesend; nie Systemordner, dein ganzer Benutzerordner oder versteckte Dateien.",
     "Folders": "Ordner",
+    "Settings": "Einstellungen",
+    "One entry per line": "Ein Eintrag pro Zeile",
+    "Saved -- leave empty to keep it": "Gespeichert – leer lassen, um es zu behalten",
+    "Saving…": "Speichert…",
+    "Saved.": "Gespeichert.",
+    "Not saved -- see the fields marked.": "Nicht gespeichert – siehe die markierten Felder.",
+    "Not saved: {err}": "Nicht gespeichert: {err}",
+    "Plugin {id}: settings saved": "Plugin {id}: Einstellungen gespeichert",
+    "Couldn't load the settings: {err}": "Die Einstellungen ließen sich nicht laden: {err}",
 });
 I18N.apply(document.body);

@@ -508,7 +508,13 @@ async def service_status(service_id: str):
             r = await client.get(f"http://127.0.0.1:{port}{m.status_path}")
         if r.status_code != 200 or len(r.content) > _STATUS_MAX_BYTES:
             return {"id": m.id, "running": True, "facts": []}
-        facts = parse_status_facts(r.json())
+        raw = r.json()
+        facts = parse_status_facts(raw)
     except (httpx.HTTPError, ValueError):
-        facts = []
-    return {"id": m.id, "running": True, "facts": facts}
+        raw, facts = None, []
+    # settings: whether the plugin has settings the dashboard can show (backend/plugins/settings.py) -- plugins only
+    from backend.plugins.settings import settings_path
+    out = {"id": m.id, "running": True, "facts": facts}
+    if getattr(m, "provides", None):
+        out["settings"] = settings_path(raw) is not None
+    return out

@@ -232,6 +232,65 @@ async def start_plugin(plugin_id: str):
     raise HTTPException(status_code=503, detail=f"{p.name} didn't start: {start_problem(p)}")
 
 
+# ------------------------------------------------------------------ settings, one format for every plugin
+# (backend/plugins/settings.py; owner 2026-12-11). Reading and changing: the owner at home only -- settings can name
+# folders and accounts.
+
+async def _settings_target(request: Request, plugin_id: str):
+    _owner_at_home(request)
+    p = _any_plugin(plugin_id)
+    if p is None:
+        raise HTTPException(status_code=404, detail=f"no plugin {plugin_id!r}")
+    st = await registry.status(p)
+    if st is None:
+        raise HTTPException(status_code=503, detail=f"{p.name} is not running -- start it to change its settings")
+    if not st.get("settings"):
+        raise HTTPException(status_code=404, detail=f"{p.name} has no settings")
+    return p, st["settings"]
+
+
+async def _settings_fields(p, path) -> Dict[str, Any]:
+    from backend.plugins import settings as S
+    try:
+        r = await registry.settings_call(p, path)
+        raw = r.json() if r.status_code == 200 else None
+    except (httpx.HTTPError, ValueError):
+        raw = None
+    if raw is None:
+        raise HTTPException(status_code=502, detail=f"{p.name} didn't answer with its settings")
+    return S.normalize(raw)
+
+
+@router.get("/api/plugins/{plugin_id}/settings", summary="A plugin's settings (fields, values; secrets only as set/not set)")
+async def get_plugin_settings(plugin_id: str, request: Request):
+    p, path = await _settings_target(request, plugin_id)
+    return {"plugin": p.id, "name": p.name, **await _settings_fields(p, path)}
+
+
+@router.put("/api/plugins/{plugin_id}/settings",
+            summary='Change a plugin\'s settings: {"values": {key: value}} (only its own fields; an empty secret keeps it)')
+async def put_plugin_settings(plugin_id: str, request: Request, body: Any = Body(...)):
+    from backend.plugins import settings as S
+    p, path = await _settings_target(request, plugin_id)
+    current = await _settings_fields(p, path)
+    try:
+        values = S.parse_update(current["fields"], body)
+    except S.SettingsRefused as e:
+        raise HTTPException(status_code=400, detail={"errors": e.errors})
+    try:
+        r = await registry.settings_call(p, path, method="PUT", json={"values": values}, timeout=60.0)
+        raw = r.json()
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(status_code=502, detail=f"{p.name} didn't answer")
+    if r.status_code == 400:
+        raise HTTPException(status_code=400, detail={"errors": S.plugin_errors(current["fields"], raw)
+                                                     or {"values": f"{p.name} refused the change"},
+                                                     "errors_i18n": S.plugin_errors_i18n(current["fields"], raw)})
+    if r.status_code != 200:
+        raise HTTPException(status_code=502, detail=f"{p.name} answered {r.status_code}")
+    return {"plugin": p.id, "name": p.name, **S.normalize(raw)}
+
+
 @router.get("/api/plugins/installs", summary="What the plugins can download (models, engines) and how far it got")
 async def list_installs():
     """Also `down`: plugins with downloads that aren't running, with the reason -- a page can offer to start them

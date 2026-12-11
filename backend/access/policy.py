@@ -166,7 +166,7 @@ def host_problem(headers: Mapping[str, str], known: KnownHosts) -> Optional[str]
 # Owner actions: what installs or runs code, starts/stops things, changes reachability, downloads, manages devices
 # (security review 2026-12-09). With an Origin they are taken only from the gateway's own pages (the dashboard).
 # llamacpp/: adding, installing, choosing and probing llama.cpp versions (GET /api/llamacpp, a read, stays open).
-OWNER_ACTIONS = re.compile(r"^/(terminate$|api/(plugins/add(/|$)|plugins/[^/]+/(install|start|release)$|services/"
+OWNER_ACTIONS = re.compile(r"^/(terminate$|api/(plugins/add(/|$)|plugins/[^/]+/(install|start|release|settings)$|services/"
                            r"|model-servers|cluster/|models/(hf/|unload)|start$|stop$|gpu/consumers/[^/]+/|door/"
                            r"|llamacpp/))")
 _DEFAULT_PORT = {"http": 80, "https": 443}

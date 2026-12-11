@@ -31,6 +31,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
+
 # capability -> required / optional endpoints, the catalog's list key, and whether it may use a GPU
 CAPABILITIES: Dict[str, Dict[str, Any]] = {
     # an OpenAI-compatible server (MLX, vLLM, Ollama, Strata ...): {openai}/models, /chat/completions,
@@ -462,12 +463,25 @@ _HOST = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{
 _HTTPS = re.compile(r"^https://[a-z0-9.-]{1,253}(/[A-Za-z0-9._~/-]{0,200})?$")
 
 
+_SETTINGS_PATH = re.compile(r"^/[A-Za-z0-9/_.-]{0,100}$")
+
+
+def settings_path(status_raw: Any) -> Optional[str]:
+    """The settings address a plugin's status answer names (backend/plugins/settings.py): a plain path on the plugin's
+    own port, or None. Here and not in settings.py: plugins load this file on its own in their contract tests."""
+    p = status_raw.get("settings") if isinstance(status_raw, dict) else None
+    if not isinstance(p, str) or not _SETTINGS_PATH.match(p) or ".." in p or "//" in p:
+        return None
+    return p
+
+
 def normalize_status(raw: Any) -> Dict[str, Any]:
     """A plugin's status answer -> checked. Unreadable = busy (the GPU manager then touches nothing of it).
     `workers` are the plugin's processes holding models (the GPU manager attributes VRAM by them); `domain` and
     `overview`: a plugin's own public name and page, shown to the owner."""
     if not isinstance(raw, dict):
-        return {"busy": True, "ready": False, "facts": [], "workers": [], "domain": None, "overview": None, "loading": None}
+        return {"busy": True, "ready": False, "facts": [], "workers": [], "domain": None, "overview": None, "loading": None,
+                "settings": None}
     facts = []
     for f in raw.get("facts") if isinstance(raw.get("facts"), list) else []:
         if isinstance(f, dict):
@@ -499,7 +513,9 @@ def normalize_status(raw: Any) -> Dict[str, Any]:
                    "since_s": mb(ld.get("since_s")), "message": _text(ld.get("message"), 200)}
     return {"busy": raw.get("busy") is True, "ready": raw.get("ready") is not False, "facts": facts[:6],
             "workers": workers[:50], "domain": domain,
-            "overview": overview, "loading": loading}
+            "overview": overview, "loading": loading,
+            # settings: where the plugin's settings are (a path on its own port; backend/plugins/settings.py)
+            "settings": settings_path(raw)}
 
 
 # ------------------------------------------------------------------ downloads a plugin offers

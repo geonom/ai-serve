@@ -160,6 +160,8 @@ const EXPOSURE_LABELS = {
     owner: tx('Only me (Tailscale)'),
 };
 let servicesTailscale = { available: false, owner: null };
+let servicesSettings = {};                  // plugin id -> true when it has settings (its status says so)
+const servicesOpenSettings = new Set();     // plugins whose settings panel is open (pluginsettings.js)
 
 function renderServiceCard(s) {
     const running = s.instances.length > 0;
@@ -205,6 +207,15 @@ function renderServiceCard(s) {
                                     text: s.status === 'starting' ? tx('Starting…') : tx('Start'),
                                     onclick: () => serviceAction(s.id, 'start') }));
     }
+    if (running && servicesSettings[s.id]) {
+        const open = servicesOpenSettings.has(s.id);
+        actions.push(el('button', { class: 'btn btn-secondary btn-sm', 'aria-expanded': String(open), text: tx('Settings'),
+                                    onclick: () => {
+                                        if (open) { servicesOpenSettings.delete(s.id); closePluginSettings(s.id); }
+                                        else servicesOpenSettings.add(s.id);
+                                        renderServices(servicesLast);
+                                    } }));
+    }
     const more = el('button', { class: 'btn-icon-sm', 'aria-expanded': String(servicesOpenDetails.has(s.id)),
                                 title: tx('Reachability, copies, log'), 'aria-label': tx('More about {name}', { name: s.name }), text: '⋯',
                                 onclick: () => {
@@ -214,6 +225,7 @@ function renderServiceCard(s) {
                                 } });
     parts.push(el('div', { class: 'app-actions' }, ...actions, renderServiceAutostart(s), more));
     if (s.instances.length > 1) parts.push(el('div', { class: 'service-hint', text: tx('{n} copies running -- details under “⋯”.', { n: s.instances.length }) }));
+    if (running && servicesSettings[s.id] && servicesOpenSettings.has(s.id)) parts.push(pluginSettingsPanel(s.id));
     if (servicesOpenDetails.has(s.id)) parts.push(renderServiceDetails(s));
     return el('article', { class: 'app-card', 'data-service': s.id }, ...parts);
 }
@@ -353,10 +365,11 @@ async function fetchServices() {
         const data = await api('/api/services');
         servicesLast = data;
         const withFacts = data.services.filter(s => s.has_status && s.instances.length);
-        const facts = {};
+        const facts = {}, withSettings = {};
         await Promise.all(withFacts.map(s => api(`/api/services/${encodeURIComponent(s.id)}/status`)
-            .then(r => { facts[s.id] = r.facts; }).catch(() => {})));
+            .then(r => { facts[s.id] = r.facts; if (r.settings) withSettings[s.id] = true; }).catch(() => {})));
         servicesFacts = facts;
+        servicesSettings = withSettings;
         await Promise.all(serviceExtras('refresh').map(p => Promise.resolve(p).catch(() => {})));
         servicesTailscale = data.tailscale || servicesTailscale;
         const roots = document.getElementById('services-roots');

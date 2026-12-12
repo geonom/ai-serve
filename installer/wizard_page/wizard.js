@@ -70,7 +70,7 @@ const DE = {
   'larger -- on the CPU the smallest one answers fastest': 'größer – auf dem Prozessor antwortet das kleinste am schnellsten',
   'needs a graphics card or a Mac to be quick -- not in the CPU-only set': 'braucht eine Grafikkarte oder einen Mac, um schnell zu sein – nicht in der Nur-CPU-Auswahl',
   'needs a graphics card -- not in the CPU-only set': 'braucht eine Grafikkarte – nicht in der Nur-CPU-Auswahl',
-  'needs a graphics card to be quick -- not in the CPU-only set': 'braucht eine Grafikkarte, um schnell zu sein – nicht in der Nur-CPU-Auswahl',
+  'on the CPU about 3 minutes per image (768x768) -- tick it if that is fine': 'auf dem Prozessor etwa 3 Minuten pro Bild (768×768) – ankreuzen, wenn das reicht',
   'not in the minimal set -- add it any time': 'nicht in der minimalen Auswahl – jederzeit dazunehmen',
   'uses the Mac\'s graphics -- not in the CPU-only set': 'nutzt die Grafik des Macs – nicht in der Nur-CPU-Auswahl',
   'not in the CPU-only set': 'nicht in der Nur-CPU-Auswahl',

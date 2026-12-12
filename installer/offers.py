@@ -249,7 +249,7 @@ def recommend(m: Machine) -> List[Tuple[str, bool, str]]:
     else:
         want["image-comfyui"] = (False, "needs an NVIDIA GPU with ~8 GB" + (f", {on_gpu} here" if known and m.nvidia else ""))
     if cpu_only:
-        want["image-iris"] = (False, "too slow on the CPU")
+        want["image-iris"] = (False, "on the CPU about 3 minutes per image (768x768) -- tick it if that is fine")
     elif known and gpu < 6:
         want["image-iris"] = (False, f"needs ~6 GB on the GPU, {on_gpu} here")
     else:
@@ -288,7 +288,7 @@ CPU_SET = ("llm-gemma-e2b", "stt-whisper", "tts-piper", "ocr-text")      # in th
 _NOT_IN_CPU_SET = {
     "tts-chatterbox": "needs a graphics card or a Mac to be quick -- not in the CPU-only set",
     "image-comfyui": "needs a graphics card -- not in the CPU-only set",
-    "image-iris": "needs a graphics card to be quick -- not in the CPU-only set",
+    "image-iris": "on the CPU about 3 minutes per image (768x768) -- tick it if that is fine",
     "vision-faces": "not in the minimal set -- add it any time",
     "mote-qwen4": "uses the Mac's graphics -- not in the CPU-only set",
 }

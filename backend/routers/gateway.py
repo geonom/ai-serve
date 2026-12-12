@@ -1258,6 +1258,96 @@ async def systemone(req: SystemOneRequest):
         _end_request(up, req.keep_alive)
 
 
+class PromptStateRequest(BaseModel):
+    """Warm a model's fixed system prompt and keep it across a restart of its server (backend/prompt_states.py)."""
+    model: str = Field(..., description="a local language model (as for chat)")
+    name: str = Field(..., description="this prompt's name, e.g. 'assistant-chat': each name keeps its last few "
+                                       "system prompts (AI_SERVE_PROMPT_STATES_KEEP, default 5)")
+    messages: List[Dict[str, Any]] = Field(..., description="exactly a system message and one short user placeholder")
+    ctx_size: Optional[int] = Field(None, description="as the real calls send it, so the same instance serves them")
+    gpu_id: GpuRef = Field(None, description=_GPU_ID_DESC)
+    keep_alive: Optional[int] = None
+
+
+_prompt_state_locks: Dict[int, asyncio.Lock] = {}
+
+
+@router.post("/v1/llm/prompt-states", summary="Warm a model's fixed system prompt, kept across a restart (an option)")
+async def prompt_state(req: PromptStateRequest):
+    """An option (AI_SERVE_PROMPT_STATES=on, owner 2026-12-12): an app warms the system prompt its next calls start
+    with. The first time the model reads it and its state is saved (llama-server's slot save, into a folder of this
+    model and llama.cpp build); after the model server restarted, the state is loaded back and only the rest is read.
+    Measured with Gemma 4 E2B on a 6-core CPU: 9000 tokens read in 50 s, saved in 0.05 s, back in 0.07 s.
+    Only a system message plus a short placeholder is taken, and a state is kept only when it holds exactly what this
+    call read -- never anyone's conversation."""
+    from backend import prompt_states as PS
+    if not PS.enabled():
+        raise HTTPException(status_code=404, detail="prompt states are off -- set AI_SERVE_PROMPT_STATES=on in "
+                                                    "ai-serve.local.env and restart ai-serve")
+    try:
+        PS.check_name(req.name)
+        messages = PS.check_messages(req.messages)
+    except PS.StateError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    up = await _resolve_upstream(req.model, ctx_size=req.ctx_size, gpu_id=req.gpu_id, keep_alive=req.keep_alive)
+    if up.kind != "local":
+        raise HTTPException(status_code=400, detail="prompt states work only with models on this machine")
+    folder = state.managed_processes.get(up.port, {}).get("prompt_state_dir")
+    if not folder:
+        raise HTTPException(status_code=409, detail="this model was loaded before prompt states were switched on -- "
+                                                    "unload it once (Compute & models) and warm again")
+    started = time.time()
+    async with _prompt_state_locks.setdefault(up.port, asyncio.Lock()):
+        _begin_request(up)
+        try:
+            try:
+                action, fn, drop = PS.plan(folder, req.name, messages[0]["content"])
+            except PS.StateError as e:
+                raise HTTPException(status_code=409, detail=str(e))
+            restored = 0
+            async with _upstream_client(up, 900.0) as client:
+                if action == "restore":
+                    r = await client.post(up.url("/slots/0?action=restore"), json={"filename": fn})
+                    if r.status_code == 200:
+                        restored = int(r.json().get("n_restored") or 0)
+                        try:
+                            os.utime(os.path.join(folder, fn))     # the most recently used of its name now
+                        except OSError:
+                            pass
+                    else:                      # e.g. written by another build: read it fresh and save it again
+                        action = "save"
+                r = await client.post(up.url("/v1/chat/completions"), json=_for_upstream({
+                    "messages": messages, "max_tokens": 1, "temperature": 0, "stream": False, "id_slot": 0,
+                    "chat_template_kwargs": {"enable_thinking": False}}, up))
+                r.raise_for_status()
+                timings = r.json().get("timings") or {}
+                read, cached = int(timings.get("prompt_n") or 0), int(timings.get("cache_n") or 0)
+                saved = False
+                if action == "restore" and read > restored // 2:
+                    action = "save"            # the prompt changed since it was saved (a new tool): keep the new one
+                if action == "save":
+                    s = await client.post(up.url("/slots/0?action=save"), json={"filename": fn})
+                    if s.status_code == 200 and PS.saved_is_ours(int(s.json().get("n_saved") or 0), read, cached):
+                        saved = True
+                        for old in drop:       # this name's least recently used prompts past AI_SERVE_PROMPT_STATES_KEEP
+                            try:
+                                os.remove(os.path.join(folder, old))
+                            except OSError:
+                                pass
+                    else:              # another request came in between: what it holds isn't ours to keep
+                        try:
+                            os.remove(os.path.join(folder, fn))
+                        except OSError:
+                            pass
+                        logger.info(f"prompt state {req.name}: not kept (the slot held more than this warming)")
+        except httpx.HTTPError as http_err:
+            raise HTTPException(status_code=502, detail=f"Upstream error: {get_upstream_error_detail(http_err)}")
+        finally:
+            _end_request(up, req.keep_alive)
+    return {"model": up.label or os.path.basename(req.model), "name": req.name, "restored_tokens": restored,
+            "read_tokens": read, "cached_tokens": cached, "saved": saved, "seconds": round(time.time() - started, 2)}
+
+
 def _default_speech_model() -> Optional[str]:
     """A running speech-to-speech model, else the first one on disk (by the GGUF header, backend/llm_catalog.py)."""
     from backend.model_manager import get_model_traits, scan_all_gguf_paths

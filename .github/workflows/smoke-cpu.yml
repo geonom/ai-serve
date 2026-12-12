@@ -1,0 +1,46 @@
+# A fresh install without a graphics card, end to end (owner 2026-12-12): GitHub's Linux runner has no GPU, so it is
+# exactly the machine the CPU-only profile is for. ./install.sh --profile cpu sets up Gemma 4 E2B, Piper, Whisper and
+# text recognition from their own repositories, ai-serve starts, and scripts/smoke.py sends one real request per
+# ability -- the model answers, Piper speaks a sentence, Whisper hears it again, the OCR reads a page. Weekly and by hand
+# (Actions -> smoke-cpu -> Run workflow): it downloads several GB.
+name: smoke-cpu
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"      # Mondays
+
+permissions:
+  contents: read
+
+jobs:
+  cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Room on the disk
+        run: |
+          # the runner's preinstalled SDKs take ~20 GB that a CPU install needs for models and environments
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h .
+
+      - uses: astral-sh/setup-uv@v10.3.2   # exact version: setup-uv publishes no floating major tags since v8
+
+      - name: Install the CPU-only set
+        env:
+          GITHUB_TOKEN: ${{ github.token }}   # GitHub's API for the llama.cpp release (anonymous limit on shared runners)
+        run: ./install.sh --profile cpu --yes
+
+      - name: Start ai-serve
+        run: ./ai-serve start -d
+
+      - name: One real request per ability
+        run: python3 scripts/smoke.py --need chat,speech,transcribe,ocr --wait 300
+
+      - name: Logs
+        if: failure()
+        run: |
+          ls -la logs || true
+          tail -n 80 logs/*.log || true

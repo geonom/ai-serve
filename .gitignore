@@ -56,3 +56,4 @@ model_header_cache.json
 plugin_sources.json
 # plugins live in repositories of their own and are cloned here (./ai-serve setup / plugin add, the dashboard)
 /plugins/
+prompt_states/

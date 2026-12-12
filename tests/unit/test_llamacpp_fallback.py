@@ -229,3 +229,25 @@ def test_a_probe_has_an_instance_of_its_own(world):
     world.calls.clear()
     again = load(world)
     assert again != probe_port and world.calls == [world.old]
+
+
+def test_prompt_states_give_a_chat_model_its_own_folder_when_switched_on(world, monkeypatch, tmp_path):
+    # owner 2026-12-12: warmed prompts kept across a restart, as an option (backend/prompt_states.py)
+    cmds = []
+    inner = mm.subprocess.Popen
+
+    def popen(cmd, *a, **kw):
+        cmds.append(cmd)
+        return inner(cmd, *a, **kw)
+    monkeypatch.setattr(mm.subprocess, "Popen", popen)
+    monkeypatch.setattr(mm, "PROMPT_STATES_DIR", str(tmp_path / "states"))
+    monkeypatch.delenv("AI_SERVE_PROMPT_STATES", raising=False)
+    port = load(world)
+    assert "--slot-save-path" not in cmds[-1] and state.managed_processes[port].get("prompt_state_dir") is None
+    state.managed_processes.clear()
+    monkeypatch.setenv("AI_SERVE_PROMPT_STATES", "on")
+    port = load(world)
+    folder = cmds[-1][cmds[-1].index("--slot-save-path") + 1]
+    assert folder.startswith(str(tmp_path / "states")) and os.path.isdir(folder)
+    assert state.managed_processes[port]["prompt_state_dir"] == folder
+    assert oct(os.stat(folder).st_mode & 0o777) == "0o700"

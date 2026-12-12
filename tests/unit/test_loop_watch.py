@@ -79,7 +79,10 @@ def test_it_finds_where_a_busy_loop_spends_its_time():
 
     async def main():
         watch.start(asyncio.get_running_loop())
-        for _ in range(40):
+        # as long as it takes the watcher to look often enough (a slow CI runner: macOS 2026-12-12 took no sample at
+        # all in a fixed 40 rounds), at most 5 s
+        end = time.time() + 5
+        while time.time() < end and (len(watch._busy) < 5 or watch._total < 20):
             crunch()
             await asyncio.sleep(0.005)
         watch.flush()

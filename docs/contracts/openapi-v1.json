@@ -351,6 +351,18 @@
       "title": "Index",
       "type": "integer"
      },
+     "logprobs": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Logprobs"
+     },
      "message": {
       "$ref": "#/components/schemas/ChatCompletionChoiceMessage"
      }
@@ -1279,6 +1291,72 @@
      "voice"
     ],
     "title": "OpenAISpeechRequest",
+    "type": "object"
+   },
+   "PromptStateRequest": {
+    "description": "Warm a model's fixed system prompt and keep it across a restart of its server (backend/prompt_states.py).",
+    "properties": {
+     "ctx_size": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "as the real calls send it, so the same instance serves them",
+      "title": "Ctx Size"
+     },
+     "gpu_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Which GPU to route this request to. Left unset, an already-running instance of this model is matched by model path alone -- if the same model is loaded on multiple GPUs, the FIRST one registered is always picked (no load balancing), regardless of its current load; the other GPU's instance stays idle. Set this explicitly to target a specific GPU's instance. If no instance is running yet, leaving this unset auto-picks the GPU with the most free VRAM. A GPU is its number or, optionally, its UUID (GET /api/gpu/status lists both). \"all\": spread the model over every GPU (for a model no single card holds; each card's share reserved with the GPU manager; never done unasked).",
+      "title": "Gpu Id"
+     },
+     "keep_alive": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Keep Alive"
+     },
+     "messages": {
+      "description": "exactly a system message and one short user placeholder",
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Messages",
+      "type": "array"
+     },
+     "model": {
+      "description": "a local language model (as for chat)",
+      "title": "Model",
+      "type": "string"
+     },
+     "name": {
+      "description": "this prompt's name, e.g. 'assistant-chat': saved once, restored later",
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "model",
+     "name",
+     "messages"
+    ],
+    "title": "PromptStateRequest",
     "type": "object"
    },
    "RerankRequest": {
@@ -2624,6 +2702,43 @@
      }
     },
     "summary": "Language models on this machine, on devices and from llm plugins -- kind and abilities"
+   }
+  },
+  "/v1/llm/prompt-states": {
+   "post": {
+    "description": "An option (AI_SERVE_PROMPT_STATES=on, owner 2026-12-12): an app warms the system prompt its next calls start\nwith. The first time the model reads it and its state is saved (llama-server's slot save, into a folder of this\nmodel and llama.cpp build); after the model server restarted, the state is loaded back and only the rest is read.\nMeasured with Gemma 4 E2B on a 6-core CPU: 9000 tokens read in 50 s, saved in 0.05 s, back in 0.07 s.\nOnly a system message plus a short placeholder is taken, and a state is kept only when it holds exactly what this\ncall read -- never anyone's conversation.",
+    "operationId": "prompt_state_v1_llm_prompt_states_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PromptStateRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Warm a model's fixed system prompt, kept across a restart (an option)"
    }
   },
   "/v1/messages": {

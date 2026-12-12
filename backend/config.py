@@ -55,6 +55,9 @@ MODEL_DIRS = [project_path(d) for d in MODEL_DIRS_RAW.split(",") if d.strip()]
 # scan would list an adapter as a model.
 LORA_DIRS = [project_path(d) for d in os.getenv("LLAMA_LORA_DIRS", "~/llm-loras").split(",") if d.strip()]
 
+# Warmed prompts kept across a model server's restart (backend/prompt_states.py), when AI_SERVE_PROMPT_STATES=on
+PROMPT_STATES_DIR = project_path(os.getenv("AI_SERVE_PROMPT_STATES_DIR", "prompt_states"))
+
 # llama-server: LLAMA_SERVER_BIN, else one the installer fetched into runtimes/, else whatever is on PATH.
 RUNTIMES_DIR = os.path.join(_PROJECT_DIR, "runtimes")
 _DEFAULT_SERVER_BIN = "llama-server"

@@ -22,6 +22,7 @@ from backend.header_cache import HeaderCache
 from backend.procs import processes
 
 from backend.config import LLAMA_SERVER_BIN, LOGS_DIR, MODEL_DIRS, DEFAULT_PARALLEL, DEFAULT_CHAT_MODEL, DEFAULT_CTX_SIZE
+from backend.config import PROMPT_STATES_DIR
 from backend.response_processing import (
     estimate_kv_overhead_mb,
     gguf_context_length,
@@ -1628,6 +1629,22 @@ async def _load_locked(
     if (get_model_traits(model_path) or {}).get("kind") == "decision":
         cmd.extend(["-b", str(DECISION_BATCH), "-ub", str(DECISION_BATCH)])
     cmd.extend(speech_flags(get_model_traits(model_path)))
+    # warmed prompts kept across a restart, when switched on (backend/prompt_states.py): chat models only
+    prompt_state_dir = None
+    traits_kind = (get_model_traits(model_path) or {}).get("kind")
+    if not embedding and not reranking and traits_kind not in ("decision", "embedding", "rerank"):
+        from backend import prompt_states
+        if prompt_states.enabled():
+            import shutil
+            try:
+                prompt_state_dir = prompt_states.state_dir(PROMPT_STATES_DIR, model_path,
+                                                           shutil.which(binary) or binary)
+                os.makedirs(prompt_state_dir, mode=0o700, exist_ok=True)
+                os.chmod(prompt_state_dir, 0o700)
+                cmd.extend(["--slot-save-path", prompt_state_dir])
+            except OSError as e:
+                logger.warning(f"prompt states off for {os.path.basename(model_path)}: {e}")
+                prompt_state_dir = None
     if split_devices:
         cmd.extend(gpu_split.flags(split_share, split_devices, (get_model_traits(model_path) or {}).get("layers")))
     if adapters:
@@ -1675,6 +1692,7 @@ async def _load_locked(
             "runtime_reason": pick.choice.reason if pick is not None else None,
             "binary": binary,
             "probe": probe,
+            "prompt_state_dir": prompt_state_dir,   # saved warm prompts (backend/prompt_states.py), None when off
         }
 
         ready = False

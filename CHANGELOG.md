@@ -40,6 +40,10 @@ What changed between releases. What has actually been run on which machine is in
 - **Qwen4-35B-A3B on a Mac through mote:** a new plugin, ai-serve-mote, runs
   [mote](https://github.com/ddalcu/mote) (an engine in Zig and Metal for this one model) on Apple Silicon with macOS 26
   or later. Offered in the setup (not ticked) and listed under Plugins. Not yet tried on a Mac.
+- **Second brain:** a new plugin, ai-serve-brain, keeps notes for the assistant and other agents in a folder of
+  your Nextcloud (or a folder here): what is true now, a log per day, a page per person and project. Agents change
+  a page only by replacing a current fact (the old one moves to the page's log) or adding to a log. A new brain
+  starts with a short setup dialog; what goes into your own pages waits for your click. Installable under Plugins.
 
 ## v0.3.2-beta (2026-12-10)
 

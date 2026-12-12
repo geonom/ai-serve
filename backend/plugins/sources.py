@@ -143,6 +143,15 @@ OFFICIAL: Tuple[PluginSource, ...] = (
                  0.1, "AGPL-3.0", manifest_id="folders", official=True,
                  here={"apple": "On this Mac: yes (not tried on a Mac yet).",
                        "nvidia": "Here: yes (no graphics card needed).", "cpu": "Without a graphics card: yes."}),
+    # owner 2026-12-11: a second brain (after github.com/coleam00/claude-code-second-brain, MIT) for the assistant and
+    # other agents -- Markdown in a Nextcloud folder; the plugin keeps the "state or event" rules itself
+    PluginSource("ai-serve-brain", "Second brain", _gh("ai-serve-brain"), ("tools",),
+                 "Notes the assistant and other agents read and keep up to date, in a folder of your Nextcloud or on "
+                 "this computer: what is true now, a log per day, a page per person and project. Agents never delete "
+                 "or rewrite a page.",
+                 0.1, "AGPL-3.0", manifest_id="brain", official=True,
+                 here={"apple": "On this Mac: yes (not tried on a Mac yet).",
+                       "nvidia": "Here: yes (no graphics card needed).", "cpu": "Without a graphics card: yes."}),
     PluginSource("ai-serve-maps", "Maps", _gh("ai-serve-maps"), ("tools",),
                  "Lets the assistant and other agents find places, measure distances, plan routes by car, bike or on "
                  "foot and draw map pictures, from OpenStreetMap. Each call asks you first until you let it run on its "

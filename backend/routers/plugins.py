@@ -130,7 +130,7 @@ async def plugin_install(job_id: str):
         raise _install_error(e)
 
 
-@router.post("/api/plugins/add/{job_id}/{action}", summary="confirm (run setup.sh), decline, or cancel a setup")
+@router.post("/api/plugins/add/{job_id}/{action}", summary="confirm (run setup.sh), decline, cancel a setup, or retry a failed one")
 async def plugin_install_action(request: Request, job_id: str, action: str):
     from backend.plugins import install, install_jobs
     _owner_at_home(request)
@@ -141,9 +141,11 @@ async def plugin_install_action(request: Request, job_id: str, action: str):
             return install_jobs.decline(job_id)
         if action == "cancel":
             return install_jobs.cancel(job_id)
+        if action == "retry":
+            return await install_jobs.retry(job_id)
     except install.InstallError as e:
         raise _install_error(e)
-    raise HTTPException(status_code=404, detail="confirm, decline or cancel")
+    raise HTTPException(status_code=404, detail="confirm, decline, cancel or retry")
 
 
 @router.get("/api/plugins", summary="Plugins: capabilities, GPU use, status")

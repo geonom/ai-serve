@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 import signal
 import subprocess
 import time
@@ -22,6 +23,34 @@ _procs: Dict[str, subprocess.Popen] = {}
 clone: Callable[[str, Path], None] = P._git_clone           # tests put a local copy here
 adopt_into: Callable[[str, Path], Dict[str, Any]] = P._adopt_into   # and here a stand-in for the fetch
 TAIL_LINES = 20
+# a step that lost the network (owner 2026-12-12, on a train) waits for it: probed every NET_POLL_S, given up after
+# NET_GIVE_UP_S; at most AUTO_RETRIES automatic new attempts, then "failed" with a button to try again
+NET_POLL_S = 20.0
+NET_GIVE_UP_S = 2 * 3600.0
+AUTO_RETRIES = 5
+PROBE_TIMEOUT_S = 8.0
+
+
+def network_up(urls: List[str]) -> bool:
+    """Whether the hosts an install needs answer at all (any HTTP answer counts; only addresses this install fetches
+    from anyway: the plugin's repository host, PyPI)."""
+    import urllib.error
+    import urllib.request
+    for url in urls:
+        try:
+            urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=PROBE_TIMEOUT_S).close()
+        except urllib.error.HTTPError:
+            continue                    # it answered
+        except Exception:               # noqa: BLE001 -- no answer: still offline
+            return False
+    return True
+
+
+def _probe_urls(job: Dict[str, Any], step: str) -> List[str]:
+    repo = job.get("repo") or ""
+    m = re.match(r"^https://([^/]+)/", repo)
+    host = f"https://{m.group(1)}/" if m else "https://github.com/"
+    return [host] + (["https://pypi.org/simple/"] if step == "setting_up" else [])
 
 
 def _plugins_dir() -> Path:
@@ -71,7 +100,8 @@ async def start(tg: I.Target) -> Dict[str, Any]:
     job = {"id": uuid.uuid4().hex[:12], "folder": legacy if adopting else tg.folder, "repo": tg.url,
            "source": tg.source.id if tg.source else None, "state": "cloning", "plan": None, "error": None,
            "mode": "resume" if tg.resume else ("adopt" if adopting else "clone"),
-           "created": time.time(), "updated": time.time(), "_target": tg}
+           "attempt": 1, "network": False, "retryable": False,
+           "created": time.time(), "updated": time.time(), "_target": tg, "_auto": 0}
     JOBS[job["id"]] = job
     asyncio.ensure_future(_clone(job))
     return public(job)
@@ -90,7 +120,11 @@ async def _clone(job: Dict[str, Any]) -> None:
         else:
             info = await asyncio.to_thread(P.add, tg.url, _plugins_dir(), tg.folder, clone)
     except (P.PluginError, subprocess.CalledProcessError, OSError) as e:
-        _set(job, "failed", error=str(e) or type(e).__name__)
+        text = (str(e) or type(e).__name__) + "\n" + str(getattr(e, "stderr", "") or "")
+        if getattr(e, "network", False) or I.network_problem(text):
+            await _wait_for_network(job, "cloning", text.strip())
+            return
+        _fail(job, "cloning", str(e) or type(e).__name__, network=False)
         logger.warning(f"Plugin install {tg.folder}: {job['error']}")
         return
     plan = I.plan(tg, info)
@@ -128,12 +162,20 @@ async def confirm(job_id: str) -> Dict[str, Any]:
         _set(job, "done")
         logger.info(f"Plugin {job['folder']} confirmed (no setup step)")
         return public(job)
+    _run_setup(job)
+    return public(job)
+
+
+def _run_setup(job: Dict[str, Any]) -> None:
+    """setup.sh of the plan the owner said yes to, its output in the log (a new attempt starts a fresh log)."""
+    setup = job["plan"]["setup"]
+    job_id = job["id"]
     log = _logs_dir() / f"plugin-setup-{job['folder']}.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     job["_log"] = str(log)
     from installer.steps import find_uv
     uv = find_uv()
-    env = I.setup_environment(dict(os.environ), os.path.dirname(uv) if uv else None)
+    env = I.setup_environment(dict(os.environ), os.path.dirname(uv) if uv else None, attempt=job.get("attempt", 1))
     with open(log, "w") as out:
         proc = subprocess.Popen(setup["command"], cwd=setup["cwd"], env=env, stdout=out, stderr=subprocess.STDOUT,
                                 stdin=subprocess.DEVNULL, start_new_session=True)
@@ -141,7 +183,6 @@ async def confirm(job_id: str) -> Dict[str, Any]:
     logger.info(f"Plugin {job['folder']}: setup.sh started (pid {proc.pid}), output in {log}")
     _measure(job, proc, Path(setup["cwd"]))
     asyncio.ensure_future(_wait(job, proc))
-    return public(job)
 
 
 def _measure(job: Dict[str, Any], proc: subprocess.Popen, folder: Path) -> None:
@@ -173,8 +214,70 @@ async def _wait(job: Dict[str, Any], proc: subprocess.Popen) -> None:
         _set(job, "done")
         logger.info(f"Plugin {job['folder']} set up")
     else:
-        _set(job, "failed", error=f"setup.sh ended with {code} -- see logs/plugin-setup-{job['folder']}.log")
+        error = f"setup.sh ended with {code} -- see logs/plugin-setup-{job['folder']}.log"
         logger.warning(f"Plugin {job['folder']}: setup.sh ended with {code}")
+        if I.network_problem(_log_tail(job)):
+            await _wait_for_network(job, "setting_up", error)
+        else:
+            _fail(job, "setting_up", error, network=False)
+
+
+def _log_tail(job: Dict[str, Any]) -> str:
+    try:
+        with open(job.get("_log") or "", errors="replace") as f:
+            return f.read()[-4000:]
+    except OSError:
+        return ""
+
+
+def _fail(job: Dict[str, Any], step: str, error: str, network: bool) -> None:
+    job["_failed_in"] = step
+    _set(job, "failed", error=error, network=network, retryable=step != "setting_up" or bool(job["plan"]))
+
+
+async def _wait_for_network(job: Dict[str, Any], step: str, error: str) -> None:
+    """The step lost the network: wait for it, then the same step again by itself (the clone, or the setup the owner
+    said yes to). Gives up after NET_GIVE_UP_S or AUTO_RETRIES attempts -- "failed", with a button to try again."""
+    if job["_auto"] >= AUTO_RETRIES:
+        _fail(job, step, error, network=True)
+        return
+    job["_auto"] += 1
+    job["_failed_in"] = step
+    _set(job, "waiting_for_network", error=error, network=True)
+    logger.info(f"Plugin install {job['folder']}: no network ({step}) -- waiting for it")
+    started = time.monotonic()
+    while True:
+        await asyncio.sleep(NET_POLL_S)
+        if job["state"] != "waiting_for_network":          # stopped meanwhile
+            return
+        if await asyncio.to_thread(network_up, _probe_urls(job, step)):
+            break
+        if time.monotonic() - started > NET_GIVE_UP_S:
+            mins = int(NET_GIVE_UP_S // 60)
+            _fail(job, step, f"no network for {mins} min -- {error}", network=True)
+            return
+    logger.info(f"Plugin install {job['folder']}: network back, {step} again")
+    _again(job, step)
+
+
+def _again(job: Dict[str, Any], step: str) -> None:
+    _set(job, step, error=None)
+    if step == "cloning":
+        asyncio.ensure_future(_clone(job))
+    else:
+        job["attempt"] = job.get("attempt", 1) + 1
+        _run_setup(job)
+
+
+async def retry(job_id: str) -> Dict[str, Any]:
+    """The owner's "Try again" on a failed install: the step that failed, once more (owner 2026-12-12: the dashboard
+    showed only the error)."""
+    job = _get(job_id)
+    if job["state"] != "failed" or not job.get("retryable"):
+        raise I.InstallError(409, f"the install is {job['state']}; only a failed one can be tried again")
+    job["_auto"] = 0
+    _again(job, job.get("_failed_in") or "cloning")
+    return public(job)
 
 
 def decline(job_id: str) -> Dict[str, Any]:

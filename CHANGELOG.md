@@ -44,6 +44,11 @@ What changed between releases. What has actually been run on which machine is in
   your Nextcloud (or a folder here): what is true now, a log per day, a page per person and project. Agents change
   a page only by replacing a current fact (the old one moves to the page's log) or adding to a log. A new brain
   starts with a short setup dialog; what goes into your own pages waits for your click. Installable under Plugins.
+- **Text recognition on the CPU:** a new plugin, ai-serve-ocr (RapidOCR), reads scans and photos of pages without a
+  graphics card, about half a second per page here. `/api/ocr` uses it for plain text with `"engine": "text"`, and
+  by itself on a machine without a graphics card; structured extraction stays with the document model.
+- **Plugin installs on a shaky connection:** `git clone` tries again after a network error, setup downloads wait
+  longer, a lost connection is waited for and the step goes on by itself, and every failed install has *Try again*.
 
 ## v0.3.2-beta (2026-12-10)
 

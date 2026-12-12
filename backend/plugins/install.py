@@ -19,15 +19,19 @@ from dataclasses import dataclass
 from typing import Any, Dict, Iterable, Mapping, Optional, Sequence, Set, Tuple
 
 from backend.plugins import sources as S
-from installer.plugins import PluginError, check_url, name_for
+from installer.plugins import PluginError, check_url, name_for, network_problem  # noqa: F401 (rule used by the jobs)
 
 OWNER_AT_HOME = frozenset({"this machine", "owner's tailnet device", "owner via Tailscale Serve"})
 DELEGATED_HEADERS: list = []   # headers that say an app acts for someone else; filled by an installation's additions
 
 STEPS = {
-    "cloning": {"awaiting_confirmation", "done", "failed"},      # done: nothing to set up
+    "cloning": {"awaiting_confirmation", "done", "failed", "waiting_for_network"},      # done: nothing to set up
     "awaiting_confirmation": {"setting_up", "declined"},
-    "setting_up": {"done", "failed", "cancelled"},
+    "setting_up": {"done", "failed", "cancelled", "waiting_for_network"},
+    # owner 2026-12-12, on a train: a step that lost the network waits for it and goes on by itself; any failed step
+    # can be tried again (a failed setup again runs the setup the owner said yes to -- the same folder, same command)
+    "waiting_for_network": {"cloning", "setting_up", "failed", "cancelled"},
+    "failed": {"cloning", "setting_up"},
 }
 FINAL = frozenset({"done", "failed", "declined", "cancelled"})
 
@@ -149,11 +153,24 @@ def advance(current: str, to: str) -> str:
     return to
 
 
-def setup_environment(base: Mapping[str, str], uv_dir: Optional[str] = None) -> Dict[str, str]:
+# a shaky connection (owner 2026-12-12, on a train: uv gave up after 3 retries in ~45 s): longer waits, more tries;
+# the owner's own values win. Older uv versions ignore names they don't know.
+SETUP_NET_DEFAULTS = {"UV_HTTP_TIMEOUT": "180", "UV_HTTP_CONNECT_TIMEOUT": "30", "UV_HTTP_RETRIES": "10"}
+
+
+def setup_environment(base: Mapping[str, str], uv_dir: Optional[str] = None, attempt: int = 1) -> Dict[str, str]:
     """A plugin's setup.sh gets what any app gets (services' child_environment: none of the gateway's secrets, not
-    its Python), plus uv first on PATH -- the plugins' setup scripts call `uv`."""
+    its Python), plus uv first on PATH -- the plugins' setup scripts call `uv` -- and patient download settings.
+    From the second attempt on, git inside the setup fetches over HTTP/1.1 (git's "Error in the HTTP2 framing layer"
+    on a shaky line)."""
     from backend.services.domain import child_environment
     env = child_environment(base, {})
     if uv_dir:
         env["PATH"] = uv_dir + os.pathsep + env.get("PATH", "")
+    for k, v in SETUP_NET_DEFAULTS.items():
+        env[k] = base.get(k) or v
+    if attempt > 1:
+        n = int(env.get("GIT_CONFIG_COUNT", "0") or 0)
+        env.update({"GIT_CONFIG_COUNT": str(n + 1), f"GIT_CONFIG_KEY_{n}": "http.version",
+                    f"GIT_CONFIG_VALUE_{n}": "HTTP/1.1"})
     return env

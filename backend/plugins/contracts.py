@@ -63,6 +63,10 @@ CAPABILITIES: Dict[str, Dict[str, Any]] = {
     # model advice (2026-10-25, first plugin: model-bench): which language models suit a domain under speed / memory
     # limits, from measurements; catalog = the domains it can rank for, `recommend` ranks (normalize_recommendation)
     "advice": {"required": ("catalog", "recommend"), "optional": (), "list": "data", "no_gpu": True},
+    # text recognition on the CPU (2026-12-12, first plugin: ai-serve-ocr = RapidOCR): `recognize` takes
+    # {"images_base64": [...]} (page images; ai-serve renders PDFs first) and answers {"pages": [{"text", "lines"?}]},
+    # one per image in order. /api/ocr uses it for plain text without a GPU or when asked (backend/plugins/ocr.py)
+    "ocr": {"required": ("catalog", "recognize"), "optional": (), "list": "data", "no_gpu": True},
 }
 GPU_MODES = ("none", "shared", "exclusive")
 # every capability may have these: status (what it holds, which processes), release (free idle GPU memory), logs,
@@ -287,6 +291,10 @@ def _vision(raw):
             "embedding": embedding, "open_vocabulary": raw.get("open_vocabulary") is True}
 
 
+def _ocr(raw):
+    return {"languages": _strings(raw.get("languages"), pattern=_LANG)}
+
+
 def _realtime(raw):
     return {"voices": _strings(raw.get("voices"), pattern=_TOKEN), "languages": _strings(raw.get("languages"), pattern=_LANG)}
 
@@ -317,7 +325,7 @@ def _llm(raw):
 _SHAPES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "llm": _llm, "image": _image, "video": _video, "audio": _audio, "tts": _tts, "stt": _stt,
     "documents": _documents, "translate": _translate, "moderation": _moderation, "model3d": _model3d,
-    "realtime": _realtime, "vision": _vision, "advice": _advice,
+    "realtime": _realtime, "vision": _vision, "advice": _advice, "ocr": _ocr,
 }
 
 

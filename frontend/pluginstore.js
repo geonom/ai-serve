@@ -42,9 +42,12 @@ function renderPluginJob(j) {
     const text = {
         cloning: j.mode === 'resume' ? tx('Checking …') : tx('Cloning and checking …'),
         awaiting_confirmation: tx('Ready to set up -- please check:'),
-        setting_up: tx('Setting up … this can take a while'),
+        setting_up: j.attempt > 1 ? tx('Setting up again (attempt {n}) …', { n: j.attempt }) : tx('Setting up … this can take a while'),
+        waiting_for_network: !j.plan
+            ? tx('No connection -- waiting for the network; the download goes on by itself.')
+            : tx('No connection -- waiting for the network; the setup goes on by itself.'),
         done: tx('Installed. It shows up under Apps & Services; its models under Downloads.'),
-        failed: tx('Failed: {err}', { err: j.error || '?' }),
+        failed: j.network ? tx('No connection: {err}', { err: j.error || '?' }) : tx('Failed: {err}', { err: j.error || '?' }),
         declined: j.note || tx('Not set up.'),
         cancelled: j.note || tx('Stopped.'),
     }[j.state] || j.state;
@@ -61,7 +64,7 @@ function renderPluginJob(j) {
             : tx('It has no setup step: its start command comes from this repository and runs with your rights whenever it is needed. Nothing of it ran yet.') }));
         main.append(el('div', { class: 'small tone-warn', text: tx('Once installed, it can reach everything your account can: look at the repository first, or have an assistant such as Claude review it.') }));
     }
-    if ((j.state === 'setting_up' || j.state === 'failed') && j.output && j.output.length) {
+    if (['setting_up', 'failed', 'waiting_for_network'].includes(j.state) && j.output && j.output.length) {
         main.append(el('pre', { class: 'plugin-output small', text: j.output.slice(-8).join('\n') }));
     }
     box.append(main);
@@ -69,8 +72,11 @@ function renderPluginJob(j) {
     if (j.state === 'awaiting_confirmation') {
         buttons.append(el('button', { class: 'btn btn-primary btn-sm', text: plan.setup ? tx('Run setup') : tx('Allow it to start'), onclick: (e) => { e.target.disabled = true; pluginJobAction(j, 'confirm'); } }),
                        el('button', { class: 'btn btn-secondary btn-sm', text: tx('Not now'), onclick: (e) => { e.target.disabled = true; pluginJobAction(j, 'decline'); } }));
-    } else if (j.state === 'setting_up') {
+    } else if (j.state === 'setting_up' || j.state === 'waiting_for_network') {
         buttons.append(el('button', { class: 'btn btn-secondary btn-sm', text: tx('Stop'), onclick: (e) => { e.target.disabled = true; pluginJobAction(j, 'cancel'); } }));
+    } else if (j.state === 'failed' && j.retryable) {
+        // owner 2026-12-12: next to an error there was nothing to click
+        buttons.append(el('button', { class: 'btn btn-primary btn-sm', text: tx('Try again'), onclick: (e) => { e.target.disabled = true; pluginJobAction(j, 'retry'); } }));
     }
     box.append(buttons);
     return box;

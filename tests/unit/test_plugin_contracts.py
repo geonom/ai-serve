@@ -29,9 +29,10 @@ def test_known_capabilities():
     # 2026-10-21: owner chose to plan for these now so they don't each invent their own interface later
     # 2026-10-25: advice (which model for what), owner request
     # 2026-12-10: assistant (a personal assistant for apps), owner request
+    # 2026-12-12: ocr (plain text from page images on the CPU), owner request
     assert set(CAPABILITIES) == {"llm", "image", "video", "audio", "tts", "stt", "documents", "translate",
                                  "moderation", "model3d", "tools", "realtime", "vision", "advice",
-                                 "assistant"} | EXTRA
+                                 "assistant", "ocr"} | EXTRA
 
 
 def test_provides_parsed():

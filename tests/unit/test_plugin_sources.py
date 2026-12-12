@@ -14,7 +14,7 @@ from backend.plugins import sources as S
 OFFICIAL_IDS = {"ai-serve-tts", "ai-serve-stt", "ai-serve-image", "ai-serve-sd", "ai-serve-vision", "ai-serve-piper",
                 "ai-serve-strata", "ai-serve-benchmark", "ai-serve-web", "ai-serve-code", "ai-serve-mail",
                 "ai-serve-searxng", "ai-serve-mote", "ai-serve-assistant", "ai-serve-folders", "ai-serve-maps", "ai-serve-nextcloud",
-                "ai-serve-libreoffice", "ai-serve-brain"}
+                "ai-serve-libreoffice", "ai-serve-brain", "ai-serve-ocr"}
 
 
 def test_the_official_list():
@@ -24,7 +24,8 @@ def test_the_official_list():
     assert set(by) == OFFICIAL_IDS
     assert all(s.official and s.repo.startswith("https://github.com/geonom/ai-serve-") for s in srcs)
     assert by["ai-serve-image"].manifest_id == "comfyui" and set(by["ai-serve-image"].capabilities) >= {"image", "video", "audio"}
-    # every official plugin has its repository (2026-12-03; search, searxng, code, mail since 2026-12-11; brain 2026-12-12)
+    # every official plugin has its repository (2026-12-03; search, searxng, code, mail since 2026-12-11; brain, ocr
+    # 2026-12-12)
     assert all(s.published for s in srcs)
     assert by["ai-serve-vision"].capabilities == ("vision",)
 

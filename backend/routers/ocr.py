@@ -276,6 +276,12 @@ class OcrRequest(BaseModel):
                      "you want to avoid that.",
     )
     keep_alive: Optional[int] = 300
+    engine: Optional[str] = Field(
+        None,
+        description="auto (default) | text | model. text: a text recognition plugin (ai-serve-ocr, on the CPU, "
+                    "~0.5 s per page) -- plain text only, for modes content and markdown. model: NuExtract as "
+                    "always. auto: text when this machine has no GPU and the plugin is installed, else model.",
+    )
     ctx_size: Optional[int] = Field(
         None,
         description=f"Defaults to {_DEFAULT_OCR_CTX_SIZE} (numind's own reference \"memory-constrained\" "
@@ -323,6 +329,7 @@ class OcrResult(BaseModel):
     )
     error: Optional[str] = None
     runtime_seconds: Optional[float] = None
+    engine: str = Field("model", description="model (NuExtract) or text (a text recognition plugin)")
 
 
 class OcrBatchItem(BaseModel):
@@ -624,8 +631,42 @@ async def _run_ocr(
 # Single document
 # ---------------------------------------------------------------------------
 
+async def _run_text_ocr(images_base64: List[str], mode: str, pdf_dpi: int) -> Dict[str, Any]:
+    """Plain text through an ocr plugin (backend/plugins/ocr.py): same answer shape as the model's."""
+    from backend.plugins import ocr as text_ocr
+    if not images_base64:
+        raise HTTPException(status_code=400, detail="images_base64 must be a non-empty list.")
+    pages_in = _expand_images_and_pdfs(images_base64, pdf_dpi=pdf_dpi)
+    start = time.time()
+    try:
+        texts = await text_ocr.recognize(pages_in)
+    except text_ocr.OcrError as e:
+        return {"status": "failed", "content": None, "parsed": None, "pages": [], "error": str(e),
+                "runtime_seconds": round(time.time() - start, 2), "engine": "text"}
+    pages = [{"page_index": i, "status": "completed", "content": t} for i, t in enumerate(texts)]
+    return {"status": "completed", "content": "\n\n<!-- PAGE BREAK -->\n\n".join(texts), "parsed": None,
+            "pages": pages, "error": None, "runtime_seconds": round(time.time() - start, 2), "engine": "text"}
+
+
+async def _engine_for(engine: Optional[str], mode: str) -> str:
+    from backend.plugins import ocr as text_ocr
+    plugin = bool(text_ocr.plugins())
+    gpu = True
+    if (engine or "auto").strip().lower() == "auto" and plugin and mode in text_ocr.TEXT_MODES:
+        gpu = await text_ocr.accelerator()
+    try:
+        return text_ocr.choose(engine, mode, gpu=gpu, plugin=plugin)
+    except text_ocr.OcrError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
 @router.post("/api/ocr", summary="Extract/transcribe a single document via NuExtract3", response_model=OcrResult)
 async def ocr_document(req: OcrRequest):
+    if await _engine_for(req.engine, req.mode) == "text":
+        result = await _run_text_ocr(req.images_base64, req.mode, req.pdf_dpi)
+        if result["status"] == "failed":
+            raise HTTPException(status_code=502, detail=result["error"])
+        return OcrResult(**result)
     result = await _run_ocr(
         images_base64=req.images_base64, mode=req.mode, template=req.template,
         instructions=req.instructions, previous_output=req.previous_output, system_prompt=req.system_prompt,

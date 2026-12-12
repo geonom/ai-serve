@@ -208,6 +208,15 @@ gateway job id `<plugin>.<plugin's id>`), `GET /v1/audio/jobs/{id}`, `POST /v1/a
 `html`, `text`). `jobs` body: `{"model", "files_base64": [..], "mode", "template"?, "instructions"?}`; result
 `text` (markdown/plain) and/or `data` (structured) and per-page details in `data.pages`.
 
+### ocr -- plain text from page images (on the CPU)
+
+`catalog` (`data`: `id`, `label`, `available`, `languages`) and `recognize`: `POST {"images_base64": [...]}` (page
+images -- PNG, JPEG, WebP, TIFF, BMP, GIF; the gateway renders PDFs first) -> `{"pages": [{"text", "lines"?}]}`, one
+per image in order; `lines` [{`text`, `box`, `score`}] optional. `gpu` is always `none`. ai-serve's `/api/ocr` takes
+it with `engine: "text"`, and by itself for modes `content`/`markdown` when the machine has no GPU
+(`backend/plugins/ocr.py`); structured extraction stays with the model. First plugin: ai-serve-ocr (RapidOCR,
+2026-12-12, ~0.5 s per page on a Ryzen 5 5600X).
+
 ### translate
 
 `catalog` entries add `languages`. `translate`: `POST {"model", "text": str | [str], "source"?, "target"}` →

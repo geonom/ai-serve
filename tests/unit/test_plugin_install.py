@@ -115,6 +115,47 @@ class TestSteps:
         assert env["PATH"].startswith("/opt/uv") and env["AI_SERVE_URL"] == "http://127.0.0.1:8030"
 
 
+class TestAShakyConnection:
+    """Owner 2026-12-12, on a train: clones and setups failed on timeouts, and the dashboard offered nothing but the
+    error. Now a network failure is told apart, waits for the network and goes on; any failure can be tried again."""
+
+    @pytest.mark.parametrize("text", [
+        "error: Request failed after 3 retries in 47.1s\n  cause: Failed to fetch: https://pypi.org/simple/uvicorn/\n"
+        "  cause: client error (Connect)\n  cause: operation timed out",
+        "Schwerwiegend: konnte nicht auf 'https://github.com/searxng/searxng.git/' zugreifen: Error in the HTTP2 "
+        "framing layer",
+        "fatal: unable to access 'https://github.com/x/y/': Could not resolve host: github.com",
+        "curl: (6) Could not resolve host: huggingface.co", "Temporary failure in name resolution",
+        "ConnectionResetError: [Errno 104] Connection reset by peer", "fetch-pack: unexpected disconnect while reading",
+        "urllib.error.URLError: <urlopen error [Errno 101] Network is unreachable>"])
+    def test_network_failures_are_recognised(self, text):
+        assert I.network_problem(text)
+
+    @pytest.mark.parametrize("text", ["setup.sh ended with 3", "ModuleNotFoundError: No module named 'torch'",
+                                      "remote: Repository not found.", "No space left on device", ""])
+    def test_other_failures_are_not(self, text):
+        assert not I.network_problem(text)
+
+    def test_setup_waits_longer_and_retries_more_on_its_downloads(self):
+        env = I.setup_environment({"PATH": "/usr/bin", "HOME": "/h"})
+        assert int(env["UV_HTTP_TIMEOUT"]) >= 120 and int(env["UV_HTTP_RETRIES"]) >= 5
+        assert I.setup_environment({"PATH": "/usr/bin", "UV_HTTP_TIMEOUT": "7"})["UV_HTTP_TIMEOUT"] == "7"
+        assert "GIT_CONFIG_COUNT" not in env
+
+    def test_a_setup_tried_again_after_a_network_failure_fetches_git_over_http1(self):
+        env = I.setup_environment({"PATH": "/usr/bin"}, attempt=2)
+        n = int(env["GIT_CONFIG_COUNT"])
+        assert ("http.version", "HTTP/1.1") in [(env[f"GIT_CONFIG_KEY_{i}"], env[f"GIT_CONFIG_VALUE_{i}"])
+                                                for i in range(n)]
+
+    @pytest.mark.parametrize("a,b", [("cloning", "waiting_for_network"), ("setting_up", "waiting_for_network"),
+                                     ("waiting_for_network", "cloning"), ("waiting_for_network", "setting_up"),
+                                     ("waiting_for_network", "failed"), ("waiting_for_network", "cancelled"),
+                                     ("failed", "cloning"), ("failed", "setting_up")])
+    def test_steps(self, a, b):
+        assert I.advance(a, b) == b
+
+
 class TestSettingUpAFolderThatIsHere:
     """Owner 2026-12-09: a plugin cloned but not confirmed (declined, or the gateway restarted meanwhile) could only be
     deleted and added again -- the dashboard offered no way to confirm it later, and {"id"} answered "installed

@@ -310,3 +310,152 @@ def test_a_running_setup_reports_what_it_downloaded_so_far(env, monkeypatch):
         assert seen[0]["done_mb"] <= seen[-1]["done_mb"]
         assert "progress" not in J.public(J.JOBS[job["id"]]) or J.JOBS[job["id"]]["state"] == "setting_up"
     asyncio.run(scenario())
+
+
+# --- a shaky connection (owner 2026-12-12, on a train) -----------------------------------------------------------
+
+FLAKY_SETUP = """#!/bin/bash
+# fails like uv on a train the first time, works the second
+if [ ! -f tried ]; then touch tried; echo "error: Request failed after 3 retries"; echo "  cause: operation timed out"; exit 2; fi
+touch done.marker
+"""
+
+
+@pytest.fixture
+def net(monkeypatch):
+    state = {"up": True, "probes": 0}
+
+    def probe(urls):
+        state["probes"] += 1
+        return state["up"]
+    monkeypatch.setattr(J, "network_up", probe)
+    monkeypatch.setattr(J, "NET_POLL_S", 0.05)
+    return state
+
+
+def test_a_setup_that_lost_the_network_waits_and_goes_on_by_itself(env, net):
+    make, plugins = env
+    make(setup=FLAKY_SETUP)
+    net["up"] = False
+
+    async def scenario():
+        job = await J.start(target())
+        await until(job["id"], {"awaiting_confirmation"})
+        await J.confirm(job["id"])
+        j = await until(job["id"], {"waiting_for_network", "failed", "done"})
+        assert j["state"] == "waiting_for_network" and "timed out" in " ".join(j["output"])
+        net["up"] = True                                   # the train leaves the tunnel
+        return await until(job["id"], {"done", "failed"})
+    j = asyncio.run(scenario())
+    assert j["state"] == "done" and j["attempt"] == 2
+    assert (plugins / "demo-plugin" / "done.marker").exists()
+
+
+def test_waiting_for_the_network_ends_after_a_while_and_can_be_tried_again(env, net, monkeypatch):
+    make, plugins = env
+    make(setup=FLAKY_SETUP)
+    net["up"] = False
+    monkeypatch.setattr(J, "NET_GIVE_UP_S", 0.3)
+
+    async def scenario():
+        job = await J.start(target())
+        await until(job["id"], {"awaiting_confirmation"})
+        await J.confirm(job["id"])
+        j = await until(job["id"], {"failed", "done"})
+        assert j["state"] == "failed" and j["retryable"] and j["network"]
+        net["up"] = True
+        await J.retry(job["id"])
+        return await until(job["id"], {"done", "failed"})
+    assert asyncio.run(scenario())["state"] == "done"
+
+
+def test_any_failed_setup_can_be_tried_again(env):
+    make, plugins = env
+    make(setup="#!/bin/bash\nif [ ! -f tried ]; then touch tried; echo broken; exit 3; fi\ntouch done.marker\n")
+
+    async def scenario():
+        job = await J.start(target())
+        await until(job["id"], {"awaiting_confirmation"})
+        await J.confirm(job["id"])
+        j = await until(job["id"], {"done", "failed"})
+        assert j["state"] == "failed" and j["retryable"] and not j["network"]   # not the network: no waiting
+        await J.retry(job["id"])
+        return await until(job["id"], {"done", "failed"})
+    assert asyncio.run(scenario())["state"] == "done"
+
+
+def test_a_failed_clone_can_be_tried_again(env, net, monkeypatch):
+    from installer import plugins as P
+    make, plugins = env
+    make(setup="#!/bin/bash\ntrue\n")
+    calls = []
+
+    def clone(url, dest):
+        calls.append(url)
+        if len(calls) == 1:
+            raise P.PluginError("fatal: repository not found", network=False)
+        shutil.copytree(plugins.parent / "upstream", dest)
+    monkeypatch.setattr(J, "clone", clone)
+
+    async def scenario():
+        job = await J.start(target())
+        j = await until(job["id"], {"failed", "awaiting_confirmation"})
+        assert j["state"] == "failed" and j["retryable"] and "not found" in j["error"]
+        await J.retry(job["id"])
+        return await until(job["id"], {"awaiting_confirmation", "failed"})
+    assert asyncio.run(scenario())["state"] == "awaiting_confirmation"
+
+
+def test_a_clone_without_network_waits_for_it(env, net, monkeypatch):
+    from installer import plugins as P
+    make, plugins = env
+    make(setup="#!/bin/bash\ntrue\n")
+    net["up"] = False
+    calls = []
+
+    def clone(url, dest):
+        calls.append(url)
+        if not net["up"]:
+            raise P.PluginError("fatal: unable to access: Could not resolve host: github.com", network=True)
+        shutil.copytree(plugins.parent / "upstream", dest)
+    monkeypatch.setattr(J, "clone", clone)
+
+    async def scenario():
+        job = await J.start(target())
+        j = await until(job["id"], {"waiting_for_network", "failed"})
+        assert j["state"] == "waiting_for_network"
+        net["up"] = True
+        return await until(job["id"], {"awaiting_confirmation", "failed"})
+    assert asyncio.run(scenario())["state"] == "awaiting_confirmation"
+
+
+def test_waiting_for_the_network_can_be_stopped(env, net):
+    make, plugins = env
+    make(setup=FLAKY_SETUP)
+    net["up"] = False
+
+    async def scenario():
+        job = await J.start(target())
+        await until(job["id"], {"awaiting_confirmation"})
+        await J.confirm(job["id"])
+        await until(job["id"], {"waiting_for_network"})
+        j = J.cancel(job["id"])
+        net["up"] = True
+        await asyncio.sleep(0.3)
+        return j, J.public(J.JOBS[job["id"]])
+    j, later = asyncio.run(scenario())
+    assert j["state"] == later["state"] == "cancelled"
+    assert not (plugins / "demo-plugin" / "done.marker").exists()
+
+
+def test_only_a_failed_install_can_be_tried_again(env):
+    make, _ = env
+    make(setup="#!/bin/bash\ntrue\n")
+
+    async def scenario():
+        job = await J.start(target())
+        await until(job["id"], {"awaiting_confirmation"})
+        with pytest.raises(I.InstallError) as e:
+            await J.retry(job["id"])
+        assert e.value.status == 409
+    asyncio.run(scenario())

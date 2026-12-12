@@ -24,7 +24,26 @@ _NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 
 
 class PluginError(ValueError):
-    pass
+    def __init__(self, message: str = "", network: bool = False):
+        super().__init__(message)
+        self.network = network          # the connection failed, not the plugin: worth trying again later
+
+
+# what a lost or shaky connection looks like in git's, curl's, uv's and Python's words (owner 2026-12-12, on a train:
+# pypi timeouts in uv, "Error in the HTTP2 framing layer" from git); matched case-insensitively
+NETWORK_SIGNS = (
+    "timed out", "timeout", "could not resolve host", "name resolution", "name or service not known",
+    "nodename nor servname", "network is unreachable", "no route to host", "connection reset", "connection refused",
+    "connection closed", "connection aborted", "failed to connect", "client error (connect)", "failed to fetch",
+    "error sending request", "unable to access", "http2 framing layer", "rpc failed", "early eof",
+    "unexpected disconnect", "remote end hung up", "ssl_error_syscall", "tls handshake", "broken pipe",
+    "temporarily unavailable", "network unreachable",
+)
+
+
+def network_problem(text: str) -> bool:
+    t = (text or "").lower()
+    return any(sign in t for sign in NETWORK_SIGNS)
 
 
 def check_url(url: str) -> str:
@@ -46,9 +65,41 @@ def name_for(url: str, name: Optional[str] = None) -> str:
     return n
 
 
+CLONE_ATTEMPTS = 4
+CLONE_WAITS_S = (5, 15, 45)            # between attempts, growing: a tunnel, a dead spot
+
+
+def clone_with_retries(url: str, dest: Path, run: Callable = subprocess.run, sleep: Callable = None) -> None:
+    """`git clone` that survives a shaky connection (owner 2026-12-12: on a train it failed once with exit 128 and
+    the dashboard showed only that). A network failure is tried again after a growing pause; after an HTTP/2 error
+    git is asked for HTTP/1.1. Any other failure stops at once. A half-made folder this call created is removed
+    before the next attempt; a folder that was there before is never touched. The error carries git's own words."""
+    import time
+    sleep = sleep or time.sleep
+    dest = Path(dest)
+    existed = dest.exists()
+    http1, last = False, ""
+    for attempt in range(1, CLONE_ATTEMPTS + 1):
+        # `--` ends options: the URL can't be read as one; no submodules, shallow
+        cmd = ["git"] + (["-c", "http.version=HTTP/1.1"] if http1 else []) + \
+            ["clone", "--depth", "1", "--", url, str(dest)]
+        r = run(cmd, capture_output=True, text=True)
+        if r.returncode == 0:
+            return
+        last = "\n".join(line for line in (r.stderr or "").strip().splitlines()[-3:]) or f"git ended with {r.returncode}"
+        if not existed and dest.exists():
+            shutil.rmtree(dest, ignore_errors=True)
+        if not network_problem(last):
+            raise PluginError(f"git clone failed: {last}")
+        http1 = http1 or "http2" in last.lower()
+        if attempt < CLONE_ATTEMPTS:
+            sleep(CLONE_WAITS_S[min(attempt - 1, len(CLONE_WAITS_S) - 1)])
+    raise PluginError(f"git clone failed after {CLONE_ATTEMPTS} attempts, the connection looks broken: {last}",
+                      network=True)
+
+
 def _git_clone(url: str, dest: Path) -> None:
-    # `--` ends options: the URL can't be read as one; no submodules, shallow
-    subprocess.run(["git", "clone", "--depth", "1", "--", url, str(dest)], check=True)
+    clone_with_retries(url, dest)
 
 
 # a clone whose setup.sh hasn't run through yet carries this file; such a plugin is listed as "not set up", not as

@@ -152,6 +152,13 @@ OFFICIAL: Tuple[PluginSource, ...] = (
                  0.1, "AGPL-3.0", manifest_id="brain", official=True,
                  here={"apple": "On this Mac: yes (not tried on a Mac yet).",
                        "nvidia": "Here: yes (no graphics card needed).", "cpu": "Without a graphics card: yes."}),
+    # owner 2026-12-12: a CPU way to read scans and photos of pages, for machines without a GPU (RapidOCR, Apache-2.0)
+    PluginSource("ai-serve-ocr", "Text recognition (OCR)", _gh("ai-serve-ocr"), ("ocr",),
+                 "Reads the text in scans and photos of pages on the processor, about half a second per page -- no "
+                 "graphics card needed. ai-serve uses it for plain text when there is no graphics card.",
+                 0.4, "AGPL-3.0", manifest_id="ocr", official=True,
+                 here={"apple": "On this Mac: yes (not tried on a Mac yet).",
+                       "nvidia": "Here: yes (on the processor).", "cpu": "Without a graphics card: yes."}),
     PluginSource("ai-serve-maps", "Maps", _gh("ai-serve-maps"), ("tools",),
                  "Lets the assistant and other agents find places, measure distances, plan routes by car, bike or on "
                  "foot and draw map pictures, from OpenStreetMap. Each call asks you first until you let it run on its "

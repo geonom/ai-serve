@@ -11,7 +11,7 @@ LINUX_CPU = o.Machine("Linux", "x86_64")
 def test_the_basic_offers():
     ids = [x.id for x in o.offers(LINUX_NV)]
     assert ids == ["llm-gemma-12b", "llm-gemma-e4b", "llm-gemma-e2b", "tts-chatterbox", "tts-piper", "stt-whisper",
-                   "image-iris", "image-comfyui", "vision-faces"]
+                   "ocr-text", "image-iris", "image-comfyui", "vision-faces"]
 
 
 def test_gemma_pairs_its_vision_module_by_name():
@@ -116,7 +116,8 @@ def test_image_editing_follows_the_card():
 
 def test_smaller_machines():
     assert {"tts-chatterbox", "stt-whisper", "image-comfyui"} <= set(_yes(SMALL_NV))
-    assert _yes(CPU) == ["llm-gemma-e2b", "tts-piper", "stt-whisper"]       # Chatterbox and images: too slow on a CPU
+    # Chatterbox and images: too slow on a CPU; text recognition since 2026-12-12
+    assert _yes(CPU) == ["llm-gemma-e2b", "tts-piper", "stt-whisper", "ocr-text"]
     assert "CPU" in _why(CPU, "tts-chatterbox") and "CPU" in _why(CPU, "tts-piper")
     assert "tts-piper" in _yes(TINY_NV) and "tts-chatterbox" not in _yes(TINY_NV)
     assert "tts-piper" not in _yes(BIG_NV) and "tts-piper" not in _yes(MAC24)       # Chatterbox there; Piper any time later
@@ -207,3 +208,45 @@ def test_mote_size_follows_the_pack_this_mac_gets():
     size = lambda m: {x.id: x for x in o.offers(m)}["mote-qwen4"].size_gb
     assert size(MAC24) == 23.3 and size(MAC16) == 22.2                # UD-IQ1_M / UD-IQ1_S + the vision tower
     assert "UD-IQ1_M" in {x.id: x for x in o.offers(MAC24)}["mote-qwen4"].what
+
+
+# --- the CPU-only profile (owner 2026-12-12: a minimal set for machines without a graphics card) ----------------------
+
+CPU_SET = ["llm-gemma-e2b", "tts-piper", "stt-whisper", "ocr-text"]
+
+
+def _profile_yes(m):
+    return [oid for oid, yes, _ in o.cpu_profile(m) if yes]
+
+
+def test_text_recognition_is_suggested_without_a_gpu_only():
+    assert "ocr-text" in _yes(CPU) and "ocr-text" not in _yes(BIG_NV) and "ocr-text" not in _yes(MAC24)
+    ocr = {x.id: x for x in o.offers(CPU)}["ocr-text"]
+    assert ocr.git == "https://github.com/geonom/ai-serve-ocr" and ocr.plugin == "ai-serve-ocr" and ocr.size_gb < 1
+
+
+@pytest.mark.parametrize("m", [BIG_NV, SMALL_NV, CPU, MAC24, MAC8, LINUX_CPU, MAC])
+def test_the_cpu_profile_is_the_same_small_set_on_every_machine(m):
+    rows = o.cpu_profile(m)
+    assert [r[0] for r in rows] == [x.id for x in o.offers(m)] and all(why for _, _, why in rows)
+    assert _profile_yes(m) == CPU_SET
+    o.validate_choice(_profile_yes(m), m)
+
+
+def test_the_cpu_profile_says_why_the_rest_is_left_out():
+    why = {oid: w for oid, _, w in o.cpu_profile(BIG_NV)}
+    assert "graphics card" in why["image-comfyui"] and "graphics card" in why["tts-chatterbox"]
+    assert "medium" in {oid: w for oid, _, w in o.cpu_profile(CPU)}["stt-whisper"]   # stt-serve's choice without a GPU
+
+
+def test_the_cpu_profile_still_minds_the_disk():
+    tight = o.Machine("Linux", "x86_64", ram_mb=8192, disk_free_gb=16)          # 6 GB after the reserve
+    yes = _profile_yes(tight)
+    assert yes[0] == "llm-gemma-e2b" and sum({x.id: x.size_gb for x in o.offers(tight)}[i] for i in yes) <= 6
+    assert "not enough disk space" in {oid: w for oid, _, w in o.cpu_profile(tight)}["ocr-text"]
+
+
+def test_profiles_by_name():
+    assert o.profile("cpu", CPU) == CPU_SET and o.profile("recommended", BIG_NV) == _yes(BIG_NV)
+    with pytest.raises(ValueError, match="cpu, recommended"):
+        o.profile("gpu", CPU)

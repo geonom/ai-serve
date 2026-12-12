@@ -153,6 +153,13 @@ def offers(m: Machine) -> List[Offer]:
                    + ("; without a token: MOSS-Transcribe or Nemotron from Downloads" if m.nvidia else ""),
               size_gb=stt_size, license="BSD-2 / MIT", plugin="ai-serve-stt", git="https://github.com/geonom/ai-serve-stt",
               setup=("setup.sh", "--download")),
+        # text in scans and photos of pages on the CPU (owner 2026-12-12: minimal CPU ways); /api/ocr takes it for plain
+        # text when there is no GPU
+        Offer(id="ocr-text", label="Text recognition in scans (OCR)",
+              what="Reads the text in scans and photos of pages on the CPU, about half a second per page (RapidOCR); "
+                   "a separate plugin from github.com/geonom/ai-serve-ocr",
+              size_gb=0.4, license="AGPL-3.0 (plugin) / Apache-2.0 (RapidOCR, models)",
+              plugin="ai-serve-ocr", git="https://github.com/geonom/ai-serve-ocr", setup=("setup.sh",)),
         Offer(id="image-iris", label="Images from text (Iris-3B Turbo)",
               what="Images from descriptions in ~5-15 s; English lettering in images comes out clean, German does not",
               size_gb=5.5, license="Apache-2.0", plugin="ai-serve-sd", git="https://github.com/geonom/ai-serve-sd", setup=("setup.sh", "--models")),
@@ -228,6 +235,8 @@ def recommend(m: Machine) -> List[Tuple[str, bool, str]]:
         want["tts-piper"] = (False, "Chatterbox is suggested here (cloned voices); Piper can be added any time")
     want["stt-whisper"] = (True, "runs on the GPU" if m.nvidia else
                            "on a Mac through MLX" if m.apple_silicon else "Whisper medium also runs on the CPU, slower")
+    want["ocr-text"] = ((True, "no GPU: reads scans on the CPU, the document model would be slow here") if cpu_only
+                        else (False, "the document model reads pages on the GPU; add this for plain text any time"))
     want["vision-faces"] = (False, "only needed for face and object analysis -- add it any time")
     want["mote-qwen4"] = (False, "mote calls itself an experiment -- tick it to try it")
     if m.nvidia and known and gpu >= 12:
@@ -255,7 +264,7 @@ def recommend(m: Machine) -> List[Tuple[str, bool, str]]:
             llm = sizes_llm[sizes_llm.index(llm) + 1]
             why_llm = f"the smaller one: only {m.disk_free_gb:.0f} GB free on the disk"
     used += sizes[llm]
-    for oid in ("stt-whisper", "tts-chatterbox", "tts-piper", "image-comfyui", "image-iris"):
+    for oid in ("stt-whisper", "tts-chatterbox", "tts-piper", "ocr-text", "image-comfyui", "image-iris"):
         yes, why = want[oid]
         if oid == "image-iris" and yes and want["image-comfyui"][0]:
             want[oid] = (False, "Z-Image in ComfyUI (image editing) already makes images from text")
@@ -273,6 +282,59 @@ def recommend(m: Machine) -> List[Tuple[str, bool, str]]:
         else:
             rows.append((o.id, *want[o.id]))
     return rows
+
+
+CPU_SET = ("llm-gemma-e2b", "stt-whisper", "tts-piper", "ocr-text")      # in the order the disk is shared out
+_NOT_IN_CPU_SET = {
+    "tts-chatterbox": "needs a graphics card or a Mac to be quick -- not in the CPU-only set",
+    "image-comfyui": "needs a graphics card -- not in the CPU-only set",
+    "image-iris": "needs a graphics card to be quick -- not in the CPU-only set",
+    "vision-faces": "not in the minimal set -- add it any time",
+    "mote-qwen4": "uses the Mac's graphics -- not in the CPU-only set",
+}
+
+
+def cpu_profile(m: Machine) -> List[Tuple[str, bool, str]]:
+    """(offer id, in it?, why) for the CPU-only profile (owner 2026-12-12): the smallest set that runs well without a
+    graphics card -- Gemma 4 E2B, Piper, Whisper, text recognition -- the same on every machine, cut to the free
+    disk like recommend(). Speeds measured 2026-12-12 on a 6-core Ryzen 5 5600X."""
+    sizes = {o.id: o.size_gb for o in offers(m)}
+    why = {"llm-gemma-e2b": "the smallest language model: answers ~26 tokens per second on a 6-core CPU",
+           "tts-piper": "speech output on the CPU, about half a second per sentence",
+           "stt-whisper": ("transcription through MLX" if m.apple_silicon else
+                           "transcription on the GPU here" if m.nvidia else
+                           "transcription with Whisper medium on the CPU, ~3x faster than real time"),
+           "ocr-text": "reads scans on the CPU, about half a second per page"}
+    budget = m.disk_free_gb - DISK_RESERVE_GB if m.disk_free_gb else None
+    used, keep = 0.0, {}
+    for oid in CPU_SET:
+        if budget is not None and used + sizes[oid] > budget and oid != CPU_SET[0]:
+            keep[oid] = (False, f"not enough disk space: {m.disk_free_gb:.0f} GB free, ~{sizes[oid]} GB needed "
+                                f"after the rest (and {DISK_RESERVE_GB} GB kept free)")
+            continue
+        used += sizes[oid]
+        keep[oid] = (True, why[oid])
+    rows = []
+    for o in offers(m):
+        if o.id in keep:
+            rows.append((o.id, *keep[o.id]))
+        elif o.id.startswith("llm-"):
+            rows.append((o.id, False, "larger -- on the CPU the smallest one answers fastest"))
+        else:
+            rows.append((o.id, False, _NOT_IN_CPU_SET.get(o.id, "not in the CPU-only set")))
+    return rows
+
+
+PROFILES = ("cpu", "recommended")
+
+
+def profile(name: str, m: Machine) -> List[str]:
+    """The offer ids of a named profile, in offer order."""
+    if name == "cpu":
+        return [oid for oid, yes, _ in cpu_profile(m) if yes]
+    if name == "recommended":
+        return [oid for oid, yes, _ in recommend(m) if yes]
+    raise ValueError(f"profile: {', '.join(PROFILES)}")
 
 
 def validate_choice(chosen: List[str], m: Machine) -> List[str]:

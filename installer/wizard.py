@@ -114,12 +114,15 @@ class Wizard:
     def state(self) -> dict:
         m = self.machine
         rec = {oid: (yes, why) for oid, yes, why in O.recommend(m)}
+        cpu = {oid: (yes, why) for oid, yes, why in O.cpu_profile(m)}
         rows = []
         for o in O.offers(m):
             ok, reason = W.available(o, m)
             yes, why = rec[o.id]
+            in_cpu, cpu_why = cpu[o.id]
             rows.append({"id": o.id, "label": o.label, "what": o.what, "size_gb": o.size_gb, "license": o.license,
-                         "suggested": yes and ok, "why": why if ok else reason, "available": ok})
+                         "suggested": yes and ok, "why": why if ok else reason, "available": ok,
+                         "cpu": in_cpu and ok, "cpu_why": cpu_why if ok else reason})
         return {"machine": O.describe(m), "disk_free_gb": round(m.disk_free_gb, 1),
                 "reserve_gb": O.DISK_RESERVE_GB, "offers": rows, "groups": O.exclusive_groups(),
                 "job": {"state": self.job.state, "error": self.job.error, **self.report.snapshot()},

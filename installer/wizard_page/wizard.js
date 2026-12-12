@@ -51,6 +51,29 @@ const DE = {
   'Editing by instruction, style transfer (Qwen-Image-Edit 2511), FLUX.2 [klein] 4B, Z-Image Turbo; MOSS-Image (text in images, positions) as a later download':
     'Bearbeiten nach Anweisung, Stil übertragen (Qwen-Image-Edit 2511), FLUX.2 [klein] 4B, Z-Image Turbo; MOSS-Image (Text im Bild, Positionen) als späterer Download',
   'Faces and objects in photos (vision)': 'Gesichter und Gegenstände in Fotos (vision)',
+  'Text recognition in scans (OCR)': 'Texterkennung in Scans (OCR)',
+  'Reads the text in scans and photos of pages on the CPU, about half a second per page (RapidOCR); a separate plugin from github.com/geonom/ai-serve-ocr':
+    'Liest den Text in Scans und Fotos von Seiten auf dem Prozessor, etwa eine halbe Sekunde pro Seite (RapidOCR); ein eigenes Plugin von github.com/geonom/ai-serve-ocr',
+  'AGPL-3.0 (plugin) / Apache-2.0 (RapidOCR, models)': 'AGPL-3.0 (Plugin) / Apache-2.0 (RapidOCR, Modelle)',
+  'no GPU: reads scans on the CPU, the document model would be slow here': 'keine Grafikkarte: liest Scans auf dem Prozessor, das Dokumentmodell wäre hier langsam',
+  'the document model reads pages on the GPU; add this for plain text any time': 'das Dokumentmodell liest Seiten auf der Grafikkarte; für reinen Text jederzeit dazunehmen',
+  'Suggested for this computer': 'Vorschlag für diesen Rechner',
+  'CPU only (minimal)': 'Nur CPU (minimal)',
+  'The smallest set that runs without a graphics card: a small language model, speech output, transcription and text recognition. Images and cloned voices need a graphics card.':
+    'Die kleinste Auswahl, die ohne Grafikkarte läuft: ein kleines Sprachmodell, Vorlesen, Abschreiben und Texterkennung. Bilder und geklonte Stimmen brauchen eine Grafikkarte.',
+  'the smallest language model: answers ~26 tokens per second on a 6-core CPU': 'das kleinste Sprachmodell: antwortet auf einem 6-Kern-Prozessor mit etwa 26 Tokens pro Sekunde',
+  'speech output on the CPU, about half a second per sentence': 'Vorlesen auf dem Prozessor, etwa eine halbe Sekunde pro Satz',
+  'transcription through MLX': 'Abschreiben über MLX',
+  'transcription on the GPU here': 'Abschreiben hier auf der Grafikkarte',
+  'transcription with Whisper medium on the CPU, ~3x faster than real time': 'Abschreiben mit Whisper medium auf dem Prozessor, etwa 3-mal schneller als Echtzeit',
+  'reads scans on the CPU, about half a second per page': 'liest Scans auf dem Prozessor, etwa eine halbe Sekunde pro Seite',
+  'larger -- on the CPU the smallest one answers fastest': 'größer – auf dem Prozessor antwortet das kleinste am schnellsten',
+  'needs a graphics card or a Mac to be quick -- not in the CPU-only set': 'braucht eine Grafikkarte oder einen Mac, um schnell zu sein – nicht in der Nur-CPU-Auswahl',
+  'needs a graphics card -- not in the CPU-only set': 'braucht eine Grafikkarte – nicht in der Nur-CPU-Auswahl',
+  'needs a graphics card to be quick -- not in the CPU-only set': 'braucht eine Grafikkarte, um schnell zu sein – nicht in der Nur-CPU-Auswahl',
+  'not in the minimal set -- add it any time': 'nicht in der minimalen Auswahl – jederzeit dazunehmen',
+  'uses the Mac\'s graphics -- not in the CPU-only set': 'nutzt die Grafik des Macs – nicht in der Nur-CPU-Auswahl',
+  'not in the CPU-only set': 'nicht in der Nur-CPU-Auswahl',
   'Finds faces (YuNet) and tells them apart (AuraFace), finds objects -- /v1/vision/analyze':
     'Findet Gesichter (YuNet) und unterscheidet sie (AuraFace), findet Gegenstände – /v1/vision/analyze',
   'only needed for face and object analysis -- add it any time':
@@ -160,6 +183,8 @@ async function api(path, body) {
 }
 
 let state = null;
+// owner 2026-12-12: the CPU-only profile -- the same small set on every machine, chosen with one click
+let profile = 'recommended';
 let built = false;
 let ended = false;
 let autoOpened = false;
@@ -179,6 +204,16 @@ function llmOffers() {
   return state.offers.filter((o) => group.includes(o.id));
 }
 
+const pick = (o) => (profile === 'cpu' ? o.cpu : o.suggested);
+const reason = (o) => (profile === 'cpu' ? o.cpu_why : o.why);
+
+function useProfile(name) {
+  profile = name;
+  for (const p of ['recommended', 'cpu']) $('profile-' + p).classList.toggle('on', p === name);
+  $('profile-note').hidden = name !== 'cpu';
+  buildChoice();
+}
+
 function buildChoice() {
   const sel = $('llm');
   sel.replaceChildren();
@@ -187,7 +222,7 @@ function buildChoice() {
     opt.value = o.id;
     opt.textContent = `${o.label.replace(/^Language model /, '').replace(/ \(.*\)$/, '')} · ${gb(o.size_gb)} GB`;
     opt.disabled = !o.available;
-    opt.selected = o.suggested;
+    opt.selected = pick(o);
     sel.append(opt);
   }
   const none = document.createElement('option');
@@ -204,7 +239,7 @@ function buildChoice() {
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.value = o.id;
-    box.checked = o.suggested;
+    box.checked = pick(o);
     box.disabled = !o.available;
     box.addEventListener('change', showTotal);
     const name = document.createElement('span');
@@ -218,7 +253,7 @@ function buildChoice() {
     what.textContent = tx(o.what);
     const why = document.createElement('p');
     why.className = 'sub';
-    why.textContent = `${o.suggested ? '→ ' : ''}${tx(o.why)} · ${tx('licence {l}', { l: (lang === 'de' && DE[o.license]) || o.license })}`;
+    why.textContent = `${pick(o) ? '→ ' : ''}${tx(reason(o))} · ${tx('licence {l}', { l: (lang === 'de' && DE[o.license]) || o.license })}`;
     li.append(label, what, why);
     ul.append(li);
   }
@@ -234,7 +269,7 @@ function chosen() {
 
 function showTotal() {
   const llm = state.offers.find((o) => o.id === $('llm').value);
-  $('llm-why').textContent = llm ? tx(llm.why) : '';
+  $('llm-why').textContent = llm ? tx(reason(llm)) : '';
   const ids = chosen();
   const total = state.offers.filter((o) => ids.includes(o.id)).reduce((s, o) => s + o.size_gb, 0);
   if (!ids.length) {
@@ -334,7 +369,12 @@ function render() {
   if (!state) return;
   $('machine').textContent = tx('This computer: {m}', { m: tx(state.machine) });
   const j = state.job.state;
-  if (!built) { buildChoice(); built = true; }
+  if (!built) {
+    $('profile-recommended').onclick = () => useProfile('recommended');
+    $('profile-cpu').onclick = () => useProfile('cpu');
+    buildChoice();
+    built = true;
+  }
   if (j === 'running') showingChoice = false;
   $('choose').hidden = !(showingChoice && (j === 'idle' || j === 'failed'));
   $('work').hidden = !$('choose').hidden || j === 'done';

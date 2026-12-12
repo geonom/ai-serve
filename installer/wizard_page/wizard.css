@@ -65,3 +65,6 @@ details { margin-top: 1.5rem; }
 summary { color: var(--muted); cursor: pointer; }
 pre#log { white-space: pre-wrap; word-break: break-word; font-size: .8rem; max-height: 22rem; overflow: auto;
           background: var(--track); padding: .7rem; border-radius: 6px; }
+button.profile { font: inherit; background: none; border: 1px solid var(--line); color: inherit; border-radius: 6px;
+  padding: .3rem .7rem; cursor: pointer; }
+button.profile.on { border-color: var(--accent); font-weight: 600; }

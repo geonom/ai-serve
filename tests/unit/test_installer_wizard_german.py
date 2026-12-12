@@ -35,7 +35,7 @@ def test_every_offer_text_has_its_german():
             texts += [o.label, o.what]
             if "(" in o.license:                        # words in a licence ("(models)"), not only its names
                 texts.append(o.license)
-        texts += [why for _, _, why in O.recommend(m)]
+        texts += [why for _, _, why in O.recommend(m)] + [why for _, _, why in O.cpu_profile(m)]
         for t in texts:
             if t and t not in keys and not any(p.search(t) for p in pats):
                 missing.add(t)

@@ -53,6 +53,12 @@ It looks at the GPU memory (on a Mac: the part of the RAM the GPU may use), the 
 suggests what fits; the suggestions are the defaults when it asks. `./ai-serve offers` shows them with the reasons,
 `./install.sh --recommended --yes` takes them without asking.
 
+**Without a graphics card** (or to keep it small): `./ai-serve setup --profile cpu --yes`, or *CPU only (minimal)*
+on the setup page, picks the same small set on every machine – Gemma 4 E2B, Piper, Whisper and text recognition
+(ai-serve-ocr). Measured on a 6-core Ryzen 5 5600X without its GPU: E2B answers ~26 tokens per second, Piper speaks
+a sentence in about half a second, Whisper medium transcribes ~3x faster than real time, text recognition reads a
+page in about half a second. Images, image editing and cloned voices need a graphics card (or a Mac).
+
 Every plugin offer is cloned from its own repository (`github.com/geonom/ai-serve-<kind>`). llama.cpp, Gemma, Iris,
 the ComfyUI models and the vision models are pinned and checked by sha256; Chatterbox and Whisper are fetched by
 their own libraries from Hugging Face (current version, not pinned). Sizes are estimates:

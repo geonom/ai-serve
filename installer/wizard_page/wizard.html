@@ -19,6 +19,11 @@
 
   <section id="choose" hidden>
     <p data-t="intro">Everything is optional and can be added later. The ticks are suggestions for this computer.</p>
+    <p class="row profiles">
+      <button type="button" id="profile-recommended" class="profile on" data-t="Suggested for this computer">Suggested for this computer</button>
+      <button type="button" id="profile-cpu" class="profile" data-t="CPU only (minimal)">CPU only (minimal)</button>
+    </p>
+    <p id="profile-note" class="muted why" hidden data-t="The smallest set that runs without a graphics card: a small language model, speech output, transcription and text recognition. Images and cloned voices need a graphics card.">The smallest set that runs without a graphics card: a small language model, speech output, transcription and text recognition. Images and cloned voices need a graphics card.</p>
     <p class="row">
       <span data-t="Language model:">Language model:</span>
       <select id="llm"></select>

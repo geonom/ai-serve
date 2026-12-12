@@ -3,6 +3,7 @@
     ./ai-serve setup                      llama.cpp for this machine + the basic services you choose (asks; the
                                           defaults follow the GPU, RAM and disk space found)
     ./ai-serve setup --recommended --yes  exactly what fits this machine, without asking
+    ./ai-serve setup --profile cpu --yes  the CPU-only set: Gemma 4 E2B, Piper, Whisper, text recognition
     ./ai-serve setup --offers llm-gemma-e2b,image-iris --yes
     ./ai-serve offers                     what setup can install, with sizes and what is suggested here
     ./ai-serve plugin add <git-url> [--name N]   another app or plugin from a git repository
@@ -291,7 +292,13 @@ def offer_ids(arg: Optional[str]) -> Optional[List[str]]:
     return [x.strip() for x in arg.split(",") if x.strip()]
 
 
-def setup(chosen: Optional[List[str]], yes: bool, skip_llamacpp: bool, recommended: bool = False) -> None:
+def setup(chosen: Optional[List[str]], yes: bool, skip_llamacpp: bool, recommended: bool = False,
+          profile: Optional[str] = None) -> None:
+    if profile:
+        if chosen is not None or recommended:
+            raise ValueError("give one of --offers, --recommended or --profile")
+        recommended = False
+        chosen = O.profile(profile, machine())
     if chosen is None and not recommended and not sys.stdin.isatty():
         # nobody to ask: the questions would take their defaults -- gigabytes nobody chose (2026-12-06)
         raise SystemExit("No terminal to ask in: say what to set up with --offers a,b (--offers \"\" for nothing "
@@ -444,6 +451,8 @@ def main(argv=None) -> int:
     s = sub.add_parser("setup")
     s.add_argument("--offers", help="comma-separated offer ids (see `offers`); without: ask")
     s.add_argument("--recommended", action="store_true", help="the suggestions for this machine (see `offers`)")
+    s.add_argument("--profile", choices=O.PROFILES, help="a named set: cpu = the CPU-only set (Gemma 4 E2B, Piper, "
+                                                          "Whisper, text recognition); recommended = --recommended")
     s.add_argument("--yes", action="store_true")
     s.add_argument("--skip-llamacpp", action="store_true")
     sub.add_parser("offers")
@@ -478,7 +487,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     try:
         if a.cmd == "setup":
-            setup(offer_ids(a.offers), a.yes, a.skip_llamacpp, a.recommended)
+            setup(offer_ids(a.offers), a.yes, a.skip_llamacpp, a.recommended, a.profile)
         elif a.cmd == "offers":
             mach = machine()
             rec = {oid: (yes, why) for oid, yes, why in O.recommend(mach)}

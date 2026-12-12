@@ -76,7 +76,7 @@ const DE_PATTERNS = [
     (m, which, alt) => 'Schreibt Aufnahmen ab (WhisperX ' + (which.startsWith('medium') ? 'medium) – auf dem Prozessor' : 'large-v3-turbo)') +
       '; Sprecher zu trennen braucht für pyannote einen Hugging-Face-Schlüssel (HF_TOKEN, siehe docs/install.md)' +
       (alt ? '; ohne Schlüssel: MOSS-Transcribe oder Nemotron unter Downloads' : '')],
-  [/^A larger language model that also reads images, on the Mac's GPU through mote \(Zig \+ Metal\); this Mac gets ([\w-]+); a separate plugin from github\.com\/owner\/ai-serve-mote$/,
+  [/^A larger language model that also reads images, on the Mac's GPU through mote \(Zig \+ Metal\); this Mac gets ([\w-]+); a separate plugin from github\.com\/[\w-]+\/ai-serve-mote$/,
     'Ein größeres Sprachmodell, das auch Bilder liest, auf der Grafik des Macs über mote (Zig + Metal); dieser Mac bekommt $1; ein eigenes Plugin von github.com/geonom/ai-serve-mote'],
   [/^fits in ([\d.]+) GB on the GPU -- the most capable one here$/, 'passt in $1 GB der Grafikkarte – das fähigste hier'],
   [/^fits in ([\d.]+) GB on the GPU; the 12B needs ~12 GB$/, 'passt in $1 GB der Grafikkarte; das 12B braucht etwa 12 GB'],

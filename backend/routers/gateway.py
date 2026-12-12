@@ -116,6 +116,9 @@ class ChatCompletionChoice(BaseModel):
     index: int = 0
     message: ChatCompletionChoiceMessage
     finish_reason: str = "stop"
+    # OpenAI's choices[].logprobs as llama-server sends them when asked (2026-12-12: they were dropped, so a decision
+    # couldn't be read from an LLM's option letters through the gateway)
+    logprobs: Optional[Dict[str, Any]] = None
 
 
 class ChatCompletionUsage(BaseModel):
@@ -983,6 +986,8 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
                             tool_calls=message.get("tool_calls"),
                         ),
                         finish_reason=upstream_finish_reason,
+                        logprobs=data["choices"][0].get("logprobs")
+                        if isinstance(data["choices"][0].get("logprobs"), dict) else None,
                     )],
                     usage=ChatCompletionUsage(
                         prompt_tokens=prompt_tokens,

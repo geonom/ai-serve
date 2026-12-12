@@ -18,6 +18,7 @@ MODEL = "contract-model.gguf"
 class Upstream(BaseHTTPRequestHandler):
     status = 200
     timings = None
+    logprobs = None
 
     def log_message(self, *a):
         pass
@@ -49,7 +50,8 @@ class Upstream(BaseHTTPRequestHandler):
         if self.path == "/v1/chat/completions":
             return self._json({"id": "c1", "object": "chat.completion", "created": 1, "model": "m",
                                "choices": [{"index": 0, "finish_reason": "stop",
-                                            "message": {"role": "assistant", "content": "Hello"}}],
+                                            "message": {"role": "assistant", "content": "Hello"},
+                                            **({"logprobs": Upstream.logprobs} if Upstream.logprobs else {})}],
                                "usage": {"prompt_tokens": 3, "completion_tokens": 1, "total_tokens": 4},
                                **({"timings": Upstream.timings} if Upstream.timings is not None else {})})
         if self.path == "/v1/embeddings":
@@ -117,6 +119,20 @@ def test_llama_cpps_own_timings_are_passed_on_when_it_sends_them(gw):
     assert gw.post("/v1/chat/completions", json=CHAT).json()["timings"] == Upstream.timings
     Upstream.timings = "not an object"
     assert gw.post("/v1/chat/completions", json=CHAT).json().get("timings") is None
+
+
+def test_logprobs_asked_for_are_passed_on(gw):
+    """OpenAI's choices[].logprobs (2026-12-12: the gateway dropped them, so reading a decision from an LLM's option
+    letters -- "LLM-as-Jev" -- couldn't go through it). As llama-server sends them; absent when it sends none."""
+    assert "logprobs" not in gw.post("/v1/chat/completions", json=CHAT).json()["choices"][0] or \
+        gw.post("/v1/chat/completions", json=CHAT).json()["choices"][0]["logprobs"] is None
+    Upstream.logprobs = {"content": [{"token": "A", "logprob": -0.05,
+                                      "top_logprobs": [{"token": "A", "logprob": -0.05}, {"token": "B", "logprob": -3.1}]}]}
+    try:
+        got = gw.post("/v1/chat/completions", json={**CHAT, "logprobs": True, "top_logprobs": 2}).json()
+        assert got["choices"][0]["logprobs"] == Upstream.logprobs
+    finally:
+        Upstream.logprobs = None
 
 
 def test_chat_stream_is_server_sent_events_ending_with_done(gw):

@@ -104,3 +104,21 @@ def test_uploads_are_checked(world, data, files, why):
     body = {"label": "Meine Stimme", "consent": "true", **data}
     r = client.post("/v1/audio/voices", files=files or {"file": ("me.wav", clip(), "audio/wav")}, data=body)
     assert r.status_code == 400 and why in r.json()["detail"].lower()
+
+
+def test_the_clip_length_is_read_without_ffprobe(world, monkeypatch):
+    # the bundled ffmpeg (imageio-ffmpeg, for machines without one) comes without ffprobe: the length is read from
+    # the WAV ffmpeg wrote
+    import shutil
+    real = shutil.which
+    monkeypatch.setattr(shutil, "which", lambda name, *a, **k: None if name == "ffprobe" else real(name, *a, **k))
+    import subprocess
+    run = subprocess.run
+    def no_ffprobe(cmd, *a, **k):
+        assert cmd[0] != "ffprobe", "ffprobe was called"
+        return run(cmd, *a, **k)
+    monkeypatch.setattr(subprocess, "run", no_ffprobe)
+    assert upload("anna").status_code == 201
+    r = client.post("/v1/audio/voices", files={"file": ("me.wav", clip(1.0), "audio/wav")},
+                    data={"label": "kurz", "consent": "true"}, headers={"X-Test-Person": "anna"})
+    assert r.status_code == 400 and "3-30 seconds" in r.json()["detail"]

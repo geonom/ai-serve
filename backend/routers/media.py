@@ -866,16 +866,21 @@ def _decode_clip(raw: bytes) -> bytes:
         src, out = os.path.join(d, "in"), os.path.join(d, "out.wav")
         with open(src, "wb") as f:
             f.write(raw)
-        r = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", src, "-af",
-                            "loudnorm=I=-18:TP=-1.5:LRA=11", "-ar", "24000", "-ac", "1", out],
-                           capture_output=True, timeout=120)
+        try:
+            r = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", src, "-af",
+                                "loudnorm=I=-18:TP=-1.5:LRA=11", "-ar", "24000", "-ac", "1", out],
+                               capture_output=True, timeout=120)
+        except FileNotFoundError:
+            from backend.ffmpeg_tool import MISSING
+            raise HTTPException(status_code=503, detail=MISSING)
         if r.returncode != 0 or not os.path.isfile(out):
             raise HTTPException(status_code=400, detail="that file is not audio ffmpeg can read")
-        p = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out],
-                           capture_output=True, text=True, timeout=30)
+        # the length from the WAV ffmpeg wrote: the bundled ffmpeg (backend/ffmpeg_tool.py) comes without ffprobe
+        import wave
         try:
-            seconds = float(p.stdout.strip())
-        except ValueError:
+            with wave.open(out, "rb") as w:
+                seconds = w.getnframes() / float(w.getframerate())
+        except (wave.Error, EOFError, ZeroDivisionError):
             raise HTTPException(status_code=400, detail="that file is not audio ffmpeg can read")
         if not 3.0 <= seconds <= 30.0:
             raise HTTPException(status_code=400, detail=f"a voice clip must be 3-30 seconds (this one: {seconds:.1f} s)")

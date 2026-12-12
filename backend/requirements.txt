@@ -8,3 +8,4 @@ aiohttp
 jsonschema
 pymupdf
 PyJWT[crypto]>=2.10
+imageio-ffmpeg>=0.6,<0.7   # the ffmpeg program for machines without one (backend/ffmpeg_tool.py)

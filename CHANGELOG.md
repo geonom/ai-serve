@@ -3,7 +3,7 @@
 What changed between releases. What has actually been run on which machine is in
 [docs/status.md](docs/status.md); this list does not repeat it.
 
-## Unreleased
+## v0.4.0 (2026-12-13)
 
 ### Added
 

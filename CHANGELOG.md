@@ -3,6 +3,14 @@
 What changed between releases. What has actually been run on which machine is in
 [docs/status.md](docs/status.md); this list does not repeat it.
 
+## Unreleased
+
+### Changed
+
+- **"No room" from a model server is not retried at once:** a chat whose model server answers 507 (no memory or GPU
+  room -- ai-serve-splash says so when the Mac is short of memory) returns that answer instead of trying again three
+  times. Each try repeated a long start that failed the same way (test Mac: 35-50 s each).
+
 ## v0.4.0 (2026-12-13)
 
 ### Added

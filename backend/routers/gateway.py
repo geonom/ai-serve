@@ -328,6 +328,12 @@ def _validation_failure(err: Exception, attempts: int, seconds: float, finish_re
             f"Content was: {message.get('content', '')}")
 
 
+def _no_room(err: httpx.HTTPError) -> bool:
+    """507 from upstream: the model server has no room (memory, a GPU). Not retried at once -- a retry repeats a long
+    start that fails the same way (test Mac 2026-12-13: Splash short of memory, each try 35-50 s)."""
+    return isinstance(err, httpx.HTTPStatusError) and err.response.status_code == 507
+
+
 def _retry_note_after(err_detail: str, last_error: Optional[str]) -> Optional[str]:
     """What the retry after an upstream HTTP error tells the model: only llama.cpp's rejection of the model's own
     tool-call output is about its answer. A crash while starting, a 503 or a broken connection says nothing about it,
@@ -763,7 +769,7 @@ async def unified_chat_completion(req: UnifiedChatRequest, request: Request):
                     raise timed_out
                 err_detail = get_upstream_error_detail(http_err)
                 logger.error(f"HTTP error: {err_detail}")
-                if attempt < retries_left:
+                if attempt < retries_left and not _no_room(http_err):
                     last_error = _retry_note_after(err_detail, last_error)
                     continue
                 sc = http_err.response.status_code if isinstance(http_err, httpx.HTTPStatusError) else 502
@@ -1029,7 +1035,7 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
                             f"succeed on retry. Remove or fix that tool_call from the history. Upstream: {err_detail}"
                         ),
                     )
-                if attempt < retries_left:
+                if attempt < retries_left and not _no_room(http_err):
                     last_error = _retry_note_after(err_detail, last_error)
                     continue
                 sc = http_err.response.status_code if isinstance(http_err, httpx.HTTPStatusError) else 502

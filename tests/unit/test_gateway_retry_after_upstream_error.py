@@ -79,3 +79,14 @@ def test_a_rejected_tool_call_still_gets_its_note(client, path, body):
     assert r.status_code == 200, r.text
     assert len(SEEN) == 2
     assert SEEN[1]["messages"][:-1] == MSG and "exactly ONE tool per turn" in SEEN[1]["messages"][-1]["content"]
+
+
+@pytest.mark.parametrize("path,body", ROUTES, ids=["openai", "unified"])
+def test_no_room_is_not_retried(client, path, body):
+    # 507 = the model server has no room (ai-serve's own answer for it; a plugin like Splash sends it when memory is
+    # short). Trying again at once only repeats a long start (test Mac 2026-12-13: 4 starts of 35-50 s each, on top of
+    # the plugin's own tries); the caller decides when to try again.
+    FAILURES.append((507, "Splash couldn't start: not enough free memory"))
+    r = client.post(path, json=body)
+    assert r.status_code == 507 and "not enough free memory" in r.text
+    assert len(SEEN) == 1

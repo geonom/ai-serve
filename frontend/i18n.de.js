@@ -628,7 +628,7 @@ I18N.add({
     "Your data: also for agents through MCP": "Deine Daten: auch für Agenten über MCP",
     "Your data: not for agents through MCP": "Deine Daten: nicht für Agenten über MCP",
     "Notices": "Hinweise",
-    "What the menu bar icon may show as a system notification: something waiting for your yes, a job that has finished, a problem only you can fix.": "Was das Symbol in der Menüleiste als Systemmitteilung zeigen darf: etwas, das auf dein Ja wartet, eine fertige Aufgabe, ein Problem, das nur du beheben kannst.",
+    "What may show as a system notification: something waiting for your yes, a job that has finished, a problem only you can fix. On a Mac the menu bar icon shows them; on Linux <code>./ai-serve notify --autostart on</code> starts a small notifier with your desktop session. At most 3 in ten minutes and 10 an hour, several at once as one.": "Was als Systemmitteilung erscheinen darf: etwas, das auf dein Ja wartet, eine fertige Aufgabe, ein Problem, das nur du beheben kannst. Auf dem Mac zeigt sie das Symbol in der Menüleiste; unter Linux startet <code>./ai-serve notify --autostart on</code> einen kleinen Melder mit deiner Sitzung. Höchstens 3 in zehn Minuten und 10 pro Stunde, mehrere auf einmal als eine.",
     "Waits for you (a yes, a setup)": "Wartet auf dich (ein Ja, eine Einrichtung)",
     "Done: a job you started has finished": "Fertig: eine Aufgabe, die du gestartet hast, ist durch",
     "Problems only you can fix (once they happened again)": "Probleme, die nur du beheben kannst (sobald sie wieder auftreten)",

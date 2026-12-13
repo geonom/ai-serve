@@ -507,7 +507,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 guard let self = self else { return }
                 guard let got = parse(notices: v) else { self.notices = []; self.show(); return }
                 self.notices = got.1
-                for n in self.shown.fresh(got.0, got.1) { self.notifier.post(n) }
+                // several new at once: one notification saying how many (never a burst; backend/notice_rules.py collapse)
+                let fresh = self.shown.fresh(got.0, got.1)
+                if fresh.count == 1 {
+                    self.notifier.post(fresh[0])
+                } else if fresh.count > 1 {
+                    self.notifier.post(Notice(id: fresh.map { $0.id }.max() ?? 0, source: "ai-serve", kind: "needs_you",
+                                              text: t("\(fresh.count) new notices -- open ai-serve to see them",
+                                                      "\(fresh.count) neue Hinweise -- ai-serve öffnen, um sie zu sehen"),
+                                              notify: true, allowed: true))
+                }
                 self.show()
             }
         }

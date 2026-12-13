@@ -366,10 +366,14 @@ Notices* whether notices show at all, which kinds, and from which plugins.
   second time. `since`: when it came about (Unix time); without it, the time ai-serve first saw it (it asks only
   while the icon or the dashboard runs).
 - At most 5 notices per plugin. Each plugin pops up at most once a minute for `needs_you` and once in ten minutes for
-  `done` and `problem`; the rest is listed in the dashboard only.
+  `done` and `problem`, and all of them together at most 3 times in ten minutes and 10 times an hour; the rest is
+  listed in the dashboard (and the Mac icon's menu) only. A client shows several new ones at once as one notification.
 - **Notifications show on a locked screen:** name what waits, never its contents ("a mail waits for your yes", not
   its recipient or subject).
 - Only what needs the person: no "model loaded", no progress.
+
+Shown by the Mac app's menu bar icon, and on Linux by `./ai-serve notify` (`installer/notifier.py`: `notify-send`,
+else D-Bus through `gdbus`; `--autostart on` starts it with the desktop session, `--once` prints what waits).
 
 ai-serve itself adds tool calls waiting for a yes (`/v1/tools/confirmations`) and plugin setups waiting for the
 owner's go. `GET /api/notices` → `{"notices": [{"id", "source", "source_name", "kind", "key", "text", "count", "since",

@@ -12,7 +12,9 @@ What changed between releases. What has actually been run on which machine is in
   `problem`) -- and which of them may pop up as a system notification (at most one per plugin and minute or ten
   minutes, problems only once they happened again, texts without contents). *Access & API -> Notices* sets whether
   notices show at all, which kinds and from which plugins. The Mac menu bar icon counts and lists them and shows
-  the ones marked `notify` as system notifications.
+  the ones marked `notify` as system notifications; on Linux `./ai-serve notify` does it (`--autostart on` with the
+  desktop session). Never more than 3 pop-ups in ten minutes and 10 an hour for all plugins together; several new
+  ones at once come as one notification.
 - **Language models on a Mac through Splash:** the plugin [ai-serve-splash](https://github.com/geonom/ai-serve-splash)
   serves the models [Splash](https://github.com/incoai/splash) suggests for the Mac's memory (Qwen4-35B-A3B and
   others; M3 or newer, macOS 26.4 or later), one at a time, started when asked for; installable in *Apps & Services ->

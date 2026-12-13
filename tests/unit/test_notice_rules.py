@@ -167,3 +167,23 @@ def test_since_is_when_it_came_about_never_in_the_future():
     assert c.since == 42.0
     [j] = N.from_install_jobs([{"id": "j", "folder": "f", "state": "awaiting_confirmation", "created": 7.0}])
     assert j.since == 7.0
+
+
+def test_all_sources_together_pop_up_at_most_three_in_ten_minutes_and_ten_an_hour():
+    b = N.Board()
+    b.update([cand(f"k{i}", source=f"s{i}") for i in range(6)], now=0)
+    assert sum(n["notify"] for n in b.notices()) == 3                     # the other three are listed, quiet
+    popped = 3
+    keys = [f"k{i}" for i in range(6)]
+    for minute in range(1, 61):
+        keys.append(f"m{minute}")
+        b.update([cand(k, source=k) for k in keys], now=minute * 60)
+        popped = sum(1 for n in b.notices() if n["notify"])
+    assert popped <= 10
+
+
+def test_a_client_never_shows_a_burst():
+    assert N.collapse([]) == []
+    assert N.collapse([{"source_name": "Mail", "text": "A mail waits"}]) == [{"title": "Mail", "text": "A mail waits"}]
+    [one] = N.collapse([{"text": "a"}, {"text": "b"}, {"text": "c"}])
+    assert "3 new notices" in one["text"]

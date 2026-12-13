@@ -14,6 +14,7 @@
     ./ai-serve start [-d [--open]]        the gateway (http://localhost:8030); -d: in the background, --open: then the dashboard
     ./ai-serve stop [--all]               stop it (--all: also the apps it started and every loaded model)
     ./ai-serve restart | status
+    ./ai-serve notify [--once | --autostart on|off]   notices as desktop notifications (Linux; installer/notifier.py)
 """
 from __future__ import annotations
 
@@ -484,6 +485,10 @@ def main(argv=None) -> int:
     sp.add_argument("--all", action="store_true", help="also stop the apps it started and unload every model")
     sub.add_parser("restart")
     sub.add_parser("status")
+    nt = sub.add_parser("notify", help="show ai-serve's notices as desktop notifications (Linux; the Mac app's icon "
+                                       "does it there)")
+    nt.add_argument("--once", action="store_true", help="print what waits now and end")
+    nt.add_argument("--autostart", choices=("on", "off"), help="start it with your desktop session (or not)")
     a = ap.parse_args(argv)
     try:
         if a.cmd == "setup":
@@ -515,6 +520,9 @@ def main(argv=None) -> int:
             return restart()
         elif a.cmd == "status":
             return status()
+        elif a.cmd == "notify":
+            from installer import notifier
+            return notifier.main(HERE, gateway_port(), a.once, a.autostart)
     except (P.PluginError, ValueError) as e:
         print(f"ai-serve: {e}", file=sys.stderr)
         return 2

@@ -7,6 +7,10 @@ What changed between releases. What has actually been run on which machine is in
 
 ### Added
 
+- **Language models on a Mac through Splash:** the plugin [ai-serve-splash](https://github.com/geonom/ai-serve-splash)
+  serves the models [Splash](https://github.com/incoai/splash) suggests for the Mac's memory (Qwen4-35B-A3B and
+  others; M3 or newer, macOS 26.4 or later), one at a time, started when asked for; installable in *Apps & Services ->
+  Plugins*.
 - **Tools for agents (tool hub):** `GET /v1/tools`, `POST /v1/tools/call` and an MCP endpoint `/v1/tools/mcp` gather
   the tools of `tools` plugins. Every tool is off until you switch it on (*Access & API → Tools for agents*); tools
   that reach the internet or run code ask you first (`202` + a confirmation you answer in the dashboard), and one

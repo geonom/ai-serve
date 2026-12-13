@@ -14,7 +14,7 @@ from backend.plugins import sources as S
 OFFICIAL_IDS = {"ai-serve-tts", "ai-serve-stt", "ai-serve-image", "ai-serve-sd", "ai-serve-vision", "ai-serve-piper",
                 "ai-serve-strata", "ai-serve-benchmark", "ai-serve-web", "ai-serve-code", "ai-serve-mail",
                 "ai-serve-searxng", "ai-serve-mote", "ai-serve-assistant", "ai-serve-folders", "ai-serve-maps", "ai-serve-nextcloud",
-                "ai-serve-libreoffice", "ai-serve-brain", "ai-serve-ocr"}
+                "ai-serve-libreoffice", "ai-serve-brain", "ai-serve-ocr", "ai-serve-splash"}
 
 
 def test_the_official_list():
@@ -25,7 +25,7 @@ def test_the_official_list():
     assert all(s.official and s.repo.startswith("https://github.com/geonom/ai-serve-") for s in srcs)
     assert by["ai-serve-image"].manifest_id == "comfyui" and set(by["ai-serve-image"].capabilities) >= {"image", "video", "audio"}
     # every official plugin has its repository (2026-12-03; search, searxng, code, mail since 2026-12-11; brain, ocr
-    # 2026-12-12)
+    # 2026-12-12; splash 2026-12-13)
     assert all(s.published for s in srcs)
     assert by["ai-serve-vision"].capabilities == ("vision",)
 
@@ -192,6 +192,14 @@ def test_the_second_brain_is_listed():
     srcs, _ = S.load(None)
     b = S.find(srcs, "ai-serve-brain")
     assert b.capabilities == ("tools",) and b.manifest_id == "brain" and not b.platforms
+
+
+def test_splash_is_for_macs():
+    # owner 2026-12-13: language models on a Mac (M3+, macOS 26.4+) through Splash
+    srcs, _ = S.load(None)
+    m = S.find(srcs, "ai-serve-splash")
+    assert m.platforms == ("darwin",) and m.capabilities == ("llm",) and m.manifest_id == "splash"
+    assert S.state(m, set(), "darwin") == "missing" and S.state(m, set(), "linux") == "unsupported"
 
 
 def test_mote_is_for_macs():

@@ -193,6 +193,16 @@ OFFICIAL: Tuple[PluginSource, ...] = (
                  here={"apple": "On this Mac: yes, with macOS 26 or later (not tried on a Mac by us yet).",
                        "nvidia": "Only on a Mac with Apple Silicon.", "cpu": "Only on a Mac with Apple Silicon."},
                  model_licenses="Qwen4: Apache-2.0; mote: MIT."),
+    # owner 2026-12-13: language models on a Mac through Splash (github.com/incoai/splash, Apple Silicon M3+, macOS
+    # 26.4+, Apache-2.0); its setup lists the models Splash itself suggests for the Mac's memory and downloads none
+    PluginSource("ai-serve-splash", "Language models on the Mac (Splash)", _gh("ai-serve-splash"), ("llm",),
+                 "Language models such as Qwen4-35B-A3B on a Mac's graphics chip through Splash, an engine made for "
+                 "Apple Silicon. One model at a time, started when asked for. Experimental.",
+                 0.1, "AGPL-3.0", platforms=("darwin",), manifest_id="splash", official=True,
+                 here={"apple": "On this Mac: with an M3 or newer and macOS 26.4 or later (tried on an M5 Pro with 24 "
+                                "GB). A model downloads on its first use, 14 to 37 GB.",
+                       "nvidia": "Only on a Mac with Apple Silicon.", "cpu": "Only on a Mac with Apple Silicon."},
+                 model_licenses="Splash: Apache-2.0; Qwen models: Apache-2.0."),
     # an app, not a capability (owner 2026-12-08): its results pages; it measures the models through /v1
     PluginSource("ai-serve-benchmark", "Benchmark", _gh("ai-serve-benchmark"), (),
                  "Tests which of your language models can do which everyday task, how reliably and how fast. Early "

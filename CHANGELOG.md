@@ -3,6 +3,14 @@
 What changed between releases. What has actually been run on which machine is in
 [docs/status.md](docs/status.md); this list does not repeat it.
 
+## v0.4.1.1 (2026-12-13)
+
+### Fixed
+
+- **The setup page could leave its address behind:** stopped right after it had written its address file (a Mac
+  app's icon reads it to say "being set up"), the page ended without removing it. A test on GitHub's macOS runner
+  caught it now and then.
+
 ## v0.4.1 (2026-12-13)
 
 ### Added

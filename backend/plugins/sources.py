@@ -128,8 +128,10 @@ OFFICIAL: Tuple[PluginSource, ...] = (
                  "Lets the assistant and other agents run Python code and its tests in a sandbox -- no network, no "
                  "access to your files, time and memory limits. Each run asks you first until you let it run on its "
                  "own.",
-                 0.1, "AGPL-3.0", platforms=("linux",), manifest_id="code", official=True,
-                 here={"apple": "Not on a Mac yet.", "nvidia": "Here: yes (needs bubblewrap).",
+                 0.1, "AGPL-3.0", platforms=("linux", "darwin"), manifest_id="code", official=True,
+                 here={"apple": "On this Mac: yes, in macOS's own sandbox (sandbox-exec; its tests pass on GitHub's "
+                                "Mac, not yet tried on another).",
+                       "nvidia": "Here: yes (needs bubblewrap).",
                        "cpu": "Here: yes (needs bubblewrap)."}),
     PluginSource("ai-serve-mail", "Mail", _gh("ai-serve-mail"), ("tools",),
                  "Lets the assistant and other agents read, sort and write your mail (one account, IMAP/SMTP). Every "

@@ -216,3 +216,11 @@ def test_the_assistant_is_listed():
     srcs, _ = S.load(None)
     a = S.find(srcs, "ai-serve-assistant")
     assert a.capabilities == ("assistant",) and a.manifest_id == "assistant" and a.published
+
+
+def test_the_code_sandbox_runs_on_a_mac_too():
+    # owner 2026-12-13: sandbox-exec on macOS (ai-serve-code), its escape tests green on GitHub's macOS runner
+    srcs, _ = S.load(None)
+    m = S.find(srcs, "ai-serve-code")
+    assert set(m.platforms) == {"linux", "darwin"}
+    assert S.state(m, set(), "darwin") == "missing" and S.state(m, set(), "linux") == "missing"

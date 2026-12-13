@@ -644,5 +644,6 @@ I18N.add({
     "Waiting now": "Wartet gerade",
     "Nothing waits.": "Nichts wartet.",
     "doesn't pop up": "erscheint nicht als Mitteilung",
+    "On this Mac: yes, in macOS's own sandbox (sandbox-exec; its tests pass on GitHub's Mac, not yet tried on another).": "Auf diesem Mac: ja, in der Sandbox von macOS (sandbox-exec; seine Tests laufen auf GitHubs Mac durch, auf einem anderen noch nicht ausprobiert).",
 });
 I18N.apply(document.body);

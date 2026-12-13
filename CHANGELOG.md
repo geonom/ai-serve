@@ -3,7 +3,14 @@
 What changed between releases. What has actually been run on which machine is in
 [docs/status.md](docs/status.md); this list does not repeat it.
 
-## Unreleased
+## v0.4.1 (2026-12-13)
+
+### Added
+
+- **The code sandbox on a Mac:** [ai-serve-code](https://github.com/geonom/ai-serve-code) runs Python in macOS's own
+  sandbox (`sandbox-exec`) there -- no network, no reading of your files, writing only its work folder, time, process
+  and memory limits; installable under *Apps & Services -> Plugins* on a Mac too. Its escape tests pass on GitHub's
+  macOS runner; not yet tried on another Mac.
 
 ### Changed
 

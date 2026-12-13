@@ -11,9 +11,19 @@ Do NOT bump for UI-only, ComfyUI, documentation, or other changes that
 don't touch the llama.cpp/model-serving path.
 """
 
-BACKEND_VERSION = 33
+BACKEND_VERSION = 34
 
 VERSION_LOG = [
+    {
+        "version": 34,
+        "date": "2026-12-13",
+        "change": (
+            "Prompt states (option AI_SERVE_PROMPT_STATES): chat models start with --slot-save-path; each name keeps "
+            "its last five system prompts. Voice clips work without a system ffmpeg. (thinking_budget_tokens 0 for "
+            "thinking off was tried and taken back the same night: Gemma 4 E4B's hidden thinking helps it plan "
+            "long assistant jobs -- 89 instead of 106 of 140 eval runs passed.)"
+        ),
+    },
     {
         "version": 33,
         "date": "2026-12-10",

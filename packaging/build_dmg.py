@@ -145,7 +145,7 @@ def compile_status_item(arch: str, dest: Path) -> bool:
         print("no swiftc: the app gets no menu bar icon")
         return False
     subprocess.run(["swiftc", "-O", "-swift-version", "5", "-target", f"{arch}-apple-macos{MIN_MACOS}",
-                    "-framework", "AppKit", "-o", str(dest), str(HERE / "macos" / "StatusItem.swift")], check=True)
+                    "-framework", "AppKit", "-framework", "UserNotifications", "-o", str(dest), str(HERE / "macos" / "StatusItem.swift")], check=True)
     return True
 
 

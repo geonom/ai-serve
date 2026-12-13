@@ -72,7 +72,7 @@ GPU_MODES = ("none", "shared", "exclusive")
 # every capability may have these: status (what it holds, which processes), release (free idle GPU memory), logs,
 # install (GET: what it can download -- models, engines; POST {"id"}: start one; the plugin picks the files and
 # checks them -- normalize_install). GPU plugins must: shared -> status + release, exclusive -> status.
-COMMON_ENDPOINTS = ("status", "release", "logs", "install")
+COMMON_ENDPOINTS = ("status", "release", "logs", "install", "notices")   # notices: backend/notice_rules.py
 INSTALL_STATES = ("missing", "downloading", "installed", "failed")
 MAX_ENTRIES = 500
 MAX_LIMIT_ADVICE = 100

@@ -168,7 +168,7 @@ def host_problem(headers: Mapping[str, str], known: KnownHosts) -> Optional[str]
 # llamacpp/: adding, installing, choosing and probing llama.cpp versions (GET /api/llamacpp, a read, stays open).
 OWNER_ACTIONS = re.compile(r"^/(terminate$|api/(plugins/add(/|$)|plugins/[^/]+/(install|start|release|settings)$|services/"
                            r"|model-servers|cluster/|models/(hf/|unload)|start$|stop$|gpu/consumers/[^/]+/|door/"
-                           r"|llamacpp/))")
+                           r"|llamacpp/|notices/settings$))")
 _DEFAULT_PORT = {"http": 80, "https": 443}
 
 

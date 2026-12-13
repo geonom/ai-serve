@@ -58,3 +58,4 @@ plugin_sources.json
 /plugins/
 prompt_states/
 .ffmpeg-bin/
+notice_settings.json

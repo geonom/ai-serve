@@ -352,6 +352,31 @@ dashboard, `/api/stop` on its port, `unload_all`).
   (on that GPU). **409** while busy unless `force` -- the GPU manager never forces.
 - `logs`: `GET ?tail=N` → `{"logs": "text"}`.
 
+## Notices for the person (every capability, optional)
+
+A plugin that sometimes needs the person -- a yes, a finished job they waited for, a problem only they can fix --
+declares `"notices": "/notices"`. ai-serve asks it there while it runs (it never starts a plugin for this) and may
+show what it says as a system notification through the menu bar icon; the owner decides in *Access & API ->
+Notices* whether notices show at all, which kinds, and from which plugins.
+
+- `notices` → `{"notices": [{"key", "kind", "text", "count"?, "since"?}]}` -- what is true **now**: a notice stays while the
+  plugin lists it and goes when it doesn't any more. `key`: stable while the cause lasts (letters, digits, `.`, `_`,
+  `:`, `-`, at most 80). `kind`: `needs_you` | `done` | `problem`. `text`: one line, at most 160 characters; links and
+  control characters are removed. `count` (problems): how often it happened -- a problem pops up only from the
+  second time. `since`: when it came about (Unix time); without it, the time ai-serve first saw it (it asks only
+  while the icon or the dashboard runs).
+- At most 5 notices per plugin. Each plugin pops up at most once a minute for `needs_you` and once in ten minutes for
+  `done` and `problem`; the rest is listed in the dashboard only.
+- **Notifications show on a locked screen:** name what waits, never its contents ("a mail waits for your yes", not
+  its recipient or subject).
+- Only what needs the person: no "model loaded", no progress.
+
+ai-serve itself adds tool calls waiting for a yes (`/v1/tools/confirmations`) and plugin setups waiting for the
+owner's go. `GET /api/notices` → `{"notices": [{"id", "source", "source_name", "kind", "key", "text", "count", "since",
+"notify", "allowed"}], "settings", "started"}`: a client shows a system notification for each `notify: true` whose
+`id` it hasn't shown yet, and forgets what it showed when `started` changes (a restarted gateway counts from 1 again;
+rules: `backend/notice_rules.py`).
+
 ## Settings (every capability, optional)
 
 One format for every plugin, shown in its card on *Apps & Services* (owner 2026-12-11). The plugin's status names the

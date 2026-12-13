@@ -4,7 +4,10 @@
 // starts ai-serve. (Until alpha.4 the launcher exec'd into this program -- and then macOS showed no icon, owner's Mac
 // test 2026-12-08, 5 of 5 starts.) Opening ai-serve again (Finder, Launchpad) opens the setup page or the dashboard
 // here. It reads ai-serve's /api/status and /api/gpu/status from 127.0.0.1 every 5 s and runs `./ai-serve start|stop`
-// when asked; it holds no secrets.
+// when asked; it holds no secrets. It also reads /api/notices (backend/notices.py, owner 2026-12-13): what waits for
+// the person is listed in the menu and counted next to the icon, and what the gateway marks `notify` pops up once as
+// a system notification (a click opens the dashboard). The gateway decides what may pop up (the owner's settings,
+// at most one per plugin and minute); the icon shows each notice id once.
 //
 //   ai-serve [--home <dir>] [--once] [--no-launch]   --once: print the status lines and end (no menu bar; for CI)
 //                                                    --no-launch: the icon only, no launcher (for CI)
@@ -12,6 +15,7 @@
 // Built by packaging/build_dmg.py with swiftc (macOS only): no package, no dependencies beyond AppKit.
 import AppKit
 import Foundation
+import UserNotifications
 
 let german = (Locale.preferredLanguages.first ?? "en").hasPrefix("de")
 func t(_ en: String, _ de: String) -> String { german ? de : en }
@@ -24,6 +28,36 @@ struct Snapshot {
     var gpus: [Gpu] = []
     var generating: Bool { instances.contains { $0.generating } }
     var tps: Double { instances.compactMap { $0.generating ? $0.tps : nil }.reduce(0, +) }
+}
+
+/// One of /api/notices' notices (backend/notice_rules.py)
+struct Notice { let id: Int; let source: String; let kind: String; let text: String; let notify: Bool; let allowed: Bool }
+
+/// /api/notices -> (board start, notices), or nil when the gateway didn't answer (an older one has no /api/notices)
+func parse(notices v: Any?) -> (Double, [Notice])? {
+    guard let d = v as? [String: Any], let rows = d["notices"] as? [[String: Any]] else { return nil }
+    let ns = rows.compactMap { r -> Notice? in
+        guard let id = (r["id"] as? NSNumber)?.intValue, let text = r["text"] as? String else { return nil }
+        return Notice(id: id, source: (r["source_name"] as? String) ?? (r["source"] as? String) ?? "",
+                      kind: (r["kind"] as? String) ?? "", text: text, notify: (r["notify"] as? Bool) ?? false,
+                      allowed: (r["allowed"] as? Bool) ?? false)
+    }
+    return ((d["started"] as? NSNumber)?.doubleValue ?? 0, ns)
+}
+
+/// Which notices pop up now: new ids marked notify. Nothing on the icon's first look -- what waited before it started
+/// is in the menu, not a burst of notifications. A new board (the gateway restarted, ids from 1 again) is not a first
+/// look: what it marks pops up.
+struct Shown {
+    var board: Double? = nil
+    var ids = Set<Int>()
+    mutating func fresh(_ board: Double, _ ns: [Notice]) -> [Notice] {
+        let first = self.board == nil
+        if self.board != board { ids.removeAll(); self.board = board }
+        let out = ns.filter { $0.notify && !ids.contains($0.id) }
+        ns.forEach { ids.insert($0.id) }
+        return first ? [] : out
+    }
 }
 
 func argValue(_ name: String) -> String? {
@@ -144,15 +178,78 @@ func lines(_ s: Snapshot, pending: String?) -> [String] {
     return out
 }
 
+/// The menu's notice lines: what waits and the settings let show
+func noticeLines(_ ns: [Notice]) -> [String] { ns.filter { $0.allowed }.map { "\($0.source): \($0.text)" } }
+
 if CommandLine.arguments.contains("--once") {
     let done = DispatchSemaphore(value: 0)
     snapshot(on: .global()) { s in
         print("\(base) (\(home.path))")
         (setupPage() != nil ? settingUp : lines(s, pending: nil)).forEach { print($0) }
-        done.signal()
+        fetchJSON("api/notices") { v in
+            for line in noticeLines(parse(notices: v)?.1 ?? []) { print(t("Waiting: ", "Wartet: ") + line) }
+            done.signal()
+        }
     }
     done.wait()
     exit(0)
+}
+
+/// System notifications: macOS's own (UNUserNotificationCenter; macOS asks the person once), else -- when this app
+/// can't use them at all, e.g. unsigned and refused with an error -- AppleScript's `display notification`. A person
+/// who said no in macOS gets none: that no is never worked around.
+final class Notifier: NSObject, UNUserNotificationCenterDelegate {
+    var onClick: (() -> Void)?
+    private var center: UNUserNotificationCenter?
+    private var useScript = false
+
+    func start() {
+        guard Bundle.main.bundleIdentifier != nil else { useScript = true; return }   // not run as an app
+        let c = UNUserNotificationCenter.current()
+        c.delegate = self
+        center = c
+        c.requestAuthorization(options: [.alert, .sound]) { [weak self] ok, err in
+            if err != nil { self?.useScript = true }
+            print("notifications: \(ok ? "allowed" : "not allowed")\(err.map { " -- \($0.localizedDescription); AppleScript instead" } ?? "")")
+        }
+    }
+
+    func post(_ n: Notice) {
+        if useScript || center == nil { script(n); return }
+        let c = UNMutableNotificationContent()
+        c.title = "ai-serve"
+        c.subtitle = n.source
+        c.body = n.text
+        if n.kind == "needs_you" { c.sound = .default }
+        center?.add(UNNotificationRequest(identifier: "ai-serve-\(n.id)", content: c, trigger: nil)) { [weak self] err in
+            if let err = err {
+                print("notification \(n.id): \(err.localizedDescription) -- AppleScript instead")
+                self?.useScript = true
+                self?.script(n)
+            }
+        }
+    }
+
+    /// the text goes as an argument, never into the script itself
+    private func script(_ n: Notice) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        p.arguments = ["-e", "on run argv", "-e", "display notification (item 1 of argv) with title \"ai-serve\" subtitle (item 2 of argv)",
+                       "-e", "end run", n.text, n.source]
+        try? p.run()
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler done: @escaping () -> Void) {
+        DispatchQueue.main.async { self.onClick?() }
+        done()
+    }
+
+    // also while this app counts as active (it never has a window, but macOS may think so)
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+        done([.banner, .sound])
+    }
 }
 
 /// One icon per ai-serve folder, whichever path it was started from (owner's Mac test 2026-12-08: opening the app
@@ -307,6 +404,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var snap = Snapshot()
     var pending: String?   // a start/stop that runs right now
     var timer: Timer?
+    var notices: [Notice] = []
+    var shown = Shown()
+    let notifier = Notifier()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let button = item.button {
@@ -320,6 +420,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
         item.menu = menu
+        notifier.onClick = { [weak self] in self?.openDashboard() }
+        notifier.start()
         show()
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.refresh() }
@@ -400,6 +502,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.snap = s
             self?.show()
         }
+        fetchJSON("api/notices") { v in
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                guard let got = parse(notices: v) else { self.notices = []; self.show(); return }
+                self.notices = got.1
+                for n in self.shown.fresh(got.0, got.1) { self.notifier.post(n) }
+                self.show()
+            }
+        }
     }
 
     func show() {
@@ -411,12 +522,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         button.appearsDisabled = !snap.up && pending == nil
+        let waiting = notices.filter { $0.allowed }.count
+        var title = waiting > 0 ? " \(waiting)" : ""          // things waiting for the person, next to the icon
         if snap.generating {
-            button.title = snap.tps > 0 ? String(format: " %.0f t/s", snap.tps) : " …"
-        } else {
-            button.title = button.image == nil ? "ai" : ""
+            title += snap.tps > 0 ? String(format: " %.0f t/s", snap.tps) : " …"
         }
-        button.toolTip = lines(snap, pending: pending).joined(separator: "\n")
+        button.title = title.isEmpty && button.image == nil ? "ai" : title
+        button.toolTip = (lines(snap, pending: pending) + noticeLines(notices)).joined(separator: "\n")
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -439,6 +551,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             mi.isEnabled = false
             if n == 0 { mi.attributedTitle = NSAttributedString(string: line, attributes: [.font: NSFont.boldSystemFont(ofSize: 0)]) }
             menu.addItem(mi)
+        }
+        let waiting = noticeLines(notices)
+        if !waiting.isEmpty {
+            menu.addItem(.separator())
+            let head = NSMenuItem(title: t("Notices", "Hinweise"), action: nil, keyEquivalent: "")
+            head.isEnabled = false
+            menu.addItem(head)
+            for line in waiting { add(line, #selector(openDashboard), enabled: true) }   // a click: the dashboard
         }
         menu.addItem(.separator())
         add(t("Open dashboard", "Dashboard öffnen"), #selector(openDashboard), enabled: pending == nil)

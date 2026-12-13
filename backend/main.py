@@ -212,6 +212,7 @@ from backend.routers import advice, audio_jobs, cluster, comfyui_compat, dashboa
 from backend.routers import versions as versions_router  # noqa: E402
 from backend.routers import llamacpp as llamacpp_router  # noqa: E402
 from backend.routers import tools as tools_router  # noqa: E402
+from backend.routers import notices as notices_router  # noqa: E402
 from backend.routers import assistant_jobs  # noqa: E402
 
 app.include_router(dashboard.router)
@@ -235,6 +236,7 @@ app.include_router(advice.router)
 app.include_router(versions_router.router)
 app.include_router(llamacpp_router.router)
 app.include_router(tools_router.router)
+app.include_router(notices_router.router)
 app.include_router(assistant_jobs.router)
 
 # parts only the developer's own setup has (not in the public release): they add their routes, middleware and

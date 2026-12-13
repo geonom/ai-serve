@@ -255,8 +255,10 @@ def main(argv=None) -> int:
     url = f"http://127.0.0.1:{port_box[0]}/#t={wiz.token}"
     print(f"ai-serve setup: {url}", flush=True)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    announce(url, a.url_file)
     try:
+        # inside the try: a SIGTERM right after the file is written still reaches the finally that withdraws it
+        # (CI 2026-12-13: the page was stopped between the two and its address stayed behind)
+        announce(url, a.url_file)
         if not a.no_browser:
             webbrowser.open(url)
         while not wiz.closing.wait(1):

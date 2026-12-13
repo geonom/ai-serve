@@ -54,6 +54,14 @@ What changed between releases. What has actually been run on which machine is in
 - **Plugin installs on a shaky connection:** `git clone` tries again after a network error, setup downloads wait
   longer, a lost connection is waited for and the step goes on by itself, and every failed install has *Try again*.
 
+### Fixed
+
+- **A chat retried after an upstream failure changed the prompt:** when a model server failed (a crash while
+  starting, a 503, a lost connection), the next try added "Your previous response failed validation: <the error>.
+  Please output valid JSON." to the conversation -- a model then got a plugin's start log as its own mistake and
+  answered in JSON. Such a retry now goes out unchanged; only llama.cpp's rejection of the model's tool-call output
+  keeps its note.
+
 ## v0.3.2-beta (2026-12-10)
 
 ### Fixed

@@ -328,6 +328,15 @@ def _validation_failure(err: Exception, attempts: int, seconds: float, finish_re
             f"Content was: {message.get('content', '')}")
 
 
+def _retry_note_after(err_detail: str, last_error: Optional[str]) -> Optional[str]:
+    """What the retry after an upstream HTTP error tells the model: only llama.cpp's rejection of the model's own
+    tool-call output is about its answer. A crash while starting, a 503 or a broken connection says nothing about it,
+    so the retry goes out as before (an earlier note stays). Found on a Mac 2026-12-13: Splash's start log came back
+    as a 503, and the retry told the model its answer "failed validation: <the log>. Please output valid JSON." --
+    a 29-token prompt reached it with 472 tokens and the answer came in JSON."""
+    return err_detail if _is_tool_format_error(err_detail) else last_error
+
+
 def _build_retry_nudge(last_error: str) -> str:
     """Build the corrective message appended before a retry -- differentiated by what
     actually failed, since one generic nudge doesn't fit every failure class.
@@ -755,7 +764,7 @@ async def unified_chat_completion(req: UnifiedChatRequest, request: Request):
                 err_detail = get_upstream_error_detail(http_err)
                 logger.error(f"HTTP error: {err_detail}")
                 if attempt < retries_left:
-                    last_error = err_detail
+                    last_error = _retry_note_after(err_detail, last_error)
                     continue
                 sc = http_err.response.status_code if isinstance(http_err, httpx.HTTPStatusError) else 502
                 raise HTTPException(status_code=sc, detail=f"Upstream error: {err_detail}")
@@ -1021,7 +1030,7 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
                         ),
                     )
                 if attempt < retries_left:
-                    last_error = err_detail
+                    last_error = _retry_note_after(err_detail, last_error)
                     continue
                 sc = http_err.response.status_code if isinstance(http_err, httpx.HTTPStatusError) else 502
                 raise HTTPException(status_code=sc, detail=f"Upstream error: {err_detail}")

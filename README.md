@@ -53,6 +53,31 @@ flowchart LR
     G -.->|"not enough RAM / VRAM<br/>or model missing"| D["your other<br/>machines"]
 ```
 
+## Which language model for your machine
+
+A few that did well in the [benchmark](https://github.com/geonom/ai-serve-benchmark/blob/main/docs/RESULTS.md)
+(11 everyday office tasks in English, text only -- sorting mail, reading an order out of a mail, computing from
+tables, planning deliveries, working with tools, resisting instructions hidden in what the model reads, blacking out
+personal data; 165 runs per model). The seconds per task are an estimate for one RTX 3090: the tokens a model wrote
+per task over its writing speed measured there. Leave 1 to 3 GB beside the model for its context.
+
+| Graphics memory | Model (file) | On the card | Solved | Seconds per task |
+|---|---|---:|---:|---:|
+| 8 GB | Gemma 4 E4B (QAT UD-Q4_K_XL) | 4.2 GB | 61 % | 6 |
+| 16 GB | gpt-oss 20B (Q8_0) | 12.1 GB | 68 % | 8 |
+| 24 GB | Gemma 4 26B-A4B (UD-Q4_K_M) | 16.9 GB | 76 % | 16 |
+| 24 GB | Qwen4-35B-A3B (UD-Q3_K_XL)¹ | 19.4 GB, + 11.5 GB in RAM | 90 % | 6 |
+| 24 GB | Inkling 2 Mini (UD-Q4_K_XL) | 17.6 GB | 96 % | 39 |
+
+165 runs tell apart about 10 points, so E4B and gpt-oss are not shown to differ; in the longer full runs (645 runs
+each, with Q4_K_XL for Qwen4) Inkling solved clearly more than Qwen4 and Gemma 4 26B.
+Gemma 4 12B solved as many as E4B (61 %) at about three times the wait. On a Mac the graphics memory is the share of
+the RAM macOS lets the graphics part use; these models have not been tried on one.
+
+¹ The more common UD-Q4_K_XL needs 24.7 GB on the card -- on a 24 GB card only with a short context and without its
+picture part -- and solved no more (86 %; Q4 solved 12 runs that Q3 did not, Q3 15 that Q4 did not -- p = 0.70, chance). Both keep
+an 11.5 GB table of the model in the computer's RAM, not on the card.
+
 ## Try it
 
 **On a Mac with Apple Silicon:** download `ai-serve-arm64.dmg` from the

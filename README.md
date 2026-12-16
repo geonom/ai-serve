@@ -66,6 +66,7 @@ per task over its writing speed measured there. Leave 1 to 3 GB beside the model
 | 8 GB | Gemma 4 E4B | 4.2 GB | 61 % | 6 |
 | 16 GB | gpt-oss 20B | 12.1 GB | 68 % | 8 |
 | 24 GB | Gemma 4 26B-A4B | 16.9 GB | 76 % | 16 |
+| 24 GB | Qwen3.8 27B | 17.9 GB | 94 % | 19 |
 | 24 GB | Qwen4-35B-A3B¹ | 19.4 GB, + 11.5 GB in RAM | 90 % | 6 |
 | 24 GB | Inkling 2 Mini | 17.6 GB | 96 % | 39 |
 
@@ -222,4 +223,4 @@ licensed for commercial use.
 
 The files behind the table [Which language model for your machine](#which-language-model-for-your-machine):
 `gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf`, `gpt-oss-20b-Q8_0.gguf`, `gemma-4-26B-A4B-it-UD-Q4_K_M.gguf`,
-`Qwen4-35B-A3B-UD-Q3_K_XL` (two parts), `Inkling-2-Mini-UD-Q4_K_XL.gguf`.
+`Qwen3.8-27B-UD-Q4_K_XL.gguf`, `Qwen4-35B-A3B-UD-Q3_K_XL` (two parts), `Inkling-2-Mini-UD-Q4_K_XL.gguf`.

@@ -74,6 +74,11 @@ each) Inkling solved clearly more than Qwen4 (with either file) and Gemma 4 26B.
 Gemma 4 12B solved as many as E4B (61 %) at about three times the wait. On a Mac the graphics memory is the share of
 the RAM macOS lets the graphics part use; these models have not been tried on one.
 
+With 8 or 12 GB, Inkling 2 Mini also runs through [PolyStrata](https://github.com/simplexai-labs/PolyStrata), a
+separate program that keeps the busy parts of the model on the card: 53 to 59 tokens per second on an RTX 3060 Ti or
+3060, against 4 to 6 through llama.cpp on the same machines, and it solved as much on text -- but tool calls and fixed JSON
+answers were not reliable through it yet ([the measurements](https://github.com/geonom/ai-serve-benchmark/blob/main/docs/ENGINES.md#inkling-2-mini-and-qwen38-flash-next-on-8-and-12-gb)).
+
 ¹ In UD-Q3_K_XL, because it fits a 24 GB card. The more common UD-Q4_K_XL needs 24.7 GB on the card -- on a 24 GB
 card only with a short context and without its picture part. Both solved as many in the full run (562 and 567 of 645,
 p = 0.63); the quick test over three seeds had Q3 ahead (92 % to 85 %), mostly from four of its 33 cases, run 15 times

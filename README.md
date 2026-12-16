@@ -70,14 +70,15 @@ per task over its writing speed measured there. Leave 1 to 3 GB beside the model
 | 24 GB | Inkling 2 Mini | 17.6 GB | 96 % | 39 |
 
 165 runs tell apart about 10 points, so E4B and gpt-oss are not shown to differ; in the longer full runs (645 runs
-each, with Q4_K_XL for Qwen4) Inkling solved clearly more than Qwen4 and Gemma 4 26B.
+each) Inkling solved clearly more than Qwen4 (with either file) and Gemma 4 26B.
 Gemma 4 12B solved as many as E4B (61 %) at about three times the wait. On a Mac the graphics memory is the share of
 the RAM macOS lets the graphics part use; these models have not been tried on one.
 
-¹ In UD-Q3_K_XL. The more common UD-Q4_K_XL needs 24.7 GB on the card -- on a 24 GB card only with a short context and
-without its picture part -- and solved fewer: over three seeds 85 % against Q3_K_XL's 92 % (495 runs each; Q3 solved
-47 runs that Q4 did not, Q4 17 that Q3 did not, p < 0.001), mostly where instructions were hidden in the text and in
-planning; why is not known. Both keep an 11.5 GB table of the model in the computer's RAM, not on the card.
+¹ In UD-Q3_K_XL, because it fits a 24 GB card. The more common UD-Q4_K_XL needs 24.7 GB on the card -- on a 24 GB
+card only with a short context and without its picture part. Both solved as many in the full run (562 and 567 of 645,
+p = 0.63); the quick test over three seeds had Q3 ahead (92 % to 85 %), mostly from four of its 33 cases, run 15 times
+each; in the full run, 5 runs on each of 129 cases, the two did about as well on those four too. Both keep an 11.5 GB table of the model in the computer's RAM, not on
+the card.
 
 ² The exact files: [at the end](#model-files).
 

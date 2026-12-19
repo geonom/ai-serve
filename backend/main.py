@@ -154,12 +154,16 @@ async def lifespan(app: FastAPI):
 # ---------------------------------------------------------------------------
 app = FastAPI(title="AI-Serve Dashboard API", version="1.0.0", lifespan=lifespan)
 
+# notices about how a request was taken (X-AI-Serve-Notice; backend/notice_header.py), readable by browser callers
+from backend.notice_header import NOTICE_HEADER, NoticeHeaderMiddleware  # noqa: E402
+app.add_middleware(NoticeHeaderMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=[NOTICE_HEADER],
 )
 # Who may use the dashboard/APIs: this machine, the Tailscale owner's devices, others
 # only with LLAMA_SERVE_API_KEY; open paths (none by default) check their own credentials.

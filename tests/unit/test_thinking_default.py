@@ -49,6 +49,22 @@ def test_a_template_that_turns_thinking_down_by_effort_says_how():
     assert traits({"tokenizer.chat_template": "{% if enable_thinking %}"}, "q.gguf")["effort_off"] is None
 
 
+# Muse Glimmer 1.5 (2026-12-19): reasoning_effort low|medium|high|xhigh, default xhigh, no "none" ("none" raises a
+# template error); enable_thinking is ignored, so "thinking off" ran at xhigh. Its lowest level, low, gave 200-600
+# characters of reasoning per answer in the benchmark's quick test (96 of 98 runs passed).
+GLIMMER_TEMPLATE = ("{%- set reasoning_effort_map = {'low': 8, 'medium': 32, 'high': 256, 'xhigh': 512} -%}"
+                    "{%- set reasoning_effort = reasoning_effort | default('xhigh', true) -%}")
+
+
+def test_without_a_none_level_thinking_off_takes_the_lowest_level_of_the_effort_map():
+    from backend.llm_catalog import traits
+    assert traits({"tokenizer.chat_template": GLIMMER_TEMPLATE}, "Glimmer.gguf")["effort_off"] == "low"
+    # an effort map with "none" keeps "none" (Inkling 2 also lists "minimal" and "low")
+    assert traits({"tokenizer.chat_template": INKLING_TEMPLATE}, "Inkling.gguf")["effort_off"] == "none"
+    # no map at all (gpt-oss names its level in the prompt): nothing, as before
+    assert traits({"tokenizer.chat_template": GPT_OSS_TEMPLATE}, "gpt-oss.gguf")["effort_off"] is None
+
+
 def test_thinking_off_also_turns_the_effort_down_where_the_template_takes_it():
     assert _build_chat_template_kwargs(None, None, default=False, effort_off="none") == {
         "enable_thinking": False, "reasoning_effort": "none"}

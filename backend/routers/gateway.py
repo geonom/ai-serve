@@ -7,7 +7,7 @@ import logging
 import os
 import time
 import uuid
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request, WebSocket
@@ -36,6 +36,7 @@ from backend.response_processing import is_loadable_gguf, is_draft_head, process
 from backend.plugins import llm as llm_plugins
 from backend.cluster.service import SERVICE as CLUSTER, Upstream
 from backend.state import state
+from backend.thinking_rules import DROP, MISSING, ModelThinking, Settled, ThinkingRefused, model_thinking, settle
 from backend import chat_jobs
 from backend import realtime_speech
 from backend import llm_adapters
@@ -269,6 +270,34 @@ def _effort_off(up: "Upstream") -> Optional[str]:
         return None
     path = (state.managed_processes.get(up.port) or {}).get("model")
     return (get_model_traits(path) or {}).get("effort_off") if path else None
+
+
+_notice_logged: Dict[Tuple[str, str], float] = {}
+
+
+def _model_thinking(up: "Upstream") -> ModelThinking:
+    """What the local model behind `up` takes for thinking (traits from its GGUF header); nothing known otherwise."""
+    if up.kind != "local" or up.port is None:
+        return ModelThinking()
+    path = (state.managed_processes.get(up.port) or {}).get("model")
+    return model_thinking(get_model_traits(path) if path else None)
+
+
+def _settle_thinking(thinking: Optional[bool], explicit: Optional[Dict[str, Any]], top_effort: Any,
+                     up: "Upstream") -> Settled:
+    """The caller's thinking choice in the model's own words (backend/thinking_rules.py): corrected with notices
+    where the meaning is clear, 400 where it isn't. Notices go to backend.log once per model and text in 10 min."""
+    try:
+        plan = settle(thinking, explicit, top_effort, default=_thinking_default(up), model=_model_thinking(up))
+    except ThinkingRefused as e:
+        raise HTTPException(status_code=400, detail=str(e))   # no file name: the message may leave this machine
+    now = time.time()
+    for n in plan.notices:
+        key = (up.label, n)
+        if now - _notice_logged.get(key, 0) > 600:
+            _notice_logged[key] = now
+            logger.warning(f"Thinking: {up.label}: {n}")
+    return plan
 
 
 def _build_chat_template_kwargs(
@@ -807,6 +836,10 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
         ctx_size=req.ctx_size, parallel=req.parallel,
         use_mtp=True if req.mtp is None else req.mtp,
     )
+    # how much to think, in this model's words (refused before the instance counts busy)
+    plan = _settle_thinking(req.thinking, req.chat_template_kwargs,
+                            (req.model_extra or {}).get("reasoning_effort", MISSING), up)
+    request.state.ai_serve_notices = plan.notices      # sent as X-AI-Serve-Notice (backend/notice_header.py)
     _begin_request(up)
 
     # Streaming fast-path
@@ -820,10 +853,8 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
             **_sampling(req),
             "stream": True,
         }
-        ctk = _build_chat_template_kwargs(req.thinking, req.chat_template_kwargs,
-                                                 default=_thinking_default(up), effort_off=_effort_off(up))
-        if ctk:
-            payload["chat_template_kwargs"] = ctk
+        if plan.kwargs:
+            payload["chat_template_kwargs"] = dict(plan.kwargs)
         # Forward any llama-server-native/OpenAI-standard field this schema doesn't
         # explicitly declare (stop, seed, top_p, presence_penalty, repeat_penalty,
         # mirostat*, dry_*, grammar, ...) straight through -- see ChatCompletionRequest's
@@ -831,6 +862,10 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
         # above, since model_extra only ever contains fields NOT declared on the model.
         if req.model_extra:
             payload.update(req.model_extra)
+        if plan.top_effort is DROP:
+            payload.pop("reasoning_effort", None)
+        elif plan.top_effort is not MISSING:
+            payload["reasoning_effort"] = plan.top_effort
 
         if req.tools:
             payload["tools"] = req.tools
@@ -899,16 +934,18 @@ async def openai_chat_completion(req: ChatCompletionRequest, request: Request):
                     **_sampling(req),
                     "stream": False,
                 }
-                ctk = _build_chat_template_kwargs(req.thinking, req.chat_template_kwargs,
-                                                 default=_thinking_default(up), effort_off=_effort_off(up))
-                if ctk:
-                    payload["chat_template_kwargs"] = ctk
+                if plan.kwargs:
+                    payload["chat_template_kwargs"] = dict(plan.kwargs)
                 # See the streaming fast-path above / ChatCompletionRequest's extra="allow"
                 # docstring: forward any undeclared llama-server-native/OpenAI-standard
                 # field (stop, seed, top_p, presence_penalty, repeat_penalty, mirostat*,
                 # dry_*, grammar, ...) straight through instead of silently dropping it.
                 if req.model_extra:
                     payload.update(req.model_extra)
+                if plan.top_effort is DROP:
+                    payload.pop("reasoning_effort", None)
+                elif plan.top_effort is not MISSING:
+                    payload["reasoning_effort"] = plan.top_effort
                 if req.tools:
                     payload["tools"] = req.tools
                 if req.tool_choice:

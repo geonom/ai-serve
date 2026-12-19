@@ -462,7 +462,7 @@ def get_model_traits(path: str) -> Optional[Dict[str, Any]]:
                           os.path.basename(path))
         except (OSError, ValueError, struct.error):
             return None
-    result = HEADER_CACHE.get(path, "traits5", read)   # 4: + layers (gpu_split.py), effort_off; 5: thinking_control
+    result = HEADER_CACHE.get(path, "traits7", read)   # 4: + layers (gpu_split.py), effort_off; 5: thinking_control; 6: effort_off lowest level (Glimmer); 7: effort_levels, effort_numeric, reads_effort
     return result
 
 

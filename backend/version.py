@@ -11,9 +11,41 @@ Do NOT bump for UI-only, ComfyUI, documentation, or other changes that
 don't touch the llama.cpp/model-serving path.
 """
 
-BACKEND_VERSION = 34
+BACKEND_VERSION = 37
 
 VERSION_LOG = [
+    {
+        "version": 37,
+        "date": "2026-12-19",
+        "change": (
+            "Thinking rules for templates with both switches (Qwen3.8, Qwen4): a reasoning_effort level asks for "
+            "thinking (as Responses' effort does) unless off is said outright, \"none\" means enable_thinking false, the "
+            "level is kept in step -- Qwen4 raised a template error for a bare reasoning_effort \"high\" next to the "
+            "gateway's default enable_thinking false. Levels are also read from tuples/comparisons (Qwen3.8: "
+            "low|medium|xhigh); a scale word a model lacks takes its nearest level, with a notice."
+        ),
+    },
+    {
+        "version": 36,
+        "date": "2026-12-19",
+        "change": (
+            "Thinking asked for wrongly is corrected where clear and told: reasoning_effort/enable_thinking are checked "
+            "against what the model's template takes (\"none\" on Glimmer -> low, \"max\" -> its highest, enable_thinking "
+            "\"false\" -> false, a level only at the top now reaches the template and no longer meets a contrary default); "
+            "unclear values are a 400 naming the levels. Notices in the X-AI-Serve-Notice header; /v1/llm/models rows "
+            "say per model how thinking is steered (reasoning)."
+        ),
+    },
+    {
+        "version": 35,
+        "date": "2026-12-19",
+        "change": (
+            "Thinking off for templates whose effort map has no \"none\": the gateway sends their lowest level. Muse "
+            "Glimmer 1.5 ignores enable_thinking and defaults to xhigh (\"none\" raises a template error); it now gets "
+            "reasoning_effort \"low\" when the call says nothing -- a date question took 424 instead of 1440 tokens, "
+            "same answer. Of the 128 local model files only Glimmer changes (Inkling 2 keeps \"none\", gpt-oss nothing)."
+        ),
+    },
     {
         "version": 34,
         "date": "2026-12-13",

@@ -193,7 +193,7 @@ passes the body on and returns llama-server's answer, its streamed events and it
 `mtp` are taken out and used for loading, a non-streamed call stops when its client goes or on `POST /v1/chat/cancel`
 with its `X-Request-Id`. **Thinking is off** unless asked: `thinking: {"type": "enabled"[, "budget_tokens": N]}` for
 Messages, `reasoning: {"effort": "low"|"medium"|"high"}` for Responses (`"none"` = off), `thinking: true` in both;
-an explicit `chat_template_kwargs.enable_thinking` wins. Responses are stateless (`previous_response_id` → 400,
+an explicit `chat_template_kwargs.enable_thinking` wins. A level the model doesn't have is corrected where the meaning is clear (`"none"` on Muse Glimmer 1.5 -> `"low"`) and the answer says so in `X-AI-Serve-Notice`; an unclear one is a 400 naming the levels. `GET /v1/llm/models` gives each model's `reasoning` (switch, levels, what "off" means, whether it can be turned off). Responses are stateless (`previous_response_id` → 400,
 nothing stored). Models behind an `llm` plugin → **400** (use `/v1/chat/completions`). From other networks the API
 key works as `Authorization: Bearer` or `x-api-key`.
 

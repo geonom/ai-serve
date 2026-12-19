@@ -15,6 +15,8 @@ Tests: tests/unit/test_llm_catalog.py."""
 import re
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
+from backend.thinking_rules import EFFORT_SCALE, describe, model_thinking
+
 _ENCODER_ARCHS = {"bert", "nomic-bert", "nomic-bert-moe", "jina-bert-v2", "jina-bert-v3", "xlm-roberta",
                   "modern-bert", "neo-bert", "t5encoder"}
 _QUANT = re.compile(r"[-._]((?:I?Q\d+(?:_[A-Z0-9]+)*)|(?:[BF]F?16)|F32|MXFP4(?:_MOE)?)$", re.IGNORECASE)
@@ -51,10 +53,45 @@ def traits(metadata: Mapping[str, Any], name: str) -> Dict[str, Any]:
             # speaks: listens and answers with a voice on /v1/realtime (LFM3-Audio/Omni carry a TTS template, 2026-11-03)
             "speech": "tokenizer.chat_template.tts" in metadata or "<|audio_out|>" in template,
             "layers": loop_layers(metadata),
-            # a template that turns thinking down by reasoning_effort, with "none" in its effort map (Inkling 2):
-            # what the gateway sends for thinking off; gpt-oss knows only low/medium/high -- nothing for it
-            "effort_off": "none" if "reasoning_effort" in template
-            and re.search(r"[\"']none[\"']\s*:", template) else None}
+            "effort_off": effort_off(template),
+            # what reasoning_effort takes (backend/thinking_rules.py checks calls against it)
+            "reads_effort": "reasoning_effort" in template,
+            "reads_enable_thinking": "enable_thinking" in template,
+            "effort_levels": effort_levels(template),
+            "effort_numeric": "reasoning_effort" in template and bool(re.search(r"\|\s*float", template))}
+
+
+def effort_levels(template: str) -> List[str]:
+    """The levels reasoning_effort takes, in the scale's order: the keys of the template's effort map (Glimmer:
+    low..xhigh; Inkling 2: none..max), else the words of a `not in (...)` tuple plus those compared with `==`
+    (Qwen3.8: xhigh, medium, low, and high read as xhigh). [] when the template names none (gpt-oss, Gemma)."""
+    if "reasoning_effort" not in template:
+        return []
+    for m in re.finditer(r"\{([^{}]*)\}", template):
+        keys = re.findall(r"[\"'](\w+)[\"']\s*:", m.group(1))
+        if "low" in keys or "none" in keys:
+            return keys
+    found = set()
+    for m in re.finditer(r"not\s+in\s*\(([^()]*)\)", template):
+        words = re.findall(r"[\"'](\w+)[\"']", m.group(1))
+        if "low" in words:
+            found.update(words)
+    if found:
+        found.update(w for w in re.findall(r"effort\w*\s*==\s*[\"'](\w+)[\"']", template) if w in EFFORT_SCALE)
+    return [w for w in EFFORT_SCALE if w in found] + sorted(w for w in found if w not in EFFORT_SCALE)
+
+
+def effort_off(template: str) -> Optional[str]:
+    """What the gateway sends as reasoning_effort for thinking off, for a template that reads reasoning_effort from an
+    effort map and ignores enable_thinking: its "none" (Inkling 2), else its lowest level (Muse Glimmer 1.5: low --
+    without it the template defaults to xhigh, and "none" raises an error). gpt-oss names its level in the prompt, with
+    no map -- nothing for it, as before."""
+    if "reasoning_effort" not in template:
+        return None
+    for level in ("none", "minimal", "low"):
+        if re.search(rf"[\"']{level}[\"']\s*:", template):
+            return level
+    return None
 
 
 def loop_layers(metadata: Mapping[str, Any]) -> Optional[Dict[str, int]]:
@@ -83,7 +120,9 @@ def _row(name: str) -> Dict[str, Any]:
     label, quant = pretty_label(name)
     return {"id": name, "label": label, "quant": quant, "kind": "chat", "kind_source": "name", "arch": None,
             "size_mb": None, "context_length": None, "vision": False, "mtp": False, "thinking": False,
-            "speech": False, "exclusive": False, "where": [], "loaded": False}
+            "speech": False, "exclusive": False, "where": [], "loaded": False,
+            # how a caller steers its thinking (backend/thinking_rules.describe); None = not known (devices, plugins)
+            "reasoning": None}
 
 
 def build_catalog(local: Iterable[Mapping[str, Any]], loaded_local: Mapping[str, Mapping[str, Any]],
@@ -95,7 +134,8 @@ def build_catalog(local: Iterable[Mapping[str, Any]], loaded_local: Mapping[str,
         t = m.get("traits") or {}
         r.update(kind=t.get("kind") or classify(None, m["name"]), kind_source="header" if t else "name",
                  arch=t.get("arch"), thinking=bool(t.get("thinking")), speech=bool(t.get("speech")), size_mb=m.get("size_mb"),
-                 context_length=m.get("context_length"), vision=bool(m.get("vision")), mtp=bool(m.get("mtp")))
+                 context_length=m.get("context_length"), vision=bool(m.get("vision")), mtp=bool(m.get("mtp")),
+                 reasoning=describe(model_thinking(t)) if t and (t.get("kind") or "chat") == "chat" else None)
         if m.get("adapters"):     # LoRA adapters, picked per request as <id>+<name> (backend/llm_adapters.py)
             r["adapters"] = [{"name": a, "id": f"{m['name']}+{a}"} for a in m["adapters"]]
         if m.get("adapter_warnings"):

@@ -17,6 +17,7 @@ from pydantic import BaseModel, ValidationError
 from backend import chat_jobs
 from backend import llm_formats as F
 from backend.gpu_ids import GpuRef
+from backend.thinking_rules import DROP, MISSING
 from backend.routers import gateway as G
 
 logger = logging.getLogger("ai-serve-ui.llm_formats")
@@ -76,10 +77,24 @@ async def _relay(request: Request, path: str, fmt: str, counting: bool = False):
     if up.kind == "plugin":
         raise HTTPException(status_code=400, detail=f"{up.label} is served by a plugin that only takes "
                                                     f"/v1/chat/completions -- use that endpoint for this model")
-    ctk = G._build_chat_template_kwargs(thinking, fwd.get("chat_template_kwargs"),
-                                        default=G._thinking_default(up), effort_off=G._effort_off(up))
-    if ctk:
-        fwd["chat_template_kwargs"] = ctk
+    # how much to think, in this model's words (backend/thinking_rules.py); Responses' reasoning.effort is turned into
+    # reasoning_effort by llama-server, so it is checked as that
+    reasoning = fwd.get("reasoning") if fmt == "responses" and isinstance(fwd.get("reasoning"), dict) else None
+    top = reasoning.get("effort", MISSING) if reasoning is not None else fwd.get("reasoning_effort", MISSING)
+    plan = G._settle_thinking(thinking, fwd.get("chat_template_kwargs"), top, up)
+    if plan.kwargs:
+        fwd["chat_template_kwargs"] = dict(plan.kwargs)
+    if plan.top_effort is DROP:
+        if reasoning is not None:
+            fwd["reasoning"] = {k: v for k, v in reasoning.items() if k != "effort"}
+        else:
+            fwd.pop("reasoning_effort", None)
+    elif plan.top_effort is not MISSING:
+        if reasoning is not None:
+            fwd["reasoning"] = {**reasoning, "effort": plan.top_effort}
+        else:
+            fwd["reasoning_effort"] = plan.top_effort
+    request.state.ai_serve_notices = plan.notices      # sent as X-AI-Serve-Notice (backend/notice_header.py)
     keep = load.keep_alive
     G._begin_request(up)
 

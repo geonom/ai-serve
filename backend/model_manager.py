@@ -392,7 +392,10 @@ def find_gguf_by_name(model_name: str) -> Optional[str]:
     return None
 
 
-_MMPROJ_STEM_RE = re.compile(r'^(?:mmproj-(.+)|(.+)-mmproj(?:-[^.]+)?)$', re.IGNORECASE)
+# '<stem>-mmproj-<rest>': the rest may hold dots -- unsloth's Glimmer projector 'mmproj-Muse-Glimmer-1.5-30B-Q4_K_M'
+# is saved as '<model stem>-mmproj-Muse-Glimmer-1.5-30B-Q4_K_M' (backend/hf_models._mmproj_name); the stem is what
+# comes before the first '-mmproj' (reported from a Mac 2026-12-19: '1.5' left Glimmer without vision)
+_MMPROJ_STEM_RE = re.compile(r'^(?:mmproj-(.+)|(.+?)-mmproj(?:-.*)?)$', re.IGNORECASE)
 
 
 def find_mmproj_path(model_path: str, all_gguf_paths: Optional[List[str]] = None) -> Optional[str]:

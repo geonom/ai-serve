@@ -127,3 +127,28 @@ def test_only_files_of_the_listing_can_be_chosen(tmp_path):
                           ("no-checksum.gguf", None)):
         with pytest.raises(HfLinkError):
             hf.plan(hf.catalog(TREE), "r/x", "main", model, mmproj, str(tmp_path), free_bytes=10**12)
+
+
+def test_a_projector_whose_name_has_a_dot_is_still_paired(tmp_path):
+    """Reported from a Mac 2026-12-19: unsloth's Glimmer projector 'mmproj-Muse-Glimmer-1.5-30B-Q4_K_M.gguf' was saved
+    as '<model stem>-mmproj-Muse-Glimmer-1.5-30B-Q4_K_M.gguf'; the pairing allowed no dot after '-mmproj-', so '1.5'
+    left the model without vision."""
+    tree = [{"type": "file", "path": "Muse-Glimmer-1.5-30B-UD-Q3_K_XL.gguf", "size": 10,
+             "lfs": {"oid": "a" * 64, "size": 10}},
+            {"type": "file", "path": "mmproj-Muse-Glimmer-1.5-30B-Q4_K_M.gguf", "size": 5,
+             "lfs": {"oid": "b" * 64, "size": 5}}]
+    plan = hf.plan(hf.catalog(tree), "unsloth/Muse-Glimmer-1.5-30B-GGUF", "main", "Muse-Glimmer-1.5-30B-UD-Q3_K_XL.gguf",
+                   "mmproj-Muse-Glimmer-1.5-30B-Q4_K_M.gguf", str(tmp_path), free_bytes=10**12)
+    saves = [f["save_as"] for f in plan["files"]]
+    assert saves[1] == "Muse-Glimmer-1.5-30B-UD-Q3_K_XL-mmproj-Muse-Glimmer-1.5-30B-Q4_K_M.gguf"
+    from backend.model_manager import find_mmproj_path
+    paths = [str(tmp_path / n) for n in saves]
+    assert find_mmproj_path(paths[0], paths) == paths[1]
+    # the other conventions still pair, and a projector for another model still doesn't
+    others = [str(tmp_path / n) for n in ("gemma-4-12b-it-mmproj-F32.gguf", "mmproj-gemma-4-12b-it-qat-q4_0.gguf",
+                                          "Qwen3.5-9B-mmproj-BF16.gguf")]
+    assert find_mmproj_path(str(tmp_path / "gemma-4-12b-it-qat-q4_0.gguf"), others).endswith(
+        "mmproj-gemma-4-12b-it-qat-q4_0.gguf")
+    assert find_mmproj_path(str(tmp_path / "gemma-4-12b-it-UD-Q4_K_XL.gguf"), others).endswith(
+        "gemma-4-12b-it-mmproj-F32.gguf")
+    assert find_mmproj_path(str(tmp_path / "Qwen3.5-4B-Q8_0.gguf"), others) is None

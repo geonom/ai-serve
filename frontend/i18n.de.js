@@ -486,6 +486,9 @@ I18N.add({
     "{name} stopped": "{name} gestoppt",
     "{name}: no device could take it": "{name}: kein Gerät konnte es aufnehmen",
     "{n} copies running -- details under “⋯”.": "{n} Kopien laufen -- Details unter „⋯“.",
+    "not started from here": "nicht von hier gestartet",
+    "only on this machine": "nur an diesem Rechner",
+    "Listens on localhost:{port} -- open it on this machine": "Lauscht auf localhost:{port} -- an diesem Rechner öffnen",
     "{n} models": "{n} Modelle",
     "{n} more -- find them through the search.": "{n} weitere -- über die Suche finden.",
     // llama.cpp versions (llamacpp.js)

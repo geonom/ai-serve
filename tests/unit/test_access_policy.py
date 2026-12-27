@@ -294,3 +294,63 @@ class TestOtherUserAccountsOnThisMachine:
         from backend.plugins.install import refusal
         d = self.ask("other", headers={"x-api-key": KEY})
         assert refusal(d.reason, {}) is not None          # installing plugins: never with the key alone
+
+
+class TestAccountsTheOwnerTrusts:
+    """Owner 2026-12-22: a friend "darf auch zugreifen ... Dashboard und ssh, so wie ich auch" -- "und sie sollten auch
+    starten können aber nicht installieren". Accounts on this machine the owner names (AI_SERVE_LOCAL_ACCOUNTS) get
+    the dashboard and the APIs like the owner, also through an SSH tunnel, and may start and stop things; they don't
+    install or download (plugins, models, llama.cpp versions, devices' runtimes and models) and don't change who may
+    reach what (door shares, service exposure, the tools switched on for agents). Every other account still needs the
+    key; the name only counts together with the "other" the lookup found."""
+
+    def ask(self, local_user, account, trusted=("friend",), headers=None, path="/api/status", method="GET"):
+        p = AccessPolicy(ApiKey(KEY), known_hosts=None, local_accounts=trusted)
+        return p.decide(peer="127.0.0.1", path=path, headers=headers or {}, owner=OWNER, peer_login=None,
+                        local_user=local_user, local_account=account, method=method)
+
+    @pytest.mark.parametrize("method,path", [
+        ("GET", "/"), ("GET", "/api/status"), ("POST", "/v1/chat/completions"), ("POST", "/api/start"),
+        ("POST", "/api/stop"), ("POST", "/api/services/playground/start"), ("POST", "/api/services/playground/stop"),
+        ("POST", "/api/models/unload"), ("POST", "/api/gpu/consumers/llm:8080/unload"), ("GET", "/api/plugins/add"),
+        ("GET", "/api/llamacpp"), ("GET", "/api/tools/policy"), ("POST", "/api/plugins/image-serve/release")])
+    def test_a_named_account_uses_and_starts_like_the_owner(self, method, path):
+        d = self.ask("other", "friend", path=path, method=method)
+        assert d.allowed and "friend" in d.reason
+
+    @pytest.mark.parametrize("method,path", [
+        ("POST", "/api/plugins/add"), ("POST", "/api/plugins/add/abc/confirm"), ("POST", "/api/plugins/x/install"),
+        ("POST", "/api/models/hf/download"), ("POST", "/api/llamacpp/runtimes"), ("PUT", "/api/llamacpp/default"),
+        ("POST", "/api/cluster/enrollments"), ("POST", "/api/cluster/nodes/mac/runtime"),
+        ("POST", "/api/cluster/nodes/mac/models"), ("POST", "/api/cluster/models"),
+        ("POST", "/api/services/playground/exposure"), ("PUT", "/api/tools/policy")])
+    def test_a_named_account_doesnt_install_or_change_access(self, method, path):
+        d = self.ask("other", "friend", path=path, method=method)
+        assert not d.allowed and "owner" in d.reason
+
+    def test_the_owner_at_home_rule_keeps_plugin_installs_for_the_owner(self):
+        from backend.plugins.install import refusal
+        assert refusal(self.ask("other", "friend").reason, {}) is not None
+
+    def test_the_owner_still_installs(self):
+        assert self.ask("self", "alex", path="/api/plugins/add", method="POST").reason == "this machine"
+
+    @pytest.mark.parametrize("account", ["mallory", None, "", "Friend "])
+    def test_any_other_account_still_needs_the_key(self, account):
+        d = self.ask("other", account)
+        assert not d.allowed and "another user account" in d.reason
+
+    def test_nobody_is_named_by_default(self):
+        d = policy().decide(peer="127.0.0.1", path="/", headers={}, owner=OWNER, peer_login=None,
+                            local_user="other", local_account="friend")
+        assert not d.allowed
+
+    def test_a_named_account_cant_pass_as_tailscale_serve_of_someone_else(self):
+        d = self.ask("other", "friend", headers={"tailscale-user-login": "someone@else"})
+        assert not d.allowed
+
+    def test_the_name_doesnt_matter_off_loopback(self):
+        p = AccessPolicy(ApiKey(KEY), known_hosts=None, local_accounts=("friend",))
+        d = p.decide(peer="203.0.113.5", path="/", headers={}, owner=OWNER, peer_login=None,
+                     local_user="other", local_account="friend")
+        assert not d.allowed

@@ -40,6 +40,10 @@ jobs:
           uv pip install --python .venv/bin/python -r requirements-dev.txt
           .venv/bin/python -m pytest -q tests/unit
 
+      # sdk/mcp: an app's tools for the tool hub (no dependencies; node:test)
+      - name: SDK (MCP for apps)
+        run: node --test sdk/mcp/mcpServer.test.js
+
       # the plugins test themselves in their own repositories (ai-serve-tts, -stt, -image, -sd, -vision, -piper,
       # -strata), each against this gateway's rules (their tests/test_ai_serve_contract.py)
 

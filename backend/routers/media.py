@@ -1,6 +1,7 @@
 """TTS, STT, voice listing, ComfyUI management, and image generation routes."""
 import asyncio
 import base64
+from collections import OrderedDict
 import glob
 import json
 import logging
@@ -343,6 +344,9 @@ class OpenAISpeechRequest(BaseModel):
     seed: Optional[int] = Field(None, ge=0, le=2147483647)
     # extension: a speech-to-speech model (`model` = its GGUF, e.g. LFM3-Omni) streams its WAV as it is made
     stream: Optional[bool] = None
+    # extension (2026-12-19): the engine's numeric params as on /api/tts/generate (GET /v1/audio/models lists them per
+    # mode) -- e.g. OmniVoice's num_step: 8 decodes a short phrase in 0.3 s instead of 1.2 s; `seed` joins them
+    params: Optional[Dict[str, float]] = None
 
 
 class ImageLora(BaseModel):
@@ -492,6 +496,49 @@ def _normalize_ref_audio(path: Optional[str]) -> tuple[Optional[str], Optional[s
         except Exception:
             pass
     return path, None
+
+
+# A lasting reference clip (voices/, the voice library) normalised once, not on every call (2026-12-19: ffmpeg per
+# call was part of ~0.5 s the gateway added to a short OmniVoice phrase). In memory only, keyed by the clip's real
+# path, size and modification time -- a changed clip is normalised again; a caller's one-off upload is never kept.
+_REFERENCE_CACHE: "OrderedDict[tuple, str]" = OrderedDict()
+_REFERENCE_CACHE_MAX = 32
+
+
+def _lasting_clip(path: str) -> bool:
+    real = os.path.realpath(path)
+    for root in (_VOICES_DIR, VOICE_LIBRARY_DIR):
+        base = os.path.realpath(root)
+        if real.startswith(base + os.sep):
+            return True
+    return False
+
+
+def _reference_b64(path: str) -> str:
+    """The clip as sent to tts-serve: loudness-normalised (_normalize_ref_audio), base64."""
+    key = None
+    if _lasting_clip(path):
+        st = os.stat(path)
+        key = (os.path.realpath(path), st.st_size, st.st_mtime_ns)
+        cached = _REFERENCE_CACHE.get(key)
+        if cached is not None:
+            _REFERENCE_CACHE.move_to_end(key)
+            return cached
+    norm_path, norm_temp = _normalize_ref_audio(path)
+    try:
+        with open(norm_path, "rb") as f:
+            b64 = base64.b64encode(f.read()).decode()
+    finally:
+        if norm_temp and os.path.exists(norm_temp):
+            try:
+                os.remove(norm_temp)
+            except OSError:
+                pass
+    if key is not None:
+        _REFERENCE_CACHE[key] = b64
+        while len(_REFERENCE_CACHE) > _REFERENCE_CACHE_MAX:
+            _REFERENCE_CACHE.popitem(last=False)
+    return b64
 
 
 # ---------------------------------------------------------------------------
@@ -665,7 +712,6 @@ async def generate_tts(req: TTSGenerateRequest, request: Request = None):
         ref_path, default_txt = _default_ref_voice()
         if ref_text is None:
             ref_text = default_txt
-    norm_path, norm_temp = _normalize_ref_audio(ref_path)
     try:
         payload: Dict[str, Any] = {"engine": engine["id"], "text": req.text, "language": req.language,
                                    "response_format": "wav"}
@@ -675,9 +721,8 @@ async def generate_tts(req: TTSGenerateRequest, request: Request = None):
                 payload[key] = value
         if ref_text:
             payload["ref_text"] = ref_text
-        if norm_path:
-            with open(norm_path, "rb") as f:
-                payload["ref_audio_base64"] = base64.b64encode(f.read()).decode()
+        if ref_path:
+            payload["ref_audio_base64"] = _reference_b64(ref_path)
         params = dict(req.params or {})
         params.update({k: getattr(req, k) for k in ("temperature", "exaggeration", "cfg_weight")
                        if getattr(req, k) is not None})
@@ -689,7 +734,7 @@ async def generate_tts(req: TTSGenerateRequest, request: Request = None):
             payload["keep_alive"] = req.keep_alive
         wav = await tts_client.generate(payload)
     finally:
-        for p_ in (temp_path, norm_temp):
+        for p_ in (temp_path,):
             if p_ and os.path.exists(p_):
                 try:
                     os.remove(p_)
@@ -753,6 +798,14 @@ async def generate_qwen3_tts(req: Qwen3TTSGenerateRequest):
 # OpenAI audio compatibility
 # ---------------------------------------------------------------------------
 
+def _speech_params(req: "OpenAISpeechRequest") -> Dict[str, Any]:
+    """The engine params a speech call names (`params`, plus `seed`), as TTSGenerateRequest takes them."""
+    params = dict(req.params or {})
+    if req.seed is not None:
+        params["seed"] = req.seed
+    return {"params": params} if params else {}
+
+
 @router.post("/v1/audio/speech", summary="OpenAI-compatible speech generation")
 async def openai_audio_speech(req: OpenAISpeechRequest, request: Request):
     from backend import synthetic_voices as sv
@@ -768,7 +821,7 @@ async def openai_audio_speech(req: OpenAISpeechRequest, request: Request):
         variant = {"cosyvoice": "zero_shot", "cosy": "zero_shot", "cosyvoice3": "zero_shot", "qwen3": "base"}.get(eng)
         return await generate_tts(TTSGenerateRequest(
             text=req.input, language=(req.language or "en"), engine=engine, variant=variant, voice=req.voice,
-            response_format="binary", **({"params": {"seed": req.seed}} if req.seed is not None else {})), request)
+            response_format="binary", **_speech_params(req)), request)
     ref_voice_path = None
     instruct = None
     if os.path.exists(_VOICES_DIR) and req.voice:
@@ -817,7 +870,7 @@ async def openai_audio_speech(req: OpenAISpeechRequest, request: Request):
     tts_req = TTSGenerateRequest(
         text=req.input, language=(req.language or "en"), engine=engine, variant=variant,
         ref_voice_path=ref_voice_path, ref_text=ref_text if not speaker else None, instruct=instruct,
-        speaker=speaker, response_format="binary", **({"params": {"seed": req.seed}} if req.seed is not None else {}),
+        speaker=speaker, response_format="binary", **_speech_params(req),
     )
     return await generate_tts(tts_req)
 
@@ -829,7 +882,11 @@ PERSON_HEADER: Optional[str] = None
 
 def _person(request: Optional[Request]) -> str:
     """Who a voice belongs to: the person an app names (PERSON_HEADER), else the owner -- like every other call
-    from this machine."""
+    from this machine. Another account on this machine the owner named (AI_SERVE_LOCAL_ACCOUNTS) is "local:<name>",
+    whatever header it sends."""
+    own = getattr(getattr(request, "state", None), "person", None) if request is not None else None
+    if own:
+        return own
     raw = (request.headers.get(PERSON_HEADER) or "").strip() if request is not None and PERSON_HEADER else ""
     if raw and len(raw) <= 128 and raw.isprintable():
         return raw

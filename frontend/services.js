@@ -237,9 +237,13 @@ function renderServiceDetails(s) {
             el('span', { class: 'mono', text: `:${inst.ports.join(', :')}` }),
             el('span', { text: `PID ${inst.pid}` }),
             el('span', { text: tx('for {t}', { t: serviceUptime(inst.started_at) }) }),
-            inst.managed ? el('span', { class: 'pill', text: tx('started from here') }) : null,
+            inst.managed ? el('span', { class: 'pill', text: tx('started from here') })
+                         : el('span', { class: 'muted small', text: tx('not started from here') }),
             el('span', { class: 'spacer' }),
-            unreachable ? null : el('a', { class: 'btn btn-secondary btn-sm', href: url, target: '_blank', rel: 'noopener', text: tx('Open'), title: url }),
+            // a copy listening on this machine only has no address another device could open
+            unreachable ? el('span', { class: 'muted small', text: tx('only on this machine'),
+                                       title: tx('Listens on localhost:{port} -- open it on this machine', { port: inst.open.port }) })
+                        : el('a', { class: 'btn btn-secondary btn-sm', href: url, target: '_blank', rel: 'noopener', text: tx('Open'), title: url }),
             el('button', { class: 'btn btn-danger btn-sm', text: tx('Stop'),
                            onclick: () => { if (confirmStop(s, inst)) serviceAction(s.id, 'stop', { pid: inst.pid }); } }));
     });
@@ -352,7 +356,10 @@ function renderServices(data) {
         el('div', { class: 'app-group-head' }, el('h2', { text: g.label }), g.hint ? el('span', { class: 'muted', text: g.hint }) : null),
         el('div', { class: 'app-grid' }, ...g.items.map(s => {
             const prev = old.get(s.id);
-            const busy = prev && prev.contains(active) && active !== document.body;
+            // only a field being typed in or a list being picked from -- a clicked button (⋯, Settings) keeps the
+            // focus too, and keeping its card meant what it opened never showed (2026-12-19)
+            const typing = active && active.matches && active.matches('input, select, textarea, [contenteditable="true"]');
+            const busy = prev && typing && prev.contains(active);
             return busy ? prev : renderServiceCard(s);
         })))));
     if (!shown.length) list.replaceChildren(el('div', { class: 'empty-state', text: tx('No app matches the search.') }));

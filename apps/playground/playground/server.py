@@ -271,7 +271,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _person(self):
         try:
-            return type(self).identify(dict(self.headers.items()), self.client_address[0], app_id=APP_ID)
+            # the ports let identify ask whose user account opened the connection (owner 2026-12-22)
+            return type(self).identify(dict(self.headers.items()), self.client_address[0], app_id=APP_ID,
+                                       connection=(self.client_address[1], self.server.server_address[1]))
         except Unauthenticated:
             self._error(401, "please sign in")
             return None

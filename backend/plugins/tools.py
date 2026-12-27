@@ -87,11 +87,20 @@ def _parse_answer(r: httpx.Response, rid: int) -> Dict[str, Any]:
     raise McpError("no answer to the request")
 
 
-async def mcp_request(p: registry.Plugin, method: str, params: Dict[str, Any], timeout: float) -> Dict[str, Any]:
+# the header naming whose call it is, for plugins that keep each person's things apart; None (the default): plugins
+# aren't told. An installation's own additions may set it.
+PERSON_HEADER: Optional[str] = None
+
+
+async def mcp_request(p: registry.Plugin, method: str, params: Dict[str, Any], timeout: float,
+                      person: Optional[str] = None) -> Dict[str, Any]:
     """initialize -> notifications/initialized -> the request, in one go (the plugin is on this machine; a fresh
-    session per call keeps the gateway free of session state)."""
+    session per call keeps the gateway free of session state). `person`: whose call it is (PERSON_HEADER; owner
+    2026-12-22 -- plugins keep each person's things apart)."""
     headers = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json",
                "MCP-Protocol-Version": MCP_PROTOCOL}
+    if person and PERSON_HEADER:
+        headers[PERSON_HEADER] = person
     init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
             "params": {"protocolVersion": MCP_PROTOCOL, "capabilities": {},
                        "clientInfo": {"name": "ai-serve-tool-hub", "version": "1"}}}
@@ -152,13 +161,14 @@ async def find(name: str) -> Optional[Dict[str, Any]]:
 
 # ---------------------------------------------------------------- calls
 
-async def run(tool: Dict[str, Any], arguments: Dict[str, Any]) -> Dict[str, Any]:
+async def run(tool: Dict[str, Any], arguments: Dict[str, Any], person: Optional[str] = None) -> Dict[str, Any]:
     """One tools/call at the tool's plugin -> the shaped result (failures are results with isError)."""
     p = next((x for x in registry.providers("tools") if x.id == tool["plugin"]), None)
     if p is None or not await registry.ensure_running(p, 60.0):
         return {"content": [{"type": "text", "text": f"{tool['id']}: its plugin isn't reachable"}], "isError": True}
     try:
-        result = await mcp_request(p, "tools/call", {"name": tool["id"], "arguments": arguments}, CALL_TIMEOUT_S)
+        result = await mcp_request(p, "tools/call", {"name": tool["id"], "arguments": arguments}, CALL_TIMEOUT_S,
+                                   person=person)
     except McpError as e:
         return {"content": [{"type": "text", "text": f"{tool['id']} failed: {e}"}], "isError": True}
     return R.shape_result(result, plugin=p.id)
@@ -195,7 +205,7 @@ async def call(name: str, arguments: Dict[str, Any], person: str, channel: str =
         logger.info(f"tool {name}: waiting for {person}'s confirmation {c.id}")
         return {"status": "needs_confirmation", "confirmation": c.public()}
     logger.info(f"tool {name} ({tool['plugin']}) called")
-    return {"status": "done", "result": await run(tool, arguments)}
+    return {"status": "done", "result": await run(tool, arguments, person)}
 
 
 async def confirm(cid: str, person: str, allow: bool) -> Dict[str, Any]:
@@ -213,6 +223,6 @@ async def confirm(cid: str, person: str, allow: bool) -> Dict[str, Any]:
         result = {"content": [{"type": "text", "text": e.detail}], "isError": True}
     else:
         logger.info(f"tool {c.tool} ({tool['plugin']}) called after {person}'s yes ({cid})")
-        result = await run(tool, c.arguments)
+        result = await run(tool, c.arguments, person)
     CONFIRMATIONS.finish(cid, result, time.time())
     return CONFIRMATIONS.get(cid, person, time.time()).public()

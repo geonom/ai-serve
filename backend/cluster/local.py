@@ -165,7 +165,7 @@ class LocalGpuManager:
     def _learn(self) -> None:
         finished = self.reservations.drain_finished()
         for r in finished:
-            if r.peak_mb > 0:
+            if r.peak_mb > 0 and not r.elastic:
                 before = self.needs.need(r.purpose, 0)
                 self.needs.observe(r.purpose, r.peak_mb, gpu_ids.key(r.gpu))
                 if r.peak_mb > r.mb:
@@ -344,17 +344,21 @@ class LocalGpuManager:
             out[i] = 0 if self._exclusive_holder(i, consumers) else max(0, int(g.get("free") or 0) - self._outstanding(i))
         return out
 
-    async def reserve(self, gpu: int, need_mb: int, purpose: str, requester: Optional[str] = None
-                      ) -> Tuple[Optional[Reservation], List[str], str]:
+    async def reserve(self, gpu: int, need_mb: int, purpose: str, requester: Optional[str] = None,
+                      elastic: bool = False) -> Tuple[Optional[Reservation], List[str], str]:
         """Answer fast, yes or no (user decision: no waiting list -- callers retry).
         Yes = idle, unpinned consumers unloaded as needed (LRU, any kind) and
         `need_mb` reserved: held 5 s until confirm(pid), then bound to that process.
         Promised-but-unallocated memory of other reservations counts as used.
         `requester`: the plugin asking -- its own idle models may be unloaded, its process is never stopped (it is
         the one waiting for this answer; 2026-11-13 a video job stopped image-serve this way).
+        `elastic`: the engine sizes itself to the free memory (PolyStrata/Strata): exactly `need_mb` is reserved and
+        nothing is learned -- its peak is "all that was free", and learning it made it ask for more than a 16 GB card
+        has (2026-12-25: 16186 MB wanted, 14558 MB free on an empty card, every swap back refused).
         Returns (reservation or None, unloaded ids, reason)."""
         declared = int(need_mb)
-        need_mb = self.need(purpose, need_mb)   # at least what this purpose grew by before (NeedBook)
+        if not elastic:
+            need_mb = self.need(purpose, need_mb)   # at least what this purpose grew by before (NeedBook)
         lock = self._locks.setdefault(gpu, asyncio.Lock())
         async with lock:
             gpus, consumers, att = await self.snapshot()
@@ -364,6 +368,8 @@ class LocalGpuManager:
                 self._refuse_exclusive(holder, purpose)
             reserved = self._outstanding(gpu)
             plan = plan_room(gpu, need_mb, gpus, consumers, att, self.pins(), reserved_mb=reserved, requester=requester)
+            if not plan.ok and elastic:
+                return None, [], plan.reason
             if not plan.ok:
                 # the learned headroom is a margin, not a must: if the measured peak itself fits, reserve that;
                 # failing that, a peak learned on another GPU gives way to what this GPU has seen (NeedBook.on_gpu)
@@ -454,7 +460,7 @@ class LocalGpuManager:
                 return None, done, f"GPU {gpu}: unloaded {done} but still short of {need_mb} MB"
             if done:
                 logger.info(f"GPU manager: made {need_mb} MB room on GPU {gpu} for {purpose} by unloading {done}")
-            res = self.reservations.add(gpu, need_mb, purpose, time.time())
+            res = self.reservations.add(gpu, need_mb, purpose, time.time(), elastic=elastic)
             return res, done, ""
 
     async def raise_if_exclusive(self, gpu: Optional[int], purpose: str) -> None:

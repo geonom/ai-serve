@@ -263,3 +263,18 @@ def test_an_installed_engine_keeps_its_name(tts):
     """Rows without `installed` (older tts-serve) count as installed: nothing changes on Linux."""
     _gen(engine="chatterbox")
     assert tts.generated[-1]["engine"] == "chatterbox"
+
+
+def test_openai_speech_passes_engine_params(tts):
+    """2026-12-19: OmniVoice's decoding steps per call (num_step 8: 0.3 s instead of 1.2 s for a short phrase on the
+    RTX 3090; the owner found 8 good enough for conversation). `params` = the engine's numeric params, as on
+    /api/tts/generate; `seed` joins them."""
+    r = client.post("/v1/audio/speech", json={"model": "omnivoice", "input": "Hm, gute Frage.", "language": "de",
+                                             "voice": "warm", "params": {"num_step": 8}})
+    assert r.status_code == 200, r.text
+    assert tts.generated[-1]["params"] == {"num_step": 8}
+    client.post("/v1/audio/speech", json={"model": "qwen3", "input": "Hallo", "voice": "eine raue Stimme",
+                                         "seed": 7, "params": {"temperature": 0.7}})
+    assert tts.generated[-1]["params"] == {"temperature": 0.7, "seed": 7}
+    assert client.post("/v1/audio/speech", json={"model": "omnivoice", "input": "x", "voice": "warm",
+                                                  "params": {"num_step": "acht"}}).status_code == 422

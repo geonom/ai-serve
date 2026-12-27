@@ -29,6 +29,8 @@ class PreflightRequest(BaseModel):
     movable: bool = Field(True, description="the service may be restarted on another GPU (it picks its GPU at start)")
     plugin: Optional[str] = Field(None, max_length=80, description="the asking plugin's id: its own process is never "
                                   "stopped to make room for it (its idle models may still be unloaded)")
+    elastic: bool = Field(False, description="the engine sizes itself to the free memory (an expert cache): exactly "
+                          "need_mb is reserved and its peak is not learned")
 
 
 @router.post("/api/coordination/gpu-preflight", summary="May an out-of-process backend cold-start on this GPU?")
@@ -42,10 +44,11 @@ async def gpu_preflight(req: PreflightRequest):
     if gpu is None:   # the manager picks (cluster/consumers.py choose_gpu): start / stay / move / evict
         from backend.cluster.consumers import choose_gpu
         # for what this purpose really needed before, not only what it announces (NeedBook)
-        gpu, mode = choose_gpu(await MANAGER.room(), MANAGER.need(req.purpose, req.need_mb), req.current_gpu,
-                               req.movable)
+        need = req.need_mb if req.elastic else MANAGER.need(req.purpose, req.need_mb)
+        gpu, mode = choose_gpu(await MANAGER.room(), need, req.current_gpu, req.movable)
     res, unloaded, reason = await MANAGER.reserve(gpu, req.need_mb, req.purpose,
-                                                  **({"requester": req.plugin} if req.plugin else {}))
+                                                  **({"requester": req.plugin} if req.plugin else {}),
+                                                  **({"elastic": True} if req.elastic else {}))
     if unloaded:
         logger.info(f"{req.purpose} needs ~{req.need_mb} MiB on GPU {gpu}: unloaded {', '.join(unloaded)}")
     elif res is None and reason:

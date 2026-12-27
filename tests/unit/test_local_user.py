@@ -104,3 +104,71 @@ def test_mac_dispatch_reads_the_table_and_classifies(monkeypatch):
 def test_elsewhere_it_is_unknown(monkeypatch):
     monkeypatch.setattr(L.sys, "platform", "win32")
     assert L.local_user(51234, 8030) is None
+
+
+def test_who_names_the_account_of_another_user(monkeypatch):
+    """Owner 2026-12-22 (AI_SERVE_LOCAL_ACCOUNTS): besides "other" the lookup names the account, for the policy."""
+    monkeypatch.setattr(L.sys, "platform", "darwin")
+    monkeypatch.setattr(L, "_pcblist_n", lambda: MAC)
+    monkeypatch.setattr(L.os, "getuid", lambda: 503)
+    monkeypatch.setattr(L, "_account_name", lambda uid: {4294967294: "nobody", 503: "alex"}.get(uid))
+    assert L.who(49387, 49385) == ("other", "nobody")
+    assert L.who(49386, 49385) == ("self", "alex")
+    assert L.who(40000, 49385) == (None, None)
+
+
+def test_an_unknown_uid_has_no_name():
+    assert L._account_name(4_000_000_000) is None
+    assert L._account_name(os.getuid())                      # this account has one
+
+
+def test_a_big_table_is_searched_quickly_and_gives_the_same_answer():
+    """2026-12-24: during a flood of new connections /proc/net/tcp held ~4000 sockets (TIME_WAIT); splitting and
+    parsing every line cost 14 ms per new loopback connection, under the GIL. Only lines naming the port are parsed."""
+    import time
+    filler = "\n".join(
+        f"  {i}: 0100007F:{(20000 + i) % 65536:04X} 0100007F:1F5E 06 00000000:00000000 03:00000000 00000000  1000 0 0 1"
+        for i in range(5000))
+    big = TCP.rstrip("\n") + "\n" + filler + "\n"
+    t0 = time.perf_counter()
+    for _ in range(50):
+        assert L.uid_from_proc([big, TCP6], client_port=0xC822, server_port=8030) == 1001
+        assert L.uid_from_proc([big, TCP6], client_port=4242, server_port=8030) is None
+    assert (time.perf_counter() - t0) / 100 < 0.002
+
+
+# --- Linux: the kernel's sock_diag (netlink) finds the one socket by its address -- /proc/net/tcp also lists every
+# TIME_WAIT socket (~3700 here, 10 ms to read per new connection)
+
+def _diag_msg(sport, dport, uid, state=1, family=socket.AF_INET):
+    body = struct.pack("BBBB", family, state, 0, 0) + struct.pack(">HH", sport, dport) + b"\0" * 44 \
+        + struct.pack("=IIIII", 0, 0, 0, uid, 99)
+    return struct.pack("=IHHII", 16 + len(body), 20, 2, 1, 0) + body
+
+
+def test_diag_messages_name_the_client_sockets_uid():
+    data = _diag_msg(8030, 51234, 1000) + _diag_msg(51234, 8030, 1001) + _diag_msg(51300, 8030, 0)
+    assert L.uid_from_diag(data, client_port=51234, server_port=8030) == 1001
+    assert L.uid_from_diag(data, client_port=51300, server_port=8030) == 0
+    assert L.uid_from_diag(data, client_port=4242, server_port=8030) is None
+    assert L.uid_from_diag(b"\x01\x02", client_port=51234, server_port=8030) is None
+    assert L.uid_from_diag(_diag_msg(51234, 8030, 1001, state=6), client_port=51234, server_port=8030) is None
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="netlink sock_diag is Linux")
+@pytest.mark.parametrize("family,host", [(socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::1")])
+def test_a_real_loopback_connection_is_found_through_netlink(family, host):
+    try:
+        srv = socket.socket(family, socket.SOCK_STREAM)
+        srv.bind((host, 0))
+    except OSError:
+        pytest.skip(f"no {host} here")
+    srv.listen(1)
+    cli = socket.create_connection((host, srv.getsockname()[1]))
+    conn, _ = srv.accept()
+    try:
+        client_port, server_port = cli.getsockname()[1], srv.getsockname()[1]
+        assert L._uid_netlink(client_port, server_port) == os.getuid()
+        assert L._uid(client_port, server_port) == os.getuid()
+    finally:
+        cli.close(); conn.close(); srv.close()

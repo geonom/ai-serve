@@ -21,6 +21,7 @@ class FakeMcp:
 
     def __init__(self):
         self.calls = []
+        self.persons = []
         self.sse = False
         self.sessions = 0
 
@@ -59,6 +60,7 @@ class FakeMcp:
                 {"name": "bad name!"}]}})
         if msg["method"] == "tools/call":
             self.calls.append(msg["params"])
+            self.persons.append(request.headers.get("x-person-test"))
             result = {"content": [{"type": "text", "text": f"ran {msg['params']['name']}"}],
                       "structuredContent": {"args": msg["params"]["arguments"]}, "isError": False}
             answer = {"jsonrpc": "2.0", "id": msg["id"], "result": result}
@@ -319,3 +321,4 @@ def test_a_tool_answer_naming_a_file_gets_its_gateway_address(with_files, monkey
     r = client.post("/v1/tools/call", json={"name": "web_search", "arguments": {}})
     assert r.json()["result"]["structuredContent"]["file"] == {"id": FID,
                                                                "url": f"/v1/tools/files/search-plugin/{FID}"}
+

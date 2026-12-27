@@ -15,6 +15,7 @@ plus services.json include/exclude (optional). See docs/service-manifest.md.
 """
 import asyncio
 import json
+from dataclasses import dataclass
 import logging
 import os
 import subprocess
@@ -51,6 +52,7 @@ from backend.services.domain import (
     ServiceRegistry,
     ServicesConfig,
     descends_from,
+    discover_all,
     discover_instances,
     find_project_dirs,
     manifest_schema,
@@ -61,6 +63,7 @@ from backend.services.domain import (
     screenshot_file,
 )
 from backend.state import state
+from backend.shared_view import View, recent
 
 logger = logging.getLogger("ai-serve-ui.services")
 # async (app id) -> settings for that app's start; filled by an installation's own additions (main.py)
@@ -113,6 +116,58 @@ def _registry() -> ServiceRegistry:
         raise HTTPException(status_code=500, detail=str(e))
     registry.errors = root_errors + registry.errors
     return registry
+
+
+@dataclass(frozen=True)
+class ServicesView:
+    """The apps and what runs of them, at one moment: built in a worker thread at most once per 2 s however many read
+    it (backend/shared_view.py; 2026-12-24 a stuck dashboard tab's polling kept the loop 97 % busy). Readers:
+    the lists and status views, the access plugin, the plugin registry. Starting, stopping and settings read fresh and
+    invalidate it."""
+    registry: ServiceRegistry
+    procs: tuple
+    instances: Dict[str, list]
+
+
+def _build_services_view() -> ServicesView:
+    registry = _registry()
+    procs = tuple(runtime.snapshot())
+    return ServicesView(registry, procs, discover_all(registry.services, procs))
+
+
+SERVICES = View(_build_services_view, max_age=2.0, name="services")
+
+
+def _recent_registry() -> ServiceRegistry:
+    """The registry of the shared view (sync callers: the door, the plugin registry)."""
+    from backend import shared_view
+    return _registry() if shared_view.ALWAYS_FRESH else SERVICES.get().registry
+
+
+def recent_procs() -> tuple:
+    """The process snapshot of the shared view."""
+    from backend import shared_view
+    return tuple(runtime.recent_snapshot()) if shared_view.ALWAYS_FRESH else SERVICES.get().procs
+
+
+def services_changed() -> None:
+    """After an action: the next reads show it."""
+    SERVICES.invalidate()
+    _services_answer.invalidate()
+    _status_answer.invalidate()
+
+
+def _changes(fn):
+    """A route that changes what runs or how: the shared views are invalidated afterwards (also on errors)."""
+    import functools
+
+    @functools.wraps(fn)
+    async def wrapper(*args, **kw):
+        try:
+            return await fn(*args, **kw)
+        finally:
+            services_changed()
+    return wrapper
 
 
 def _get(registry: ServiceRegistry, service_id: str):
@@ -272,6 +327,7 @@ def _exposure_view(m, settings: ExposureSettings, info, actual: Dict[int, str], 
 
 
 @router.post("/api/services/{service_id}/exposure", summary="Choose who can reach a service via Tailscale")
+@_changes
 async def set_exposure(service_id: str, req: ExposureRequest, request: Request):
     registry = _registry()
     m = _get(registry, service_id)
@@ -299,15 +355,21 @@ async def set_exposure(service_id: str, req: ExposureRequest, request: Request):
 
 @router.get("/api/services", summary="Registered services and their running instances")
 async def list_services():
-    registry = _registry()
-    procs = await asyncio.to_thread(runtime.recent_snapshot)
+    return await _services_answer()
+
+
+@recent(2.0)
+async def _services_answer():
+    """The whole answer, shared by every caller for 2 s (health checks and Tailscale's status included)."""
+    view = await SERVICES.aget()
+    registry, procs = view.registry, view.procs
     settings = _load_exposure()
     autostart = _load_autostart()
     info = await asyncio.to_thread(tailscale.info)
     actual = parse_serve_status(await asyncio.to_thread(tailscale.serve_status)) if info else {}
     out = []
     for m in registry.services:
-        instances = discover_instances(m, procs)
+        instances = view.instances.get(m.id, [])
         launched = _launched.get(m.id)
         managed_pids = {launched.pid} if launched and launched.poll() is None else set()
         inst_out = []
@@ -356,6 +418,7 @@ class AutostartRequest(BaseModel):
 
 
 @router.post("/api/services/{service_id}/autostart", summary="Start a service automatically when the backend starts")
+@_changes
 async def set_autostart(service_id: str, req: AutostartRequest):
     m = _get(_registry(), service_id)
     _save_autostart(_load_autostart().with_enabled(m.id, req.enabled))
@@ -369,6 +432,7 @@ async def service_manifest_schema():
 
 
 @router.post("/api/services/{service_id}/start", summary="Start a registered service")
+@_changes
 async def start_service(service_id: str):
     m = _get(_registry(), service_id)
     from installer.plugins import is_set_up
@@ -421,6 +485,7 @@ async def _reports_busy(m, inst) -> bool:
 
 
 @router.post("/api/services/restart-outdated", summary="Restart this installation's apps and plugins whose code changed")
+@_changes
 async def restart_outdated():
     """After an update (`./ai-serve restart` calls this): apps/ and plugins/ of this ai-serve folder that still run
     code older than their files are restarted -- unless they report themselves busy. Other projects are never
@@ -454,6 +519,7 @@ async def restart_outdated():
 
 
 @router.post("/api/services/{service_id}/stop", summary="Stop a running instance of a service")
+@_changes
 async def stop_service(service_id: str, req: Optional[StopRequest] = None):
     m = _get(_registry(), service_id)
     procs = await asyncio.to_thread(runtime.snapshot)
@@ -494,9 +560,14 @@ _STATUS_MAX_BYTES = 64 * 1024
 async def service_status(service_id: str):
     """Fetched from the app's own loopback port (`status_path` in its manifest) and
     reduced to at most six plain {label, value} strings -- nothing else is passed on."""
-    m = _get(_registry(), service_id)
-    procs = await asyncio.to_thread(runtime.recent_snapshot)
-    instances = discover_instances(m, procs)
+    return await _status_answer(service_id)
+
+
+@recent(2.0)
+async def _status_answer(service_id: str):
+    view = await SERVICES.aget()
+    m = _get(view.registry, service_id)
+    instances = view.instances.get(m.id, [])
     if not instances:
         return {"id": m.id, "running": False, "facts": []}
     if not m.status_path:

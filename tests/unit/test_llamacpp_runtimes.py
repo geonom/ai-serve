@@ -414,3 +414,12 @@ def test_speeds_are_read_from_todays_timing_lines():
            "(  106.23 ms per token,     9.41 tokens per second)\n")
     got = L.parse_timings(log)
     assert [(round(t.prompt_tps, 2), round(t.gen_tps, 2)) for t in got] == [(38.9, 9.41)]
+
+
+def test_a_bundled_mtp_head_llama_cpp_cannot_use_is_its_own_kind():
+    # GLM-OCR (2026-12-25): its GGUF has nextn tensors, so the gateway turned MTP on, and every load ended here
+    log = ("0.00.886.458 E common_speculative_init_result: failed to create MTP context\n"
+           "0.00.886.463 E srv    load_model: failed to create MTP context\n"
+           "0.00.886.893 E srv  server_run_i: exiting due to model loading error\n")
+    f = L.classify_failure(log)
+    assert f.kind == "mtp" and "MTP context" in f.line

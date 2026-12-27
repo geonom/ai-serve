@@ -347,6 +347,16 @@ document.addEventListener('click', (e) => {
     if (b) gotoTab(b.dataset.goto);
 });
 
+// Links from apps straight to a card: #tools opens "Tools for agents" (Access & API) -- e.g. from ai-serve-studio
+function openHashTarget() {
+    if (location.hash === '#tools') {
+        gotoTab('api-doc');
+        setTimeout(() => document.getElementById('agent-tools')?.scrollIntoView({block: 'start'}), 300);
+    }
+}
+window.addEventListener('hashchange', openHashTarget);
+window.addEventListener('load', openHashTarget);
+
 UI.themeToggle.addEventListener('click', () => {
     currentTheme = currentTheme === 'light' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', currentTheme);

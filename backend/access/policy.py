@@ -171,6 +171,14 @@ OWNER_ACTIONS = re.compile(r"^/(terminate$|api/(plugins/add(/|$)|plugins/[^/]+/(
                            r"|llamacpp/|notices/settings$))")
 _DEFAULT_PORT = {"http": 80, "https": 443}
 
+# What accounts the owner trusts (AI_SERVE_LOCAL_ACCOUNTS) may not do (owner 2026-12-22: "starten können aber nicht
+# installieren"): install or download (plugins, models, llama.cpp versions, devices' runtimes and models) and change
+# who may reach what (door shares, service exposure, the tools switched on for agents). Reads stay open.
+NOT_FOR_TRUSTED_ACCOUNTS = re.compile(r"^/api/(plugins/add(/|$)|plugins/[^/]+/install$|models/hf/download$|llamacpp(/|$)"
+                                      r"|cluster/(enroll|nodes/[^/]+/(runtime|models)$|models$)|door/"
+                                      r"|services/[^/]+/exposure$|tools/policy$)")
+_READS = frozenset({"GET", "HEAD", "OPTIONS"})
+
 
 def _same_origin(origin: str, host: str) -> bool:
     """The Origin names the gateway itself: same host and port as the request's Host (default ports filled in)."""
@@ -204,8 +212,11 @@ def _same_login(a: Optional[str], b: Optional[str]) -> bool:
 
 class AccessPolicy:
     def __init__(self, api_key: ApiKey, is_private: Optional[Callable[[str], bool]] = None,
-                 known_hosts: Optional[Callable[[], KnownHosts]] = None, open_paths: Sequence[OpenPath] = ()):
+                 known_hosts: Optional[Callable[[], KnownHosts]] = None, open_paths: Sequence[OpenPath] = (),
+                 local_accounts: Iterable[str] = ()):
         self.api_key = api_key
+        # other accounts on this machine the owner trusts: like the owner, but no installing (NOT_FOR_TRUSTED_ACCOUNTS)
+        self.local_accounts = frozenset(a for a in local_accounts if a)
         self.open_paths = list(open_paths)   # an installation's own additions may extend it at start-up
         self.is_private = is_private  # the network provider's overlay ranges
         self.known_hosts = known_hosts  # this machine's names and addresses; None = no Host/Origin check
@@ -217,10 +228,12 @@ class AccessPolicy:
         return classify_peer(peer, self.is_private) is PeerKind.TAILNET
 
     def decide(self, peer: Optional[str], path: str, headers: Mapping[str, str],
-               owner: Optional[str], peer_login: Optional[str], local_user: Optional[str] = None) -> Decision:
+               owner: Optional[str], peer_login: Optional[str], local_user: Optional[str] = None,
+               local_account: Optional[str] = None, method: str = "GET") -> Decision:
         """local_user: whose account opened a loopback connection -- "self" (the gateway's own), "root", "other", or
         None (couldn't be found out: as before). Another account is not "this machine" (security review 2026-12-09:
-        on a shared computer it could install plugins as the owner); it needs the API key like another network."""
+        on a shared computer it could install plugins as the owner); it needs the API key like another network --
+        unless the owner named that account (local_account, the name the lookup found; local_accounts)."""
         h = {k.lower(): v for k, v in headers.items()}
         internet = from_internet(h)
         for op in self.open_paths:
@@ -236,6 +249,13 @@ class AccessPolicy:
             if problem:
                 return Decision(False, problem)
         if kind is PeerKind.LOOPBACK:
+            if local_user == "other" and local_account and local_account in self.local_accounts:
+                if h.get("tailscale-user-login") is not None:
+                    return Decision(False, "another account can't pass as Tailscale Serve")
+                if method.upper() not in _READS and NOT_FOR_TRUSTED_ACCOUNTS.match(path):
+                    return Decision(False, f"account {local_account} may use and start, but installing and changing "
+                                           "access are for the owner")
+                return Decision(True, f"account {local_account} on this machine")
             if local_user == "other":
                 return Decision(False, "another user account on this machine -- it needs the API key "
                                        "(LLAMA_SERVE_API_KEY)")

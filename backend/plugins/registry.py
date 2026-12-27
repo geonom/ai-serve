@@ -35,7 +35,7 @@ class Plugin:
 def _manifests() -> List[Any]:
     try:
         from backend.routers import services as svc
-        return list(svc._registry().services)
+        return list(svc._recent_registry().services)   # shared view: at most one build per 2 s
     except Exception as e:   # a broken services.json must not take capabilities down with it
         logger.warning(f"plugins: services registry unreadable: {e}")
         return []
@@ -105,9 +105,9 @@ async def status(p: Plugin) -> Optional[Dict[str, Any]]:
 
 def _observe_owner(m: Any) -> Tuple[str, str]:
     """Whose is the plugin's port right now (services.domain.port_owner over a fresh process view)."""
-    from backend.services import runtime
+    from backend.routers import services as svc
     from backend.services.domain import port_owner
-    return port_owner(m, runtime.recent_snapshot())
+    return port_owner(m, svc.recent_procs())
 
 
 async def owner(p: Plugin) -> Tuple[str, str]:

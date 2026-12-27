@@ -349,8 +349,46 @@ def estimate_kv_overhead_mb(ctx_size: int, model_path: Optional[str] = None) -> 
         except Exception:
             per_1k = None
         if per_1k is not None:
+            # a measured figure (_KV_MB_PER_1K: Gemma 4 ...) already has its windows in it -- only the header formula
+            # counts every layer at full length
+            measured = str(full.get("general.architecture")) in _KV_MB_PER_1K
+            split = None if measured else _window_split(full)
+            if split:
+                full_1k, windowed_1k, window = split
+                # windowed layers hold at most their window -- times the 4 slots a chat model may run with
+                return int(_KV_BASE_MB + (full_1k * ctx_size + windowed_1k * min(ctx_size, window * 4)) / 1000)
             return int(_KV_BASE_MB + per_1k * ctx_size / 1000)
     return _kv_steps_mb(ctx_size)
+
+
+def _window_split(metadata: Dict[str, Any]) -> Optional[tuple]:
+    """(MB per 1000 tokens of the layers holding the whole context, MB per 1000 tokens of the windowed layers, the
+    window) from a header that says which layers are windowed: `<arch>.attention.sliding_window` + a per-layer bool
+    `sliding_window_pattern` (True = windowed; Muse Glimmer 1.5: three windowed, one full, 2026-12-19). Each layer
+    counted with its own KV heads (LFM3: short-conv layers have none). None: every layer counted fully."""
+    arch = metadata.get("general.architecture")
+
+    def per_layer(value, layers):
+        if isinstance(value, dict) and value.get("preview"):       # an array the header reader cut short:
+            seen = list(value["preview"])                           # its beginning, repeated over the layers
+            return [seen[i % len(seen)] for i in range(layers)]
+        return list(value) if isinstance(value, (list, tuple)) else [value] * layers
+    try:
+        window = int(metadata.get(f"{arch}.attention.sliding_window") or 0)
+        layers = int(metadata[f"{arch}.block_count"])
+        pattern = per_layer(metadata.get(f"{arch}.attention.sliding_window_pattern"), layers)
+        if window <= 0 or not all(isinstance(x, bool) for x in pattern):
+            return None
+        heads = per_layer(metadata.get(f"{arch}.attention.head_count_kv") or metadata[f"{arch}.attention.head_count"],
+                          layers)
+        key = int(metadata[f"{arch}.attention.key_length"])
+        value = int(metadata.get(f"{arch}.attention.value_length") or key)
+        mb = lambda h: (key + value) * int(h) * 2 * 1000 / (1024 * 1024)
+        full = sum(mb(h) for h, w in zip(heads, pattern) if not w)
+        windowed = sum(mb(h) for h, w in zip(heads, pattern) if w)
+        return full, windowed, window
+    except (KeyError, TypeError, ValueError):
+        return None
 
 
 # Matches <think>, <thinking>, <THOUGHT_PROCESS> (and closing tags) case-insensitively.

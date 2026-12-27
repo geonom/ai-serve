@@ -1306,7 +1306,7 @@ async def get_or_load_model(
         if draft_model_path is None and use_mtp:
             draft_model_path = find_draft_model_path(model_path)
             if draft_model_path is None:
-                bundled_mtp = gguf_has_bundled_mtp(model_path)
+                bundled_mtp = gguf_has_bundled_mtp(model_path) and abs_model not in _MTP_UNUSABLE
         adapters: List[Any] = []
         if not (embedding or reranking):
             from backend import llm_adapters
@@ -1329,6 +1329,16 @@ async def get_or_load_model(
                 draft_model_path, bundled_mtp, pooling, reranking, parallel, adapters, adapter, pick,
             )
         except LoadCrash as e:
+            if e.failure.kind == "mtp" and bundled_mtp:
+                # its GGUF carries nextn tensors this llama.cpp can't build an MTP context from (GLM-OCR,
+                # 2026-12-25): load it plainly, and don't try MTP for it again until the gateway restarts
+                _MTP_UNUSABLE.add(abs_model)
+                logger.warning(f"{os.path.basename(model_path)}: bundled MTP head unusable ({e.failure.line}) -- "
+                               f"loading without MTP")
+                return await _load_locked(
+                    model_path, gpu_id, ctx_size, threads, n_gpu_layers, keep_alive, mmproj_path, embedding,
+                    draft_model_path, False, pooling, reranking, parallel, adapters, adapter, pick,
+                )
             if e.failure.kind != "unsupported" or pick is None:
                 raise
             nxt = await RUNTIMES.fallback_for(model_path, pick.runtime.id)
@@ -1365,6 +1375,9 @@ async def load_for_probe(model_path: str, runtime: Any, kind: str = "chat", ctx_
     async with lock:
         return await _load_locked(model_path, None, ctx_size, 8, -1, 3600, mmproj, embedding, draft, bundled, None,
                                   reranking, 1, [], None, Pick(runtime, Choice(runtime.id, "probe")), probe=True)
+
+
+_MTP_UNUSABLE: set = set()      # models whose bundled MTP head failed to load (kept until restart)
 
 
 class LoadCrash(HTTPException):
@@ -1494,6 +1507,26 @@ async def _load_locked(
         model_size_mb = max(model_size_mb - ram_tables_mb(model_path), 0.0)     # tables llama.cpp keeps in RAM
     if model_size_mb and adapters:
         model_size_mb += sum(a.size_mb for a in adapters)
+    # the drafter (-ngld all) and the picture part load onto the same card: Glimmer 1.5's are 1.9 + 2.1 GB, which the
+    # reservation left out (reported from a Mac 2026-12-19; the GPU manager only learned them after a first load)
+    if model_size_mb:
+        model_size_mb += sum(get_model_size_mb(p) or 0.0 for p in (draft_model_path, mmproj_path) if p)
+    # a model that fits its card only without the picture part: the picture part runs on the processor
+    # (backend/mmproj_place.py; Glimmer IQ3_S + picture part ~16.0 GB on the 16 GB RTX 4060 Ti)
+    mmproj_cpu = False
+    if mmproj_path and model_size_mb and not split and sys.platform != "darwin":
+        try:
+            from backend.mmproj_place import on_cpu
+            card = next((g for g in (await fetch_gpu_status()).get("gpus", []) if g["index"] == target_gpu_id), None)
+            mm_mb = get_model_size_mb(mmproj_path) or 0.0
+            if card and on_cpu(float(card.get("total") or 0),
+                               model_size_mb + estimate_kv_overhead_mb(ctx_size, model_path), mm_mb):
+                mmproj_cpu = True
+                model_size_mb -= mm_mb
+                logger.info(f"{os.path.basename(model_path)}: picture part on the processor -- with it the model does "
+                            f"not fit GPU {target_gpu_id} ({card.get('total')} MB)")
+        except Exception as e:  # noqa: BLE001 -- the rule failing leaves everything as before
+            logger.debug(f"mmproj placement check skipped: {e}")
     free_vram = 0 if split else await get_free_vram_for_gpu(target_gpu_id)
 
     reservation = None
@@ -1511,7 +1544,8 @@ async def _load_locked(
         split_devices = gpu_split.order(split_share, layers)
         target_gpu_id = split_devices[0]
     elif sys.platform != "darwin" and model_size_mb > 0:
-        required_free = model_size_mb + estimate_kv_overhead_mb(ctx_size, model_path)
+        from backend.gpu_share import compute_allowance_mb
+        required_free = model_size_mb + estimate_kv_overhead_mb(ctx_size, model_path) + compute_allowance_mb(model_size_mb)
         # Central GPU manager (backend/cluster/local.py): every load reserves its
         # memory -- unloading idle consumers of any kind (other LLMs, ComfyUI, TTS
         # engines, STT; least recently used first; never busy or pinned) if needed --
@@ -1613,7 +1647,9 @@ async def _load_locked(
         cmd.extend(["--pooling", pooling])
     if mmproj_path:
         cmd.extend(["--mmproj", mmproj_path])
-        logger.info(f"Enabling vision module: {mmproj_path}")
+        if mmproj_cpu:
+            cmd.append("--no-mmproj-offload")
+        logger.info(f"Enabling vision module: {mmproj_path}" + (" (on the processor)" if mmproj_cpu else ""))
     if draft_model_path:
         cmd.extend(draft_flags(draft_model_path))
         logger.info(f"Enabling speculative decoding with draft head: {draft_model_path}")

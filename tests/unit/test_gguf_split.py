@@ -57,18 +57,18 @@ def test_split_parts_on_disk(tmp_path):
 def test_need_of_a_split_model_covers_both_parts(tmp_path):
     first = two_parts(tmp_path)
     need, purpose = gpu_share.start_need(first, 8192, -1, None)
-    assert need == 72 + estimate_kv_overhead_mb(8192)            # 36 MB + 36 MB (headers are below 1 MB)
+    assert need == 72 - 2 + estimate_kv_overhead_mb(8192)        # 36 MB + 36 MB, the 2 MB token table in RAM (own output layer)
     assert purpose == f"llm:{P1}@8192"                           # the key stays the first part's name
 
 
 def test_n_cpu_moe_subtracts_the_experts_of_both_parts(tmp_path):
     first = two_parts(tmp_path)
     kv = estimate_kv_overhead_mb(8192)
-    assert gpu_share.start_need(first, 8192, -1, 2)[0] == 72 - 32 + kv      # layers 0-1: part 1's experts
-    assert gpu_share.start_need(first, 8192, -1, 3)[0] == 72 - 48 + kv      # layer 2 lives in part 2
-    assert gpu_share.start_need(first, 8192, -1, 99)[0] == 72 - 64 + kv
+    assert gpu_share.start_need(first, 8192, -1, 2)[0] == 70 - 32 + kv      # layers 0-1: part 1's experts
+    assert gpu_share.start_need(first, 8192, -1, 3)[0] == 70 - 48 + kv      # layer 2 lives in part 2
+    assert gpu_share.start_need(first, 8192, -1, 99)[0] == 70 - 64 + kv
     # -ngl 1: layers 0-2 stay in RAM, counted over both parts (4 layers in all, not part 1's 2)
-    assert gpu_share.start_need(first, 8192, 1, None)[0] == 72 - 3 * 17 + kv
+    assert gpu_share.start_need(first, 8192, 1, None)[0] == 70 - 3 * 17 + kv
 
 
 def test_a_single_file_model_is_unchanged(tmp_path):

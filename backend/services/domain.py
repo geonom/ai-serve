@@ -472,9 +472,11 @@ def find_project_dirs(roots: Sequence[str], config: ServicesConfig) -> Tuple[Lis
     errors: List[Dict[str, str]] = []
     seen = set()
 
+    excluded = {os.path.realpath(e) for e in config.exclude if os.path.isabs(e)}   # resolved once, not per folder
+
     def add(d: Path, source: str):
         key = os.path.realpath(d)
-        if key in seen or config.excluded_dir(d):
+        if key in seen or key in excluded:
             return
         seen.add(key)
         refs.append(ProjectRef(dir=d, source=source))
@@ -496,6 +498,24 @@ def find_project_dirs(roots: Sequence[str], config: ServicesConfig) -> Tuple[Lis
     return refs, errors
 
 
+def worktree_main(project_dir: Path) -> Optional[Path]:
+    """The main checkout a git worktree belongs to (its `.git` is a file "gitdir: <main>/.git/worktrees/<name>"),
+    else None. Read-only, the project's own file -- the root is the trust anchor (find_project_dirs)."""
+    git = Path(project_dir) / ".git"
+    try:
+        if not git.is_file() or git.is_symlink():
+            return None
+        line = git.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return None
+    if not line.startswith("gitdir:"):
+        return None
+    parts = Path(line[len("gitdir:"):].strip()).parts
+    if len(parts) < 3 or parts[-2] != "worktrees" or parts[-3] != ".git":
+        return None
+    return Path(*parts[:-3])
+
+
 class ServiceRegistry:
     def __init__(self, services: List[ServiceManifest], errors: List[Dict[str, str]], sources: Dict[str, str]):
         self.services = services
@@ -510,6 +530,9 @@ class ServiceRegistry:
         services: List[ServiceManifest] = [b for b in builtins if b.id not in exclude_ids]
         errors: List[Dict[str, str]] = []
         sources: Dict[str, str] = {b.id: "built-in" for b in services}
+        # worktrees after their main checkouts: a worktree with its main checkout's id is left out quietly (2026-12-19)
+        mains = {ref.dir: worktree_main(ref.dir) for ref in refs}
+        refs = sorted(refs, key=lambda r: mains[r.dir] is not None)
         for ref in refs:
             try:
                 if not ref.dir.is_dir():
@@ -517,7 +540,11 @@ class ServiceRegistry:
                 manifest = ServiceManifest.from_dict(read_manifest(ref.dir), ref.dir, reserved_ports)
                 if manifest.id in exclude_ids:
                     continue
-                if any(s.id == manifest.id for s in services):
+                taken = next((s for s in services if s.id == manifest.id), None)
+                if taken is not None:
+                    main = mains.get(ref.dir)
+                    if main is not None and os.path.realpath(main) == os.path.realpath(taken.project_dir):
+                        continue                                   # a worktree of that very project
                     raise ManifestError(f"duplicate id {manifest.id!r}")
                 if any(s.port == manifest.port for s in services):
                     raise ManifestError(f"port {manifest.port} already used by another service")
@@ -579,10 +606,29 @@ def is_vite_dev_server(cmdline: Sequence[str]) -> bool:
     return False
 
 
-def _belongs(m: ServiceManifest, p: ObservedProcess) -> bool:
+def _real_paths() -> Callable[[Any], str]:
+    """realpath, remembered for one discovery pass (2026-12-24: every service x every process resolved both paths
+    again -- ~6000 realpath calls per /api/services, 0.14 s on the event loop)."""
+    seen: Dict[str, str] = {}
+
+    def real(path: Any) -> str:
+        key = str(path)
+        if key not in seen:
+            seen[key] = os.path.realpath(key)
+        return seen[key]
+    return real
+
+
+def _inside(real: Callable[[Any], str], path: Any, root: Any) -> bool:
+    """is_inside() over resolved paths from `real` (same answer: realpath of both, then a path prefix)."""
+    p, r = real(path), real(root)
+    return p == r or p.startswith(r.rstrip(os.sep) + os.sep)
+
+
+def _belongs(m: ServiceManifest, p: ObservedProcess, real: Optional[Callable[[Any], str]] = None) -> bool:
     """Inside the project and recognisably this service (or its start script) -- a
     terminal shell that merely sits in the project directory is not."""
-    return is_inside(p.cwd, m.project_dir) and (m.matches(p.cmdline) or m.runs_script(p.cmdline))
+    return _inside(real or _real_paths(), p.cwd, m.project_dir) and (m.matches(p.cmdline) or m.runs_script(p.cmdline))
 
 
 def _is_loopback_address(addr: str) -> bool:
@@ -593,7 +639,16 @@ def _is_loopback_address(addr: str) -> bool:
         return addr == "localhost"
 
 
-def discover_instances(m: ServiceManifest, processes: Iterable[ObservedProcess]) -> List[ServiceInstance]:
+def discover_all(manifests: Iterable[ServiceManifest], processes: Iterable[ObservedProcess]
+                 ) -> Dict[str, List[ServiceInstance]]:
+    """discover_instances() for every service over one snapshot, each path resolved once."""
+    processes, real = list(processes), _real_paths()
+    return {m.id: discover_instances(m, processes, real) for m in manifests}
+
+
+def discover_instances(m: ServiceManifest, processes: Iterable[ObservedProcess],
+                       real: Optional[Callable[[Any], str]] = None) -> List[ServiceInstance]:
+    real = real or _real_paths()
     procs = {p.pid: p for p in processes}
     children: Dict[int, List[int]] = {}
     for p in procs.values():
@@ -611,10 +666,10 @@ def discover_instances(m: ServiceManifest, processes: Iterable[ObservedProcess])
 
     roots: Dict[int, ServiceInstance] = {}
     for p in procs.values():
-        if not p.listening_ports or not is_inside(p.cwd, m.project_dir):
+        if not p.listening_ports or not _inside(real, p.cwd, m.project_dir):
             continue
         root = p
-        while root.ppid in procs and root.ppid != root.pid and _belongs(m, procs[root.ppid]):
+        while root.ppid in procs and root.ppid != root.pid and _belongs(m, procs[root.ppid], real):
             root = procs[root.ppid]
         if root.pid in roots:
             continue

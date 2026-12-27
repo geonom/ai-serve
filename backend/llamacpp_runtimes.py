@@ -173,7 +173,7 @@ def runtime_for_binary(binary: str, runtimes: Sequence[Runtime]) -> Optional[Run
 
 @dataclass(frozen=True)
 class Failure:
-    kind: str     # unsupported (this version cannot run this model) | memory | other
+    kind: str     # unsupported (this version cannot run this model) | memory | mtp (its bundled MTP head) | other
     line: str     # the line that says so
 
 
@@ -188,6 +188,7 @@ _MEMORY = re.compile("|".join([
     r"out of memory", r"cudaMalloc failed", r"failed to allocate", r"unable to allocate", r"bad_alloc",
     r"OutOfDeviceMemory", r"OutOfMemory", r"not enough memory", r"insufficient memory",
 ]), re.IGNORECASE)
+_MTP = re.compile(r"failed to create MTP context", re.IGNORECASE)   # a bundled nextn head this build can't use
 _ERRORISH = re.compile(r"error|failed|couldn't|cannot|unable|abort|exception", re.IGNORECASE)
 _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 LINE_MAX = 300
@@ -205,7 +206,7 @@ def classify_failure(log: str) -> Failure:
     """A failed load's llama-server output -> why. Memory first: a model that ran out of memory was loadable."""
     lines = [_clean(x) for x in (log or "").splitlines()]
     lines = [x for x in lines if x]
-    for pattern, kind in ((_MEMORY, "memory"), (_UNSUPPORTED, "unsupported")):
+    for pattern, kind in ((_MEMORY, "memory"), (_UNSUPPORTED, "unsupported"), (_MTP, "mtp")):
         hit = next((x for x in lines if pattern.search(x)), None)
         if hit:
             return Failure(kind, hit)

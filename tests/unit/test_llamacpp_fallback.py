@@ -251,3 +251,26 @@ def test_prompt_states_give_a_chat_model_its_own_folder_when_switched_on(world, 
     assert folder.startswith(str(tmp_path / "states")) and os.path.isdir(folder)
     assert state.managed_processes[port]["prompt_state_dir"] == folder
     assert oct(os.stat(folder).st_mode & 0o777) == "0o700"
+
+
+def test_the_reservation_counts_the_drafter_and_the_picture_part_too(world, monkeypatch):
+    """Reported from a Mac 2026-12-19, found here too: a load reserved the model and its context only. Glimmer 1.5's
+    DFlash drafter (1.9 GB) and picture part (2.1 GB) were left out, so the first load asked for 4 GB too little."""
+    import os
+    folder = os.path.dirname(world.model)
+    model = os.path.join(folder, "Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf")
+    draft = os.path.join(folder, "dflash-Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf")
+    mmproj = os.path.join(folder, "Muse-Glimmer-1.5-30B-UD-Q4_K_XL-mmproj-Q8_0.gguf")
+    for path, mb in ((model, 15000), (draft, 1800), (mmproj, 2000)):     # sparse files of these sizes
+        with open(path, "wb") as f:
+            f.write(b"GGUF")
+            f.truncate(mb * 1024 * 1024)
+    monkeypatch.setattr(mm, "scan_all_gguf_paths", lambda: [model, draft, mmproj])
+    asked = []
+
+    async def reserve(gpu_id, preferred, need_mb, label):
+        asked.append(need_mb)
+        return None, None                      # no manager answer: measured room (24000) decides
+    monkeypatch.setattr(mm, "_reserve_for_load", reserve)
+    asyncio.run(mm.get_or_load_model(model))
+    assert asked and asked[0] >= 15000 + 1800 + 2000 + 100 - 50       # model + drafter + picture part + context

@@ -2,8 +2,8 @@
 
 llama.cpp keeps the first layers on the CPU for -ngl N (it offloads the last N) and, for --n-cpu-moe N, the routed
 experts (blk.<i>.ffn_{up,down,gate,gate_up}_exps) of the first N layers; shared experts (_shexp), attention and
-norms stay on the GPU. Tensors outside the layers (embeddings, output) are counted as VRAM: slightly too much is the
-safe side for a reservation. Tests: tests/unit/test_moe_offload.py."""
+norms stay on the GPU. The input token table stays in RAM when the model has an output layer of its own (else it is
+the output too and goes to the card); other tensors outside the layers count as VRAM. Tests: tests/unit/test_moe_offload.py."""
 import os
 import re
 from typing import List, Optional, Tuple
@@ -28,10 +28,13 @@ def resident_fraction(tensors: List[Tuple[str, int]], n_gpu_layers: int, n_cpu_m
     n_layer = max(layers) + 1 if layers else 0
     first_gpu_layer = n_layer - n_gpu_layers if 0 <= n_gpu_layers < n_layer else 0
     cpu = 0
+    untied = any(n == "output.weight" for n, _ in tensors)
     for name, size in tensors:
         layer = _LAYER_RE.match(name)
         if not layer:
-            if name in _RAM_TABLES:
+            # the input token table stays in RAM (llama.cpp's input layer is the CPU); with no output layer of its own
+            # it is the output too and a copy goes to the card (measured: Glimmer IQ3_S, 2.6 GB table, 2026-12-27)
+            if name in _RAM_TABLES or (name == "token_embd.weight" and untied):
                 cpu += size
             continue
         i = int(layer.group(1))
@@ -56,10 +59,17 @@ def model_tensors(model_path: str) -> List[Tuple[str, int]]:
     return out if readable else []
 
 
+def compute_allowance_mb(weights_mb: float) -> int:
+    """What a load needs beyond weights and context (compute buffers): 5 % of the weights, at least 300 MB. Learned
+    from the GPU manager's measured peaks (2026-12-27, 39 models) when the token table left the estimate."""
+    return int(max(300.0, 0.05 * (weights_mb or 0)))
+
+
 def ram_tables_mb(model_path: str) -> float:
     """MB of the model's file(s) that never land in VRAM: the tables llama.cpp keeps in RAM (0 for most models)."""
     tensors = model_tensors(model_path)
-    if not tensors or not any(name in _RAM_TABLES for name, _ in tensors):
+    names = {name for name, _ in tensors}
+    if not tensors or not (names & set(_RAM_TABLES) or {"token_embd.weight", "output.weight"} <= names):
         return 0.0
     return (total_size(model_path) / (1024 * 1024)) * (1.0 - resident_fraction(tensors, -1, None))
 
@@ -76,7 +86,8 @@ def start_need(model_path: str, ctx_size: int, n_gpu_layers: int, n_cpu_moe: Opt
     purpose = f"llm:{os.path.basename(model_path)}@{ctx_size}"
     partial_ngl = n_gpu_layers is not None and n_gpu_layers >= 0
     tensors = model_tensors(model_path)
-    if tensors and (n_cpu_moe or partial_ngl or any(name in _RAM_TABLES for name, _ in tensors)):
+    names = {name for name, _ in tensors}
+    if tensors and (n_cpu_moe or partial_ngl or names & set(_RAM_TABLES) or {"token_embd.weight", "output.weight"} <= names):
         size_mb *= resident_fraction(tensors, n_gpu_layers if partial_ngl else -1, n_cpu_moe)
     if n_cpu_moe or partial_ngl:
         if n_cpu_moe:

@@ -502,3 +502,31 @@ def test_preflight_passes_the_asking_plugin_on(monkeypatch):
     assert seen == {"gpu": 0, "requester": "comfyui"}
     c.post("/api/coordination/gpu-preflight", json={"purpose": "image:x", "gpu": 0, "need_mb": 10})
     assert seen["requester"] is None
+
+
+def test_an_elastic_engine_gets_what_it_asks_for_and_teaches_nothing(tmp_path, monkeypatch):
+    """2026-12-25 (Matheklausur on the 4060 Ti alone): PolyStrata's expert cache grows into all free memory, so its
+    learned peak was 14.7 GB and it asked for 16186 MB -- more than the empty card had free (14558 MB). After the first
+    swap with the reading model every start was refused. An elastic reservation is exactly what is asked for, and its
+    peak is not learned."""
+    import json
+    (tmp_path / "needs.json").write_text(json.dumps({"PolyStrata q4": [14714], "PolyStrata q4|gpu1": [14714]}))
+    m = local.LocalGpuManager(str(tmp_path / "pins.json"), needs_file=str(tmp_path / "needs.json"))
+
+    async def snapshot():
+        return [{"index": 1, "name": "4060 Ti", "total": 16380, "free": 14558}], [], {}
+    monkeypatch.setattr(m, "snapshot", snapshot)
+    m._procs, m._parents = [], {}
+    m.load_needs()
+    res, _, why = asyncio.run(m.reserve(1, 13923, "PolyStrata q4"))        # the learned peak would not fit
+    assert res is None
+    res, _, why = asyncio.run(m.reserve(1, 13923, "PolyStrata q4", elastic=True))
+    assert res is not None and res.mb == 13923 and res.elastic, why
+    assert m.confirm(res.id, 70)
+
+    async def grown():                                                     # the cache took all it could
+        m._procs = [(70, 1, 15900)]
+        return [], [], {}
+    monkeypatch.setattr(m, "snapshot", grown)
+    asyncio.run(m.release_measured(res.id))
+    assert json.loads((tmp_path / "needs.json").read_text())["PolyStrata q4"] == [14714]     # nothing learned

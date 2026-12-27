@@ -13,6 +13,14 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
+def _shared_views_build_fresh(monkeypatch):
+    """backend/shared_view.py: views serve a recent value in the gateway; tests swap their inputs (the registry, the
+    process snapshot) mid-test, so here every read builds anew. test_shared_view.py switches it back."""
+    from backend import shared_view
+    monkeypatch.setattr(shared_view, "ALWAYS_FRESH", True)
+
+
+@pytest.fixture(autouse=True)
 def _plugins_unreachable(monkeypatch):
     """Unit tests never talk to (or start) a real plugin on this machine (tts-serve, stt-serve ...):
     every plugin call fails to connect and nothing is started. Tests that exercise a plugin install their own

@@ -44,3 +44,16 @@ def test_a_lookup_that_fails_changes_nothing():
     app.add_middleware(AccessMiddleware, policy=AccessPolicy(api_key=ApiKey(KEY)), owner=lambda: None,
                        whois=lambda ip: None, local_user=broken)
     assert TestClient(app, client=("127.0.0.1", 50002)).get("/api/status").status_code == 200
+
+
+def test_a_lookup_naming_the_account_lets_a_trusted_one_in():
+    """Owner 2026-12-22: the lookup may answer (kind, account); a named account in local_accounts is this machine."""
+    def make(trusted):
+        app = FastAPI()
+        app.get("/api/status")(lambda: {"ok": True})
+        app.add_middleware(AccessMiddleware, policy=AccessPolicy(api_key=ApiKey(KEY), local_accounts=trusted),
+                           owner=lambda: None, whois=lambda ip: None, local_user=lambda c, s: ("other", "friend"))
+        return TestClient(app, client=("127.0.0.1", 50003))
+    assert make(("friend",)).get("/api/status").status_code == 200
+    assert make(()).get("/api/status").status_code == 403
+

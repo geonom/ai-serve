@@ -240,6 +240,40 @@ class TestRegistry:
         reg = ServiceRegistry.load(self._refs(a, b, c), reserved_ports=RESERVED)
         assert [s.id for s in reg.services] == ["storyapp"] and len(reg.errors) == 2
 
+    # 2026-12-19 (owner: the dashboard nagged "duplicate id" for four folders): a git worktree of a project, checked
+    # out next to it under the same root, carries the same manifest. The main checkout keeps the id, the worktree is
+    # left out quietly. A duplicate between two unrelated projects stays an error.
+    def _worktree(self, main, wt):
+        (main / ".git" / "worktrees" / wt.name).mkdir(parents=True)
+        (wt / ".git").write_text(f"gitdir: {main}/.git/worktrees/{wt.name}\n")
+
+    def test_a_worktree_of_the_project_with_its_id_is_left_out_quietly(self, tmp_path):
+        main, wt = _project(tmp_path, "playground"), _project(tmp_path, "playground-wt-ui")
+        _write_manifest(main, _manifest_dict())
+        _write_manifest(wt, _manifest_dict())
+        self._worktree(main, wt)
+        for order in ((main, wt), (wt, main)):                       # whichever the folder listing gives first
+            reg = ServiceRegistry.load(self._refs(*order), reserved_ports=RESERVED)
+            assert [s.id for s in reg.services] == ["storyapp"] and reg.errors == []
+            assert reg.get("storyapp").project_dir == main
+
+    def test_a_worktree_with_an_id_of_its_own_is_a_service_like_any(self, tmp_path):
+        main, wt = _project(tmp_path, "playground"), _project(tmp_path, "playground-wt-ui")
+        _write_manifest(main, _manifest_dict())
+        _write_manifest(wt, _manifest_dict(id="playground-test", port=8009))
+        self._worktree(main, wt)
+        reg = ServiceRegistry.load(self._refs(main, wt), reserved_ports=RESERVED)
+        assert sorted(s.id for s in reg.services) == ["playground-test", "storyapp"] and reg.errors == []
+
+    def test_a_worktree_of_another_project_with_a_taken_id_is_still_an_error(self, tmp_path):
+        a, other, wt = _project(tmp_path, "A"), _project(tmp_path, "Other"), _project(tmp_path, "Other-wt")
+        _write_manifest(a, _manifest_dict())
+        _write_manifest(other, _manifest_dict(id="other", port=8009))
+        _write_manifest(wt, _manifest_dict())                     # takes A's id but is Other's worktree
+        self._worktree(other, wt)
+        reg = ServiceRegistry.load(self._refs(a, other, wt), reserved_ports=RESERVED)
+        assert sorted(s.id for s in reg.services) == ["other", "storyapp"] and len(reg.errors) == 1
+
     def test_exclude_by_id(self, tmp_path):
         d = _project(tmp_path)
         _write_manifest(d, _manifest_dict())

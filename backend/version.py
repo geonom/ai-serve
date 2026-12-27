@@ -11,9 +11,20 @@ Do NOT bump for UI-only, ComfyUI, documentation, or other changes that
 don't touch the llama.cpp/model-serving path.
 """
 
-BACKEND_VERSION = 37
+BACKEND_VERSION = 38
 
 VERSION_LOG = [
+    {
+        "version": 38,
+        "date": "2026-12-27",
+        "change": (
+            "A model that fits its card only without its picture part gets the picture part on the processor "
+            "(--no-mmproj-offload) instead of a refusal; the card's need leaves it out (backend/mmproj_place.py). "
+            "Muse Glimmer 1.5 30B IQ3_S with its 2.1 GB picture part was refused on the 16 GB RTX 4060 Ti. The estimate "
+            "leaves out the token table llama.cpp keeps in RAM when the model has its own output layer (2.6 GB for that "
+            "file: 16.0 GB asked, 13.96 GB measured) and adds a compute allowance of 5 % of the weights, at least 300 MB."
+        ),
+    },
     {
         "version": 37,
         "date": "2026-12-19",

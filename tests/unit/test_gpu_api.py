@@ -59,3 +59,25 @@ def test_unload(client, monkeypatch):
     assert client.post("/api/gpu/consumers/comfyui/unload").status_code == 200 and client.unloaded == ["comfyui"]
     assert client.post("/api/gpu/consumers/tts:cosy/unload").status_code == 409
     assert client.post("/api/gpu/consumers/nope/unload").status_code == 404
+
+
+def test_preflight_passes_elastic_through(monkeypatch):
+    """An elastic engine (expert cache) asks with elastic=true: the manager reserves exactly need_mb."""
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    from backend.routers import coordination
+    seen = {}
+
+    async def reserve(gpu, need_mb, purpose, requester=None, elastic=False):
+        seen.update(gpu=gpu, need=need_mb, elastic=elastic)
+        return None, [], "no room"
+
+    async def room():
+        return {1: 14558}
+    monkeypatch.setattr(coordination.MANAGER, "reserve", reserve)
+    monkeypatch.setattr(coordination.MANAGER, "room", room)
+    monkeypatch.setattr(coordination.MANAGER, "need", lambda purpose, declared: 99999)
+    c = TestClient(app, client=("127.0.0.1", 50000))
+    r = c.post("/api/coordination/gpu-preflight", json={"purpose": "PolyStrata q4", "need_mb": 13923, "elastic": True,
+                                                        "plugin": "polystrata"})
+    assert seen == {"gpu": 1, "need": 13923, "elastic": True}

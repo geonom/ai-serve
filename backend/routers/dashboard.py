@@ -17,6 +17,7 @@ import psutil
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from backend.shared_view import recent
 from backend.gpu_ids import ALL_GPUS, GpuRef, visible_devices
 
 from backend.config import DEFAULT_PARALLEL, LLAMA_SERVER_BIN, LLAMA_TOKENIZE_BIN, LOGS_DIR, MODEL_DIRS
@@ -854,6 +855,13 @@ async def get_version():
 
 @router.get("/api/status", summary="Get status of all managed instances", response_model=StatusResponse)
 async def get_status():
+    return await _status_answer()
+
+
+@recent(1.0)
+async def _status_answer():
+    """Shared by every caller for a second (backend/shared_view.py): each build asks every instance's /health and
+    /slots and every GPU plugin's status -- dashboards, the menu bar icon and apps poll this."""
     results = []
     # Iterate a snapshot, not the live dict -- entries get pruned (popped) below as
     # dead ones are found, and mutating a dict while iterating over it raises.

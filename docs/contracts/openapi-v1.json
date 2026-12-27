@@ -1232,6 +1232,20 @@
       "title": "Model",
       "type": "string"
      },
+     "params": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "number"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Params"
+     },
      "response_format": {
       "anyOf": [
        {
@@ -1346,7 +1360,7 @@
       "type": "string"
      },
      "name": {
-      "description": "this prompt's name, e.g. 'assistant-chat': saved once, restored later",
+      "description": "this prompt's name, e.g. 'assistant-chat': each name keeps its last few system prompts (AI_SERVE_PROMPT_STATES_KEEP, default 5)",
       "title": "Name",
       "type": "string"
      }

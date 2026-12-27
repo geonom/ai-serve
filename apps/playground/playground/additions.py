@@ -36,7 +36,7 @@ class Additions:
     """The defaults: the owner only, nothing added."""
 
     def identify(self, headers: Mapping[str, str], peer: Optional[str], *, app_id: str = "", **kw):
-        return owner.identify(headers, peer, app_id=app_id)
+        return owner.identify(headers, peer, app_id=app_id, **kw)
 
     def seen(self, person) -> None:
         """Every identified call (pages, gateway calls, /sw/)."""

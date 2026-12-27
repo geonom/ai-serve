@@ -41,6 +41,9 @@ def write_gguf(path, tensors, alignment=None):
     path.write_bytes(head + b"\0" * offset)
 
 
+EMB = 2 * MB          # moe()'s token table: it has its own output layer, so the table stays in RAM (2026-12-27)
+
+
 def moe(layers=4, expert=8 * MB, attn=1 * MB, shexp=1 * MB):
     out = [("token_embd.weight", 2 * MB)]
     for i in range(layers):
@@ -64,25 +67,27 @@ def test_unreadable_file_has_no_tensors(tmp_path):
 
 
 def test_everything_on_the_gpu_without_offload():
-    assert gpu_share.resident_fraction(moe(), n_gpu_layers=-1, n_cpu_moe=None) == 1.0
+    t0 = moe(); tot0 = sum(b for _, b in t0)
+    assert gpu_share.resident_fraction(t0, n_gpu_layers=-1, n_cpu_moe=None) == pytest.approx((tot0 - EMB) / tot0)
 
 
 def test_n_cpu_moe_keeps_the_routed_experts_of_the_first_layers_in_ram():
     t = moe()                                     # total 4 + 4*(1+1+24) = 108 MB
     total = sum(b for _, b in t)
-    assert gpu_share.resident_fraction(t, -1, 2) == pytest.approx((total - 2 * 24 * MB) / total)
-    assert gpu_share.resident_fraction(t, -1, 99) == pytest.approx((total - 4 * 24 * MB) / total)  # all experts
-    assert gpu_share.resident_fraction(t, -1, 0) == 1.0
+    assert gpu_share.resident_fraction(t, -1, 2) == pytest.approx((total - EMB - 2 * 24 * MB) / total)
+    assert gpu_share.resident_fraction(t, -1, 99) == pytest.approx((total - EMB - 4 * 24 * MB) / total)  # all experts
+    assert gpu_share.resident_fraction(t, -1, 0) == pytest.approx((total - EMB) / total)
 
 
 def test_partial_ngl_offloads_the_last_layers():
     t = moe()
     total = sum(b for _, b in t)
     # -ngl 1: layers 0-2 stay in RAM
-    assert gpu_share.resident_fraction(t, 1, None) == pytest.approx((total - 3 * 26 * MB) / total)
-    assert gpu_share.resident_fraction(t, 4, None) == 1.0 and gpu_share.resident_fraction(t, 50, None) == 1.0
+    assert gpu_share.resident_fraction(t, 1, None) == pytest.approx((total - EMB - 3 * 26 * MB) / total)
+    assert gpu_share.resident_fraction(t, 4, None) == pytest.approx((total - EMB) / total)
+    assert gpu_share.resident_fraction(t, 50, None) == pytest.approx((total - EMB) / total)
     # both: layer 3 on the GPU, but its experts are kept back too only if n_cpu_moe covers it
-    assert gpu_share.resident_fraction(t, 1, 4) == pytest.approx((total - 3 * 26 * MB - 24 * MB) / total)
+    assert gpu_share.resident_fraction(t, 1, 4) == pytest.approx((total - EMB - 3 * 26 * MB - 24 * MB) / total)
 
 
 def test_need_scales_the_file_size_and_names_the_split(tmp_path, monkeypatch):
@@ -127,3 +132,18 @@ def test_api_start_passes_n_cpu_moe_and_reserves_only_the_gpu_part(tmp_path, mon
     assert dashboard.llama_offload_flags(4) == ["--n-cpu-moe", "4"]
     assert dashboard.llama_offload_flags(None) == []
     assert client.post("/api/start", json={"model_path": str(f), "n_cpu_moe": -1}).status_code == 422
+
+
+def test_the_token_table_stays_in_ram_when_the_model_has_its_own_output_layer():
+    # measured 2026-12-27: Muse Glimmer 1.5 30B GSQ-RCO IQ3_S (token_embd 2.6 GB, separate output.weight) took
+    # 13.96 GB on the RTX 4060 Ti with its picture part; the estimate counted the token table and asked 16.0 GB
+    from backend.gpu_share import resident_fraction
+    t = [("token_embd.weight", 2600), ("output.weight", 700), ("blk.0.attn_q.weight", 6700)]
+    assert abs(resident_fraction(t, -1, None) - 7400 / 10000) < 1e-9
+    tied = [("token_embd.weight", 2600), ("blk.0.attn_q.weight", 6700)]      # no output layer: the table is it,
+    assert resident_fraction(tied, -1, None) == 1.0                        # a copy goes to the card
+
+
+def test_a_compute_allowance_is_added_to_a_load():
+    from backend.gpu_share import compute_allowance_mb
+    assert compute_allowance_mb(10000) == 500 and compute_allowance_mb(2000) == 300

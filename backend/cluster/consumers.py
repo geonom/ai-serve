@@ -237,6 +237,8 @@ class Reservation:
     exclusive: bool = False   # the whole GPU, for as long as the process lives (Strata)
     baseline_mb: int = 0      # what the process already held when it confirmed (only growth after that counts)
     peak_mb: int = 0          # the most it grew by since -- handed to NeedBook when the reservation ends
+    elastic: bool = False     # the engine sizes itself to the free memory (PolyStrata/Strata's expert cache): its peak
+                              # is "whatever was free", not a need -- never learned (NeedBook), only `mb` reserved
 
 
 class Reservations:
@@ -252,10 +254,11 @@ class Reservations:
         self._n = 0
         self._finished: List[Reservation] = []   # ended bound reservations, for learning (drain_finished)
 
-    def add(self, gpu: int, mb: int, purpose: str, now: float, exclusive: bool = False) -> Reservation:
+    def add(self, gpu: int, mb: int, purpose: str, now: float, exclusive: bool = False,
+            elastic: bool = False) -> Reservation:
         self._n += 1
         r = Reservation(id=f"r{self._n}-{int(now * 1000) % 100000}", gpu=gpu, mb=int(mb), purpose=purpose,
-                        created=now, exclusive=exclusive)
+                        created=now, exclusive=exclusive, elastic=elastic)
         self._items[r.id] = r
         return r
 

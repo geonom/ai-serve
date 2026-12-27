@@ -50,3 +50,53 @@ def test_tailscale_without_a_configured_owner_login_is_nobody(monkeypatch):
 def test_owner_id_defaults(monkeypatch):
     monkeypatch.delenv("LLAMA_SERVE_OWNER_SUB")
     assert identify({"Host": "localhost"}, "127.0.0.1").sub == "owner"
+
+
+# --- other user accounts on this machine (owner 2026-12-22: "Alle auch lokalen Nutzer sollten eigene Bereiche in
+# allen Apps haben") -- with the request's ports (connection) the account that opened the connection decides: the
+# Playground's own account (and root, unknown) is the owner, an account named in AI_SERVE_LOCAL_ACCOUNTS is the
+# person "local:<name>" with their own gallery and comparisons, any other account is nobody.
+
+def _ask(found, trusted="friend", monkeypatch=None):
+    monkeypatch.setenv("AI_SERVE_LOCAL_ACCOUNTS", trusted)
+    return identify({"Host": "localhost:8037"}, "127.0.0.1", connection=(51234, 8037),
+                    account_lookup=lambda c, s: found)
+
+
+@pytest.mark.parametrize("found", [("self", "alex"), ("root", "root"), (None, None)])
+def test_the_playgrounds_own_account_root_and_unknown_are_the_owner(found, monkeypatch):
+    assert _ask(found, monkeypatch=monkeypatch).is_owner
+
+
+def test_a_named_account_is_its_own_person(monkeypatch):
+    p = _ask(("other", "friend"), monkeypatch=monkeypatch)
+    assert (p.sub, p.name, p.via, p.is_owner) == ("local:friend", "friend", "local-account", False)
+
+
+@pytest.mark.parametrize("found,trusted", [(("other", "mallory"), "friend"), (("other", None), "friend"),
+                                           (("other", "friend"), "")])
+def test_any_other_account_is_nobody(found, trusted, monkeypatch):
+    with pytest.raises(Unauthenticated, match="AI_SERVE_LOCAL_ACCOUNTS"):
+        _ask(found, trusted, monkeypatch=monkeypatch)
+
+
+def test_the_server_asks_whose_account_opened_the_connection(tmp_path, monkeypatch):
+    """The real server hands the request's ports to identify: here a stand-in lookup says "friend"."""
+    import http.client
+    import json
+    import threading
+    from playground import owner
+    from playground.server import make_server
+    seen = []
+    monkeypatch.setenv("AI_SERVE_LOCAL_ACCOUNTS", "friend")
+    monkeypatch.setattr(owner, "connection_account", lambda c, s: seen.append((c, s)) or ("other", "friend"))
+    srv = make_server(0, "http://127.0.0.1:9", data_dir=str(tmp_path), identify=owner.identify)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=10)
+        c.request("GET", "/sw/me", headers={"Host": "localhost"})
+        r = c.getresponse()
+        assert r.status == 200 and json.loads(r.read()) == {"name": "friend", "is_owner": False, "at_home": False}
+        assert seen and seen[0][1] == srv.server_address[1]
+    finally:
+        srv.shutdown()

@@ -181,8 +181,12 @@ except ProviderError as e:  # fail closed: no private network, loopback + API ke
 set_active(NETWORK)
 # asks the active provider per request (not one bound at import), so it can be replaced without a restart
 from backend.access.hosts import known_hosts  # noqa: E402  (Host/Origin check: DNS rebinding, cross-site requests)
-_access = AccessPolicy(ApiKey(API_KEY), is_private=lambda ip: active().is_private(ip), known_hosts=known_hosts)
-from backend.access.localuser import local_user as _local_user  # noqa: E402
+# other accounts on this machine the owner trusts (comma list of account names): like the owner, may start and stop,
+# but not install or change access (owner 2026-12-22; backend/access/policy.py NOT_FOR_TRUSTED_ACCOUNTS)
+LOCAL_ACCOUNTS = [a.strip() for a in os.getenv("AI_SERVE_LOCAL_ACCOUNTS", "").split(",") if a.strip()]
+_access = AccessPolicy(ApiKey(API_KEY), is_private=lambda ip: active().is_private(ip), known_hosts=known_hosts,
+                       local_accounts=LOCAL_ACCOUNTS)
+from backend.access.localuser import who as _local_user  # noqa: E402
 app.add_middleware(AccessMiddleware, policy=_access,
                    owner=lambda: active().owner(), whois=lambda ip: active().identify(ip),
                    local_user=_local_user)     # another account on this machine isn't the owner (security review)

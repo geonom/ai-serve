@@ -10,6 +10,10 @@ Tailscale devices through Tailscale Serve). A request is the owner only when
   Tailscale Funnel request (`Tailscale-Funnel-Request`, the internet) is nobody;
 - no sign-in proxy in front vouches for someone (a signed `X-...-Identity` / `X-...-Jwt-Assertion` header): such a
   request is someone else, never the owner at this machine.
+- another user account on this machine (owner 2026-12-22: own areas for every person): with the request's ports
+  (`connection`) the account that opened the connection decides -- the Playground's own account (and root, unknown)
+  is the owner; an account named in `AI_SERVE_LOCAL_ACCOUNTS` is the person "local:<name>" (own gallery and
+  comparisons, nothing owner-only); any other account is nobody.
 The owner's account id (`LLAMA_SERVE_OWNER_SUB`, given by ai-serve; "owner" otherwise) keys their saved data.
 Tests: tests/test_owner.py.
 """
@@ -19,8 +23,11 @@ import ipaddress
 import os
 import re
 from dataclasses import dataclass
-from typing import Mapping, Optional, Set
+from typing import Callable, Mapping, Optional, Set, Tuple
 from urllib.parse import urlsplit
+
+
+from playground.localuser import who as connection_account
 
 
 class Unauthenticated(Exception):
@@ -32,7 +39,8 @@ class Person:
     sub: str
     name: str
     email: Optional[str]
-    via: str          # "local" (at this machine) | "tailscale" (the owner via Serve)
+    via: str          # "local" (at this machine) | "tailscale" (the owner via Serve) | "local-account" (another
+    #                   account on this machine)
     is_owner: bool
 
 
@@ -94,8 +102,21 @@ def this_machine(headers: Mapping[str, str], extra_names: Set[str] = frozenset()
             raise Unauthenticated(f"request from a foreign page (Origin {origin!r})")
 
 
-def identify(headers: Mapping[str, str], peer: Optional[str], *, app_id: str = "", **_ignored) -> Person:
-    """The owner, or Unauthenticated."""
+def _account(connection: Optional[Tuple[int, int]],
+             account_lookup: Optional[Callable[[int, int], Tuple[Optional[str], Optional[str]]]]):
+    if connection is None:
+        return None, None
+    try:
+        return (account_lookup or connection_account)(int(connection[0]), int(connection[1]))
+    except Exception:  # a failing lookup is "unknown": as before
+        return None, None
+
+
+def identify(headers: Mapping[str, str], peer: Optional[str], *, app_id: str = "",
+             connection: Optional[Tuple[int, int]] = None,
+             account_lookup: Optional[Callable[[int, int], Tuple[Optional[str], Optional[str]]]] = None,
+             **_ignored) -> Person:
+    """The owner, another account the owner named, or Unauthenticated. connection: (client port, server port)."""
     if not _loopback(peer):
         raise Unauthenticated("not from this machine")
     if any(_VOUCHED.match(k) for k in headers):
@@ -109,4 +130,11 @@ def identify(headers: Mapping[str, str], peer: Optional[str], *, app_id: str = "
         if not owner_login or ts_login != owner_login:
             raise Unauthenticated("tailnet user who is not the owner")
         return Person(sub=owner_sub(), name="", email=None, via="tailscale", is_owner=True)
+    kind, account = _account(connection, account_lookup)
+    if kind == "other":
+        trusted = {a.strip() for a in os.environ.get("AI_SERVE_LOCAL_ACCOUNTS", "").split(",") if a.strip()}
+        if account and account in trusted:
+            return Person(sub=f"local:{account}", name=account, email=None, via="local-account", is_owner=False)
+        raise Unauthenticated("another user account on this machine -- the owner lets it in with "
+                              "AI_SERVE_LOCAL_ACCOUNTS")
     return Person(sub=owner_sub(), name="", email=None, via="local", is_owner=True)
